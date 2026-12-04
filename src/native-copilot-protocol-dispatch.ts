@@ -2,10 +2,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type {} from '@deepseek-ai/dsh-fs'
 import {
-  contentHasFile, contentHasImage, LlmError, normalizeLlmFailure, projectFilesToText,
+  contentHasFile, contentHasImage, LlmError, projectFilesToText,
   projectImagesForTextModel, projectToolUpdates, resolveImageAttachmentAccess, resolveRetryPolicy,
 } from '@deepseek-ai/dsh-llm'
-import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, LlmFailure, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { Config as PiAiConfig, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { createModels, defaultProviderAuthContext } from '@earendil-works/pi-ai'
@@ -117,7 +117,14 @@ function fileReadPath(ctx: Context, ref: FileAttachmentRef): string | undefined 
 }
 
 function failureChunk(error: unknown, signal?: AbortSignal): StreamChunk {
-  const failure = normalizeLlmFailure(error)
+  const failure: LlmFailure = error instanceof LlmError
+    ? error.failure
+    : {
+      code: signal?.aborted ? 'ABORTED' : 'PI_AI_ERROR',
+      message: error instanceof Error && error.message.length > 0
+        ? error.message
+        : 'GitHub Copilot protocol dispatch failed',
+    }
   return {
     type: 'finish',
     reason: signal?.aborted || failure.code === 'ABORTED'
@@ -236,8 +243,8 @@ export function installNativeCopilotProtocolDispatch(ctx: Context): () => void {
         )
         const streamOptions: GenerateOptions = {
           ...options,
-          messages: projectedTools.messages,
-          ...(projectedTools.tools === undefined ? {} : { tools: projectedTools.tools }),
+          messages: [...projectedTools.messages],
+          ...(projectedTools.tools === undefined ? {} : { tools: [...projectedTools.tools] }),
           signal,
         }
         yield* prepared.stream(streamOptions)
