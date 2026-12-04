@@ -69,6 +69,7 @@ export async function planTask(task, root = repositoryRoot) {
     cwd: 'repository root',
     focusedTests,
     autonomousLoop: description.boundaries?.autonomousLoop ?? null,
+    reflectionHarness: description.boundaries?.reflectionHarness ?? null,
     preflightChecks: area.iterationReview ? [{
       argv: ['node', 'scripts/iteration-review.mjs', '--report', area.iterationReview.report],
       executed: false,
@@ -109,6 +110,23 @@ export async function checkReady(root = repositoryRoot, nodeVersion = process.ve
       status: 'fail',
       detail: error instanceof Error ? error.message : String(error),
       next: 'Fix agent-contract.json, AGENTS.md, or verifier drift and re-run check-ready.',
+    })
+  }
+  try {
+    const { inspectSkillsAndGuideHealth } = await import('./reflect.mjs')
+    const health = await inspectSkillsAndGuideHealth(root)
+    checks.push({
+      id: 'guide-bloat',
+      status: health.agentGuideWithinBudget ? 'pass' : 'fail',
+      detail: `${health.agentGuideBytes}/${health.agentGuideMaxBytes} bytes (${health.skills.length} skills)`,
+      next: health.agentGuideWithinBudget ? null : 'Move specialized prose from AGENTS.md into .github/skills/ or deterministic checks.',
+    })
+  } catch (error) {
+    checks.push({
+      id: 'guide-bloat',
+      status: 'fail',
+      detail: error instanceof Error ? error.message : String(error),
+      next: 'Ensure AGENTS.md is readable and within the configured byte budget.',
     })
   }
   const runGit = (...gitArgs) => execFileSync('git', ['-C', root, ...gitArgs], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -203,6 +221,10 @@ export async function main(args = process.argv.slice(2)) {
     const { acceptanceMain } = await import('./acceptance.mjs')
     return acceptanceMain(rest.slice(1))
   }
+  if (command === 'reflect') {
+    const { reflectMain } = await import('./reflect.mjs')
+    return reflectMain(json ? [...rest.slice(1), '--json'] : rest.slice(1), repositoryRoot)
+  }
   if (command === 'guard') {
     const { guardErrorResult, guardMain } = await import('./environment-guard.mjs')
     try { return await guardMain(rest.slice(1)) }
@@ -219,7 +241,7 @@ export async function main(args = process.argv.slice(2)) {
     else if (command === 'check-ready' && value === undefined) result = await checkReady()
     else if (command === 'plan' && value !== undefined) result = await planTask(value)
     else if (command === 'attribution' && value !== undefined) result = { schemaVersion: 1, trailer: attribution(value) }
-    else throw new Error('Usage: node scripts/agent.mjs describe|doctor|check-ready|plan <task>|attribution "Actual Tool"|accept --contract FILE --report FILE [--json]|local-delivery --state FILE [--json]|guard --task TASK_ID --environment local-auxiliary|github-actions-evidence --operation NAME [--head SHA]')
+    else throw new Error('Usage: node scripts/agent.mjs describe|doctor|check-ready|plan <task>|attribution "Actual Tool"|reflect critic-packet|record|summarize|accept --contract FILE --report FILE [--json]|local-delivery --state FILE [--json]|guard --task TASK_ID --environment local-auxiliary|github-actions-evidence --operation NAME [--head SHA]')
     if (json || command !== 'attribution') console.log(JSON.stringify(result, null, 2))
     else console.log(result.trailer)
     return result.ok === false ? 1 : 0

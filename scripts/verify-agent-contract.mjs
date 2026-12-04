@@ -5,6 +5,12 @@ import { validateIterationReview } from './iteration-review.mjs'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+export function verifyReflectionSkillFrontmatter(skillPath, skillText) {
+  if (typeof skillText !== 'string' || !/^---\r?\n[\s\S]*?\bname:\s*\S+[\s\S]*?\bdescription:\s*\S+[\s\S]*?\r?\n---/.test(skillText)) {
+    throw new Error(`Agent contract: self-reflection harness skill ${skillPath} must have valid YAML frontmatter`)
+  }
+}
+
 export function verifyCurrentCoreTemplate(template, release) {
   const targets = [...template.matchAll(/All Windows\/Linux exact current DSH (\S+) tagged-source/g)]
   if (targets.length !== 1 || targets[0][1] !== release) {
@@ -260,6 +266,32 @@ export async function verifyAgentContract(root = repositoryRoot) {
     && agentGuide.includes('### Autonomous engineering loop (#517)')
     && agentGuide.includes('docs/agent-legacy-reference.md'),
   'autonomous loop must define self-directed phases, decision tiers, bounded repair budgets, check-ready gate and legacy reference doc')
+  const reflection = contract.boundaries?.reflectionHarness
+  require(reflection
+    && reflection.innerLoopCritic?.isolatedReadOnlyContext === true
+    && JSON.stringify(reflection.innerLoopCritic?.inputs) === JSON.stringify(['acceptance-criteria', 'git-diff', 'verification-output'])
+    && reflection.innerLoopCritic?.excludeWorkerRationale === true
+    && Number.isInteger(reflection.innerLoopCritic?.maxCriticRepairRounds)
+    && reflection.innerLoopCritic.maxCriticRepairRounds >= 1
+    && reflection.innerLoopCritic.maxCriticRepairRounds <= 3
+    && JSON.stringify(reflection.innerLoopCritic?.verdictValues) === JSON.stringify(['PASS', 'BLOCK'])
+    && JSON.stringify(reflection.innerLoopCritic?.packetCommand) === JSON.stringify(['node', 'scripts/agent.mjs', 'reflect', 'critic-packet', '--json'])
+    && reflection.innerLoopCritic?.skill === '.github/skills/independent-critic-review/SKILL.md'
+    && reflection.outerLoopReflection?.ledgerLocation === 'external-outside-checkout'
+    && JSON.stringify(reflection.outerLoopReflection?.promotionOrder) === JSON.stringify(['deterministic-check', 'on-demand-skill', 'user-memory', 'discard'])
+    && reflection.outerLoopReflection?.neverSilentMainEdit === true
+    && reflection.outerLoopReflection?.skillsDir === '.github/skills'
+    && reflection.outerLoopReflection?.skill === '.github/skills/harness-reflection/SKILL.md'
+    && Number.isInteger(reflection.antiBloat?.agentGuideMaxBytes)
+    && reflection.antiBloat.agentGuideMaxBytes > 0
+    && reflection.antiBloat.agentGuideMaxBytes <= 102400
+    && reflection.antiBloat?.preferCodeChecksOverPromptRules === true
+    && reflection.antiBloat?.pruneStaleRulesDuringReflection === true
+    && Buffer.byteLength(agentGuide, 'utf8') <= reflection.antiBloat.agentGuideMaxBytes
+    && agentGuide.includes('### Self-reflection harness (#534)')
+    && agentGuide.includes('.github/skills/independent-critic-review/SKILL.md')
+    && agentGuide.includes('.github/skills/harness-reflection/SKILL.md'),
+  'self-reflection harness must enforce isolated critic review, external friction ledger, promotion funnel, and AGENTS.md byte budget')
   require(agentGuide.includes('### Confirmed product scope (#455, #456)')
     && agentGuide.includes('When any later legacy detail in this guide conflicts with this confirmed scope'),
   'the confirmed product scope must be authoritative over historical guide details')
@@ -403,6 +435,11 @@ export async function verifyAgentContract(root = repositoryRoot) {
   await file(acceptance.implementation)
   await file(acceptance.postInstallVerification?.skill)
   await file(acceptance.postInstallVerification?.runtimeEntrypoint)
+  for (const skillPath of [reflection.innerLoopCritic.skill, reflection.outerLoopReflection.skill]) {
+    await file(skillPath)
+    const skillText = await readFile(resolve(root, skillPath), 'utf8')
+    verifyReflectionSkillFrontmatter(skillPath, skillText)
+  }
   const indexSource = await readFile(resolve(root, acceptance.postInstallVerification.runtimeEntrypoint), 'utf8')
   const e2eSkillText = await readFile(resolve(root, acceptance.postInstallVerification.skill), 'utf8')
   await verifyPostInstallVerification(acceptance, indexSource, e2eSkillText, file)
