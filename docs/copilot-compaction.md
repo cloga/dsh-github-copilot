@@ -152,7 +152,23 @@ Current scoped-recovery evidence additionally targets unchanged official `639ed0
 
 Managed HTTP/SSE liveness is separate from compaction and HTTP 408. Core's idle watchdog measures translated assistant chunks, not heartbeat bytes. The plugin observes actual nonempty bytes without parsing or fabricating output: the default byte-idle limit stays five minutes, while native semantic silence is bounded to ten minutes. Consumer think time does not count; endless heartbeats still fail. Caller cancellation and native retry ownership remain unchanged. Explicit WebSocket/auto transport and `chatStreamLiveness: false` retain native-only timing.
 
-`github-copilot.chatMaxRequestImageBytes` exposes the existing native image projection budget with its unchanged 20971520-byte default. An explicit smaller budget can reduce outgoing image payloads by offloading older images into mapped read-only paths; original history is retained, but outgoing image visibility changes. This is not a total request cap, automatic compaction, or a supplier size limit. No live budget reduction is performed by installation or by a 408. Fixed text/tool prefixes and network/service faults may still cause upload timeouts.
+`github-copilot.chatMaxRequestImageBytes` defaults to 6 MiB (`6291456` base64
+bytes) and `github-copilot.chatMaxRequestImages` defaults to `12` (#542).
+`installNativeCopilotPayloadGuard` enforces these resolved Copilot budgets
+across both native `llm-pi-ai` and protocol-bridged `github-copilot` requests
+through the public `llm/stream` waterfall while honoring explicit user-set
+`llm-pi-ai.providers.github-copilot.maxRequestImageBytes` / `maxRequestImages`
+(taking `Math.min` when both user layers are set) and skipping offload on known
+text-only models. Offloading older images into mapped read-only paths retains
+original history while changing outgoing image visibility. If a `github-copilot`
+request still fails before assistant output with a verified HTTP `413` /
+payload-too-large error, the guard maps it to `IMAGE_OFFLOAD_REQUIRED` (halving
+retained input images) or `CONTEXT_WINDOW_EXCEEDED` (when no retained input
+images remain) so native image offload and compaction recover both normal turns
+and `/compact`. Non-413 errors (including 408), other providers, and mid-stream
+errors remain unchanged; this is not hidden history trimming or a guessed
+supplier limit. Fixed text/tool prefixes and network/service faults may still
+cause upload timeouts.
 
 Pure arithmetic and policy tests, public-middleware fixtures, and the real published native adapter/SDK with synthetic transport cover separate layers. Required cases include independent/combined bounds, changed prefixes, explicit/default output and effort, metadata/credential invalidation, direct/prepared parity, concurrent calls, cancellation, output truncation and oversized manual input. Existing full plugin gates and exact-Core compatibility fixtures remain required; source inventory is not their execution result.
 

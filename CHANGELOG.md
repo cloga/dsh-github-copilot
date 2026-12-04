@@ -5,6 +5,15 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.9.dsh.0.2.2.rc.5 (prepared)
+
+- Sync verified account model capabilities (`name`, `contextWindow`, headroom-safe `maxTokens` when `< contextWindow - 65536` disclosed in `outputTokenDefaults`, `input` when `visionSupportKnown` is true, and protocol-aware `reasoningEfforts`) for all enabled models without skipping any model or guessing unknown fields, so models absent from `pi-ai`'s static catalog no longer fall back to text-only `1M` / `128K` non-reasoning placeholders (#542).
+- Add `installNativeCopilotPayloadGuard` on the public `llm/stream` waterfall wrapping both native `github-copilot` and protocol-bridged requests: lower default `chatMaxRequestImageBytes` to 6 MiB (`6_291_456`) and add `chatMaxRequestImages` defaulting to `12` (honoring explicit user `llm-pi-ai` overrides and skipping text-only models), and recover from verified pre-output HTTP `413` / payload-too-large errors via `IMAGE_OFFLOAD_REQUIRED` (halving retained input images) or `CONTEXT_WINDOW_EXCEEDED` (when no retained input images remain) so normal turns and `/compact` never deadlock (#542).
+
+## 0.1.0-alpha.8.dsh.0.2.2.rc.5 (prepared)
+
+- Preserve `COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH` and canonical row deduplication across `ensureIdentity()` and `refreshIdentity()` so **Manage → Account management** retains its mismatch alert and **Apply selected account to native** recovery control instead of silently hiding recovery, show accurate account-mismatch guidance instead of `"GitHub sign-in failed. Try again."` in the compact Models header, and automatically re-check **Sync models** readiness after switching or applying an account (#540).
+
 ## 0.1.0-alpha.7.dsh.0.2.2.rc.5 (prepared)
 
 - Publish the already-merged `#532` mixed-protocol single-provider support and `#527` settings streamlining via the automated `release.yml` tagger after an immutable tag message mismatch prevented `v0.1.0-alpha.6.dsh.0.2.2.rc.5` from publishing (#532).

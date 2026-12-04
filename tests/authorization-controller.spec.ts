@@ -433,6 +433,7 @@ describe('GitHubCopilotAuthorizationController', () => {
     const preview = await harness.controller.previewNativeModelSync()
     expect(preview).toMatchObject({
       state: 'ready', enabledCount: 1, syncableCount: 1,
+      outputTokenDefaults: [{ id: 'enabled-model', maxTokens: 8_192 }],
       addedIds: ['enabled-model'], removedIds: ['old-model'], skipped: [],
     })
     expect(harness.mutate).not.toHaveBeenCalled()
@@ -441,13 +442,15 @@ describe('GitHubCopilotAuthorizationController', () => {
     await expect(harness.controller.applyNativeModelSync(preview.planId)).resolves.toEqual({
       state: 'ready', modelCount: 1,
     })
+    const expectedEnabled = {
+      id: 'enabled-model', name: 'Account enabled-model', contextWindow: 128_000, maxTokens: 8_192,
+      input: ['text'], reasoningEfforts: { low: 'low' },
+    }
     expect(harness.mutate).toHaveBeenCalledExactlyOnceWith('llm-pi-ai', [{
-      op: 'set', path: ['providers', 'github-copilot', 'models'], value: [{
-        id: 'enabled-model',
-      }],
+      op: 'set', path: ['providers', 'github-copilot', 'models'], value: [expectedEnabled],
     }], 0)
     expect(harness.settingsDocument['llm-pi-ai']).toMatchObject({
-      providers: { 'github-copilot': { api: 'openai-responses', models: [{ id: 'enabled-model' }] } },
+      providers: { 'github-copilot': { api: 'openai-responses', models: [expectedEnabled] } },
     })
   })
   it('prepares from existing account proof without discovery or credential reads', async () => {
@@ -486,15 +489,23 @@ describe('GitHubCopilotAuthorizationController', () => {
     await expect(harness.controller.applyNativeModelSync(preview.planId)).resolves.toEqual({
       state: 'ready', modelCount: 2,
     })
+    const expectedKnown = {
+      id: 'known-model', name: 'Account known-model', contextWindow: 128_000, maxTokens: 8_192,
+      input: ['text'], reasoningEfforts: { low: 'low' },
+    }
+    const expectedFuture = {
+      id: 'future-model', name: 'Account future-model', contextWindow: 128_000, maxTokens: 8_192,
+      input: ['text'], reasoningEfforts: { low: 'low' },
+    }
     expect(harness.mutate).toHaveBeenCalledExactlyOnceWith('llm-pi-ai', [
       { op: 'set', path: ['providers', 'github-copilot', 'api'], value: 'openai-responses' },
       { op: 'set', path: ['providers', 'github-copilot', 'models'], value: [
-        { id: 'known-model' }, { id: 'future-model' },
+        expectedKnown, expectedFuture,
       ] },
     ], 0)
     expect(harness.settingsDocument['llm-pi-ai']).toMatchObject({
       providers: { 'github-copilot': { api: 'openai-responses', models: [
-        { id: 'known-model' }, { id: 'future-model' },
+        expectedKnown, expectedFuture,
       ] } },
     })
   })
@@ -646,8 +657,12 @@ describe('GitHubCopilotAuthorizationController', () => {
     })
   })
   it('accepts empty schema-injected model compatibility fields during effective readback', async () => {
+    const unknownVision = {
+      ...syncModel('unknown-vision'),
+      evidence: { ...syncModel('unknown-vision').evidence, visionSupportKnown: undefined },
+    }
     const harness = runtime({
-      configured: true, nativeSyncModels: [syncModel('model')],
+      configured: true, nativeSyncModels: [syncModel('model'), unknownVision],
       providerProfile: { api: 'openai-responses' },
     })
     const preview = await harness.controller.previewNativeModelSync()
@@ -662,12 +677,14 @@ describe('GitHubCopilotAuthorizationController', () => {
       if (!Array.isArray(profile.models)) return entry
       return { ...entry, value: { ...value, providers: { ...value.providers, 'github-copilot': {
         ...profile, models: profile.models.map(model => ({
-          ...model, input: [], compat: { chatTemplateKwargs: {}, chatTemplateArgs: {} },
+          ...model,
+          ...(model.input === undefined ? { input: [] } : {}),
+          compat: { chatTemplateKwargs: {}, chatTemplateArgs: {} },
         })),
       } } } }
     }))
     await expect(harness.controller.applyNativeModelSync(preview.planId)).resolves.toEqual({
-      state: 'ready', modelCount: 1,
+      state: 'ready', modelCount: 2,
     })
   })
   it.each(['user', 'value'] as const)('reports an uncertain commit when %s model readback differs', async layer => {
@@ -863,19 +880,28 @@ describe('GitHubCopilotAuthorizationController', () => {
     })
     expect(harness.mutate).not.toHaveBeenCalled()
   })
-  it('preserves native route reasoning without copying account reasoning controls', async () => {
+  it('preserves native route reasoning while syncing verified per-model capabilities', async () => {
     const harness = runtime({
       configured: true, nativeSyncModels: [syncModel('model')],
       providerProfile: { api: 'openai-responses', reasoning: 'high' },
     })
     const preview = await harness.controller.previewNativeModelSync()
-    expect(preview).toMatchObject({ state: 'ready', syncableCount: 1, outputTokenDefaults: [] })
+    expect(preview).toMatchObject({
+      state: 'ready', syncableCount: 1,
+      outputTokenDefaults: [{ id: 'model', maxTokens: 8_192 }],
+    })
     if (preview.planId === undefined) throw new Error('expected a native sync plan')
     await expect(harness.controller.applyNativeModelSync(preview.planId)).resolves.toEqual({
       state: 'ready', modelCount: 1,
     })
     expect(harness.settingsDocument['llm-pi-ai']).toMatchObject({
-      providers: { 'github-copilot': { reasoning: 'high', models: [{ id: 'model' }] } },
+      providers: { 'github-copilot': {
+        reasoning: 'high',
+        models: [{
+          id: 'model', name: 'Account model', contextWindow: 128_000, maxTokens: 8_192,
+          input: ['text'], reasoningEfforts: { low: 'low' },
+        }],
+      } },
     })
   })
   it('refuses sync when native settings report a redacted provider secret', async () => {

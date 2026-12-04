@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.1.0-alpha.7.dsh.0.2.2.rc.5"
+    "version": "0.1.0-alpha.9.dsh.0.2.2.rc.5"
   },
   "releaseLines": [
     {
@@ -38,7 +38,7 @@
     },
     {
       "core": "0.2.2-rc.5",
-      "version": "0.1.0-alpha.7.dsh.0.2.2.rc.5",
+      "version": "0.1.0-alpha.9.dsh.0.2.2.rc.5",
       "status": "pending"
     }
   ],
@@ -1799,7 +1799,7 @@
       "tests": [
         {
           "file": "tests/native-model-sync.spec.ts",
-          "name": "submits all enabled account IDs without copying or qualifying capabilities"
+          "name": "syncs verified model capabilities for all enabled account models without skipping"
         },
         {
           "file": "tests/native-model-sync.spec.ts",
@@ -1823,7 +1823,11 @@
         },
         {
           "file": "tests/native-model-sync.spec.ts",
-          "name": "leaves mixed-protocol model definitions with the native catalog instead of rewriting them"
+          "name": "omits maxTokens when headroom would be non-positive, omits unknown vision/reasoning, and maps protocol-aware reasoning efforts"
+        },
+        {
+          "file": "tests/native-model-sync.spec.ts",
+          "name": "syncs verified capabilities across mixed-protocol models without skipping catalog entries"
         },
         {
           "file": "tests/native-model-sync.spec.ts",
@@ -1916,6 +1920,56 @@
         {
           "file": "tests/fixtures/native-model-sync-core.fixture.ts",
           "name": "syncs a confirmed snapshot and conditional route API through real native Settings and model resolution across restart using synthetic catalog proof"
+        }
+      ]
+    },
+    {
+      "id": "native-copilot-payload-guard",
+      "required": true,
+      "activation": "llm-stream-waterfall-guard-for-github-copilot",
+      "evidenceScope": "synthetic-cordis-stream-and-image-budget-tests-not-live-gateway",
+      "sourceMarkers": [
+        {
+          "file": "src/native-copilot-payload-guard.ts",
+          "marker": "installNativeCopilotPayloadGuard"
+        },
+        {
+          "file": "src/native-copilot-payload-guard.ts",
+          "marker": "resolveCopilotImageBudget"
+        },
+        {
+          "file": "src/native-copilot-payload-guard.ts",
+          "marker": "isVerifiedPayloadTooLargeFailure"
+        },
+        {
+          "file": "src/index.ts",
+          "marker": "installNativeCopilotPayloadGuard"
+        }
+      ],
+      "tests": [
+        {
+          "file": "tests/native-copilot-payload-guard.spec.ts",
+          "name": "uses plugin 6 MiB / 12-image defaults even when Core llm-pi-ai schema defaults are 20 MiB / 50 images"
+        },
+        {
+          "file": "tests/native-copilot-payload-guard.spec.ts",
+          "name": "honors explicit user llm-pi-ai overrides and takes Math.min when both user layers are set"
+        },
+        {
+          "file": "tests/native-copilot-payload-guard.spec.ts",
+          "name": "emits IMAGE_OFFLOAD_REQUIRED before dispatch when retained images exceed byte or count budget"
+        },
+        {
+          "file": "tests/native-copilot-payload-guard.spec.ts",
+          "name": "recovers from verified HTTP 413 by halving retained input images or mapping to CONTEXT_WINDOW_EXCEEDED when none remain"
+        },
+        {
+          "file": "tests/native-copilot-payload-guard.spec.ts",
+          "name": "wraps both native llm-pi-ai fallback and installNativeCopilotProtocolDispatch in real Cordis waterfall order"
+        },
+        {
+          "file": "tests/native-copilot-protocol-dispatch.spec.ts",
+          "name": "enforces the resolved Copilot image budget inside protocol-bridged PiAiAdapter calls"
         }
       ]
     },

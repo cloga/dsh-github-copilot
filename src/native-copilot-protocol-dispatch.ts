@@ -13,11 +13,13 @@ import type { Provider } from '@earendil-works/pi-ai'
 import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
 import type { AccountModelApi, AccountModelDescriptor } from './account-model-catalog.ts'
 import { LLM_PI_AI_SETTINGS_NAMESPACE } from './authorization-controller.ts'
+import type { LiveInlineConfig } from './config.ts'
 import { createGitHubCopilotCredentialStore, trustedGitHubCopilotBaseUrl } from './copilot-auth.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import { GITHUB_COPILOT_CREDENTIAL_KEY, GITHUB_COPILOT_PROVIDER_ID } from './copilot-identity.ts'
 import { abortable } from './http.ts'
 import { captureNativeCopilotCatalog } from './native-copilot-access.ts'
+import { resolveCopilotImageBudget } from './native-copilot-payload-guard.ts'
 import { accountModelFromDescriptor } from './preview-provider.ts'
 import { readSettingsNamespace } from './settings-reader.ts'
 
@@ -64,12 +66,15 @@ function readDefaultProviderProfile(): Record<string, unknown> | undefined {
 }
 
 function buildProtocolBridgeProfile(
+  ctx: Context,
+  config: LiveInlineConfig | undefined,
   profile: Record<string, unknown>,
   descriptor: AccountModelDescriptor,
   baseURL: string,
   native: Provider,
 ): ResolvedPiAiProviderProfile {
   const defaults = readDefaultProviderProfile()
+  const imageBudget = resolveCopilotImageBudget(ctx, config)
   const piModel = Object.freeze({
     ...accountModelFromDescriptor(descriptor, baseURL),
     provider: GITHUB_COPILOT_PROVIDER_ID,
@@ -84,10 +89,6 @@ function buildProtocolBridgeProfile(
     streamSimple: (model, context, options) => native.streamSimple(model, context, options),
   }
   const streamIdleTimeoutMs = positiveOption(profile.streamIdleTimeoutMs, positiveOption(defaults?.streamIdleTimeoutMs, 600_000))
-  const maxRequestImageBytes = positiveOption(profile.maxRequestImageBytes, positiveOption(defaults?.maxRequestImageBytes, 20 * 1024 * 1024))
-  const maxRequestImages = positiveOption(profile.maxRequestImages, positiveOption(defaults?.maxRequestImages, 20))
-  const requestImagePixelBudget = positiveOption(profile.requestImagePixelBudget, positiveOption(defaults?.requestImagePixelBudget, 2_073_600))
-  const requestImageMaxBytes = positiveOption(profile.requestImageMaxBytes, positiveOption(defaults?.requestImageMaxBytes, 5 * 1024 * 1024))
   return Object.freeze({
     provider: GITHUB_COPILOT_PROVIDER_ID,
     displayName: 'GitHub Copilot',
@@ -97,11 +98,11 @@ function buildProtocolBridgeProfile(
     ...(typeof profile.websocketConnectTimeoutMs === 'number' && Number.isFinite(profile.websocketConnectTimeoutMs) && profile.websocketConnectTimeoutMs > 0
       ? { websocketConnectTimeoutMs: profile.websocketConnectTimeoutMs } : {}),
     streamIdleTimeoutMs,
-    maxRequestImageBytes,
-    maxRequestImages,
-    imageOffloadCountQuantum: Math.min(10, maxRequestImages),
-    requestImagePixelBudget,
-    requestImageMaxBytes,
+    maxRequestImageBytes: imageBudget.maxRequestImageBytes,
+    maxRequestImages: imageBudget.maxRequestImages,
+    imageOffloadCountQuantum: imageBudget.imageOffloadCountQuantum,
+    requestImagePixelBudget: imageBudget.requestImagePixelBudget,
+    requestImageMaxBytes: imageBudget.requestImageMaxBytes,
     retryPolicy: resolveRetryPolicy(undefined, GITHUB_COPILOT_PROVIDER_ID),
     configuredMaxTokens: new Map<string, number>(),
     modelErrors: new Map<string, string>(),
@@ -138,7 +139,7 @@ function failureChunk(error: unknown, signal?: AbortSignal): StreamChunk {
  * differs from the provider-wide `llm-pi-ai.providers.github-copilot.api`
  * through the published `PiAiAdapter` and canonical OAuth grant.
  */
-export function installNativeCopilotProtocolDispatch(ctx: Context): () => void {
+export function installNativeCopilotProtocolDispatch(ctx: Context, config?: LiveInlineConfig): () => void {
   let disposed = false
   const activeControllers = new Set<AbortController>()
   const revokeActive = () => {
@@ -211,7 +212,7 @@ export function installNativeCopilotProtocolDispatch(ctx: Context): () => void {
         }
         const baseURL = trustedGitHubCopilotBaseUrl(auth.auth.baseUrl, grant)
 
-        const resolvedProfile = buildProtocolBridgeProfile(currentRoute.profile, descriptor, baseURL, native)
+        const resolvedProfile = buildProtocolBridgeProfile(ctx, config, currentRoute.profile, descriptor, baseURL, native)
         const adapter = new PiAiAdapter({
           profiles: () => new Map([[GITHUB_COPILOT_PROVIDER_ID, resolvedProfile]]),
           resolveApiKey: async () => undefined,
