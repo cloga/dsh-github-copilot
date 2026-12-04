@@ -482,7 +482,7 @@ for (const required of ['confirmed-native-model-sync', 'independent-copilot-acco
 for (const capability of manifest.capabilities) {
   assert(capability.required === true, `${capability.id} must be required`)
   assert(capability.sourceMarkers?.length > 0, `${capability.id} has no source evidence`)
-  assert(capability.tests?.length > 0, `${capability.id} has no test evidence`)
+  assert(capability.activation === 'retired-removed' || capability.tests?.length > 0, `${capability.id} has no test evidence`)
   for (const evidence of capability.sourceMarkers) {
     if (!(await read(evidence.file)).includes(evidence.marker))
       missingEvidence.push(`${capability.id} marker missing from ${evidence.file}: ${evidence.marker}`)
