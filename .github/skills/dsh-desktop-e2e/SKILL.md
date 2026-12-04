@@ -142,8 +142,11 @@ acceptance.
      Models Manage with accurate enabled/excluded preference counts.
    - `native-model-sync`: `Sync models` preview opens cleanly; enabled sets
      (including mixed-protocol models such as `gemini-4-neon` alongside
-     `openai-responses` models) disclose protocol-bridged IDs and sync/read back
-     accurately, while unsupported route APIs block without mutating settings.
+     `openai-responses` models) sync verified capabilities (`name`,
+     `contextWindow`, `input` when known, protocol-aware `reasoningEfforts`, and
+     headroom-safe `maxTokens` disclosed in `outputTokenDefaults`), disclose
+     protocol-bridged IDs, and read back accurately without skipping models,
+     while unsupported route APIs block without mutating settings.
    - `copilot-credits-and-usage-separation`: Copilot account quota (`Credits`)
      renders cleanly and remains distinct from DSH native token Usage.
    - `context-evidence-quiet-normal`: Ordinary completed turns stay quiet on
@@ -161,6 +164,11 @@ acceptance.
      on `openai-completions` under an `openai-responses` route) succeed under
      the single native `github-copilot` provider without breaking
      matching-protocol models.
+   - `native-copilot-payload-guard`: Native and protocol-bridged `github-copilot`
+     requests apply the tighter 6 MiB / 12-image Copilot defaults (honoring
+     explicit user `llm-pi-ai` overrides), and verified pre-output HTTP 413
+     payload-too-large failures recover via `IMAGE_OFFLOAD_REQUIRED` or
+     `CONTEXT_WINDOW_EXCEEDED` without deadlocking chat or `/compact`.
    - `native-chat-and-thinking`: Native `github-copilot` ordinary text reply and
      Thinking / reasoning output (when advertised by the selected model).
    - `tool-calling`: Bounded tool execution on native `github-copilot` without

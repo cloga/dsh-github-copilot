@@ -16,6 +16,11 @@ import type { ParentModelBinding } from './parent-model-follow.ts'
 import type { SessionAccountPreference } from './session-accounts.ts'
 import type { SessionContinuationPreference } from './session-continuation-types.ts'
 
+/** Default Copilot request image base64-byte budget (6 MiB). */
+export const DEFAULT_CHAT_MAX_REQUEST_IMAGE_BYTES = 6_291_456
+/** Default Copilot retained request image count budget. */
+export const DEFAULT_CHAT_MAX_REQUEST_IMAGES = 12
+
 /** Plugin configuration. Defaults make the current chat route decide. */
 export interface InlineConfig {
   /** Retired hidden leaves preserve existing settings; they do not enable collection. */
@@ -40,8 +45,10 @@ export interface InlineConfig {
   chatStreamIdleTimeoutMs?: number
   /** Enable bounded HTTP byte-aware liveness without fabricated assistant progress. */
   chatStreamLiveness?: boolean
-  /** Native request image projection budget; changing it can offload older images. */
+  /** Native request image projection byte budget; changing it can offload older images. */
   chatMaxRequestImageBytes?: number
+  /** Native request retained image count budget; changing it can offload older images. */
+  chatMaxRequestImages?: number
   /** Default-off lossless gzip for eligible managed Responses HTTP requests. */
   responsesRequestCompression?: boolean
   /** Default-off override omitting temperature from all managed Responses requests. */
@@ -193,7 +200,8 @@ export const Config: z<Partial<InlineConfig>, ResolvedInlineConfig> = z.object({
   idleTimeoutMs: z.number().step(1).min(1).max(MAX_TIMEOUT_MS).default(300_000).hidden(),
   chatStreamIdleTimeoutMs: z.number().step(1).min(1).max(MAX_TIMEOUT_MS).default(300_000).hidden(),
   chatStreamLiveness: z.boolean().default(true).hidden(),
-  chatMaxRequestImageBytes: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(20_971_520).hidden(),
+  chatMaxRequestImageBytes: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_CHAT_MAX_REQUEST_IMAGE_BYTES).hidden(),
+  chatMaxRequestImages: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_CHAT_MAX_REQUEST_IMAGES).hidden(),
   responsesRequestCompression: z.boolean().default(false).hidden(),
   responsesOmitTemperature: z.boolean().default(false).hidden(),
   probe: z.boolean().default(true).hidden(),

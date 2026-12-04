@@ -37,25 +37,29 @@ catalog sync. The optional native model sync is separately previewed and
 confirmed, writes the existing native model-list path, and never creates a
 provider profile.
 
-Model sync submits all enabled account IDs as `{ id }` entries, without a
-second capability filter or a native-catalog intersection (#508). Missing
-native IDs are advisory only. Native configuration resolves definitions from
-its own catalog and existing route settings; it may reject an unresolved ID and
-therefore the entire write. For missing IDs only, if no route API is configured,
-the preview may propose a provider-wide API when every enabled account model
-has the same verified protocol and every matching native catalog entry agrees.
-This applies to the whole route and must be disclosed before confirmation.
-Existing route APIs are preserved; mixed, incomplete or conflicting evidence
-blocks the sync. The model list and authorized route API are written together.
-Native validation remains authoritative; the plugin never guesses a protocol
-or claims model-call compatibility from a matching name.
+Model sync submits all enabled account models with zero skipped models and no
+native-catalog intersection (#508, #532, #542), writing verified native-schema
+fields from the authenticated `/models` descriptor: `name`, `contextWindow`,
+`maxTokens` only when `< contextWindow - 65536` (preserving positive compaction
+headroom and disclosed in `outputTokenDefaults`), `input` only when
+`visionSupportKnown` is true, and protocol-aware `reasoningEfforts` while
+omitting unknown capabilities so catalog inheritance applies and unknown fields
+are never guessed. Missing native IDs are advisory only and no longer fall back
+to text-only `1M` / `128K` non-reasoning placeholders. For missing IDs when no
+route API is configured, the preview proposes a deterministic verified
+provider-wide API and discloses `protocolDispatchedIds` when enabled models span
+multiple protocols. Existing supported route APIs are preserved; unsupported
+route APIs or missing account metadata block the sync. The model list and
+authorized route API are written together with Settings CAS and read back.
+Native validation remains authoritative; the plugin never guesses unknown
+capabilities or claims model-call compatibility from a matching name.
 
 Confirming sync replaces per-model customizations, including explicit output
-request defaults. The preview discloses updated and removed entries, and the
-saved list is checked against both user and effective Settings. Failures and
-uncertain outcomes remain errors, with no automatic retry. Successful ID-only
-lists remain saved after plugin unload; that persistence does not prove supplier
-capability or successful inference.
+request defaults. The preview discloses updated, removed, and
+`outputTokenDefaults` entries, and the saved list is checked against both user
+and effective Settings. Failures and uncertain outcomes remain errors, with no
+automatic retry. Successful model lists remain saved after plugin unload; that
+persistence does not prove supplier capability or successful inference.
 
 On the pinned native adapter, ID-only models absent from the installed catalog
 do not inherit its per-model IDE headers. A route-wide API selects a generic
@@ -111,10 +115,14 @@ provider 可能不可用；DSH 会报告已配置 provider 缺失，不会静默
 插件仍可通过公开 API 提供账号管理、额度展示和账号模型元数据。原生 Copilot OAuth
 及普通模型请求仍由 DSH canonical `github-copilot` provider 所有。账号切换是独立的
 显式操作，不代表同步模型目录。可选的原生模型同步需单独预览并确认，写入已有的
-原生模型列表路径，不会创建 provider profile。仅对原生目录缺失的 ID，如果尚未配置
-route API，且所有启用账号模型的已验证协议一致、目录中匹配的原生模型协议也一致，
-预览才会建议设置 provider 级 API，并明确披露它影响整条路由。已有 route API 不覆盖；
-协议混合、证据缺失或冲突时阻止同步。模型列表和获准的 API 会在同一写入中提交，
+原生模型列表路径，不会创建 provider profile。同步会提交所有已启用账号模型（不跳过
+任何模型），写入已验证的能力字段：`name`、`contextWindow`、满足压缩预留空间条件的
+`maxTokens`（`< contextWindow - 65536`，在 `outputTokenDefaults` 披露）、已知视觉
+支持时的 `input` 以及按协议验证的 `reasoningEfforts`；未知能力保持省略以便沿用原生
+目录继承，不猜测未知字段（#542）。仅对原生目录缺失的 ID，如果尚未配置
+route API，预览会基于已验证账号协议建议设置 provider 级 API，并在多协议混用时披露
+`protocolDispatchedIds`；已有受支持的 route API 不会被覆盖，不支持的 API 或缺少
+证据时会阻止同步。模型列表和获准的 API 会在同一写入中提交，
 原生校验仍是最终依据。
 
 当前固定版本的原生适配器中，不在内置目录的 ID-only 模型不会继承模型级 IDE 请求头。

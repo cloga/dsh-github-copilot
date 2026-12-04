@@ -64,15 +64,15 @@ node scripts/select-core-release.mjs 0.2.2-rc.5
 精确兼容版本发布且通过验证后，在空目录下载原始制品并校验：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 例如安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
 ```
 
 请明确选择目标 profile，然后：
@@ -95,12 +95,15 @@ dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/release
 重新发现；如果快照不可用，请使用 **Refresh models**。此显式单次快照只通过
 通过 Settings CAS 和回读写入 `llm-pi-ai.providers.github-copilot.models`；
 只有满足下述验证条件时，才会同时设置缺失的 route API。
-提交的列表包含账号中所有启用模型的 `{ id }` 引用，不再与原生内置目录取交集。
-成功保存的列表在卸载或停用插件后仍然保留。容量、协议、图像能力和推理控制
-交由原生解析，不再复制或认证账号元数据中的能力。
-账号输入上限、图像格式或推理元数据的差异不再成为排除模型的条件。
-原生目录未收录的 ID 只做提示，不会跳过；如果原生无法解析某个模型的协议，
-原生设置校验可能拒绝整次更新。如果启用 ID 不在原生目录且尚未配置 route API，预览会基于已验证账号协议建议设置
+提交的列表包含账号中所有启用模型，不与原生内置目录取交集，并写入已验证的模型能力：
+`name`、`contextWindow`、满足压缩预留空间条件的 `maxTokens`（仅在
+`maxTokens < contextWindow - 65536` 时写入，并在预览的 **Per-request output
+defaults** 中披露）、已知视觉支持时的 `input` 以及按协议验证的
+`reasoningEfforts`；未知能力保持省略以沿用原生目录继承，从不猜测（#542）。
+成功保存的列表在卸载或停用插件后仍然保留。
+账号输入上限、图像格式或推理元数据的差异不会成为排除模型的条件。
+原生目录未收录的 ID 只做提示，不会跳过；写入其已验证能力后，这些模型不再回退为
+仅文本、`1M` / `128K` 占位符且无推理能力的默认定义。如果启用 ID 不在原生目录且尚未配置 route API，预览会基于已验证账号协议建议设置
 provider 级 API（多协议混用时按启用数量最多的已验证协议确定）。已有的受支持
 route API 不会被覆盖；不支持的 route API 或缺少账号元数据时仍会阻止同步。
 当启用模型包含与原生 route API 不同的协议时（例如在 `api: openai-responses` 路由下
@@ -111,20 +114,30 @@ route API 不会被覆盖；不支持的 route API 或缺少账号元数据时�
 该底层协议桥接会随之移除，留在单协议原生路由下的异协议模型将无法正常调用，需重新同步或调整。
 模型列表及获准的 API 变更会在同一次 Settings CAS 中写入并分别读回。原生校验仍是最终依据；失败或结果
 不确定时不会报告成功，请检查已保存设置后再重试。
-**同步会用原生定义替换已有的模型自定义参数，包括单次请求输出默认值。**
-确认前请检查更新和移除项。其他路线级设置保持不变。这只是模型列表选择，不代表供应商
+**同步会用已验证账号能力替换已有的模型自定义参数，包括单次请求输出默认值。**
+确认前请检查更新、移除和输出默认值项。其他路线级设置保持不变。这不代表供应商
 兼容性已经验证，也不会强制执行账号特有的限制；传输、校验和错误处理仍由原生拥有。
+插件加载期间，还会通过公开的 `llm/stream` waterfall 保护原生与协议桥接的
+`github-copilot` 请求（#542）：默认图片请求预算下调为 6 MiB base64
+（`github-copilot.chatMaxRequestImageBytes = 6291456`）与 12 张保留图片
+（`github-copilot.chatMaxRequestImages = 12`），同时尊重用户在
+`llm-pi-ai.providers.github-copilot` 中显式配置的上限（若两层均由用户显式设置则取较小值），
+且在已知纯文本模型上不触发图片卸载。若上游网关仍在输出开始前返回经验证的 HTTP `413`
+/ payload-too-large 错误，插件会在仍有保留输入图片时映射为 `IMAGE_OFFLOAD_REQUIRED`
+（每次减半卸载最旧图片），在无剩余保留图片时映射为 `CONTEXT_WINDOW_EXCEEDED`，
+使 DSH 原生图片卸载与压缩恢复在普通对话与 `/compact` 中均可自动脱离死锁；非 413
+错误、其他 provider 及已输出内容后的流错误保持原样。
 插件加载时，通过 DSH 公开请求头钩子，从已发布 pi-ai Copilot provider 补齐缺失的
 `Editor-Version`、`Editor-Plugin-Version` 和 `Copilot-Integration-Id`。
-这覆盖仅含 ID、无法继承目录请求头的模型；保留显式请求头、DSH 标识和原生认证，
+这覆盖已同步但无法继承目录请求头的模型；保留显式请求头、DSH 标识和原生认证，
 不影响自定义端点或其他 provider，不写设置，也不自动重试失败消息。
 停用插件会移除此请求头补充：模型列表仍保留，但受影响模型可能再次出现
 `missing Editor-Version header for IDE auth`。
 原生 provider 存在自定义认证、端点、请求头、非空模型覆盖或无法验证的
 路线兼容性覆盖时，同步会停止，不会修改这些设置。已有的 `compat.supportsStrictMode: false`
 会保留，但至少一个同步模型必须使用支持该设置的 Responses 或 Completions 协议。已有的
-原生默认推理级别会保留并交由原生解析。仅含 ID 的条目不添加模型级 `maxTokens`
-请求默认值。同步不修改凭据、选择或历史，也不会自动
+原生默认推理级别会保留并交由原生解析。满足预留空间的 `maxTokens`
+（`< contextWindow - 65536`）会在确认前作为单次请求输出默认值披露。同步不修改凭据、选择或历史，也不会自动
 跟随后续账号变化。
 
 在原生 GitHub Copilot 账号面板的 **Manage → 账号管理 → 切换** 中选择账号，

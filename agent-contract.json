@@ -103,6 +103,18 @@
           "check": "An enabled model whose verified Copilot wire protocol differs from providers.github-copilot.api (for example gemini-4-neon on openai-completions under an openai-responses route) replies cleanly under the single native github-copilot provider while matching-protocol models remain native."
         },
         {
+          "id": "native-copilot-payload-guard",
+          "title": "Copilot default image budget and automatic HTTP 413 recovery (#542)",
+          "stage": "4.2",
+          "registrations": ["installNativeCopilotPayloadGuard"],
+          "owningFiles": [
+            "src/native-copilot-payload-guard.ts",
+            "src/config.ts",
+            "src/native-copilot-protocol-dispatch.ts"
+          ],
+          "check": "Copilot requests use the 6 MiB / 12-image default budget (honoring explicit user llm-pi-ai overrides) across native and protocol-bridged calls, and verified pre-output HTTP 413 failures recover through IMAGE_OFFLOAD_REQUIRED or CONTEXT_WINDOW_EXCEEDED without deadlocking chat or /compact."
+        },
+        {
           "id": "chat-model-loading-and-switching",
           "title": "Chat model selector loading and live model switching",
           "stage": "4.2",
@@ -761,13 +773,15 @@
     },
     "models": {
       "nativeHeaderBoundary": "Native ID-only models receive only missing public IDE headers through llm-pi-ai/request-headers on the exact native provider route and published default endpoints. Header values come from the published pi-ai provider, not a model-ID table. Preserve explicit headers, DSH attribution and native OAuth; no credentials access, catalog/settings mutation, transport replacement or retry. Disposal removes the listener without removing saved models. Synthetic header delivery is not live supplier acceptance.",
-      "nativeModelSyncBoundary": "User-authorized #466/#508 ID-only account model submission, not capability qualification: show additions, updates, removals and advisory IDs absent from the native catalog in a non-forcing preview; disclose removal of customized per-model overrides and output request defaults. One explicit confirmation consumes a short-lived plan. Only the canonical account and an existing proven native profile qualify. Submit all enabled account IDs without intersecting them with the native adapter-owned pi-ai catalog; write only id references. Missing native IDs are advisory, not skipped. Native definitions, validation and request limitations remain native; the entire update may be rejected. For missing native IDs with no configured route API, propose a provider-wide API only when every enabled account model has one identical supported API and every matching native catalog entry agrees. Disclose the route-wide effect in the preview; preserve an existing route API and block on missing, mixed or conflicting evidence. Never fabricate protocol or capacity defaults. Do not copy or certify account capacity, input, image or reasoning metadata here; search and other plugin-owned request paths retain their independent capability proofs. Reject custom credential, endpoint, headers, model overrides and unproven route compatibility; preserve supportsStrictMode: false only when at least one synced Responses or Completions model supports it, and preserve the existing route reasoning. Recheck account/catalog/preferences and both Settings revisions, then CAS the model list and only the conditionally authorized route API together; read back both user and effective values. No profile creation, automatic sync, credentials, history, selection or unrelated writes. The tagged-source fixture uses synthetic catalog proof and verifies conditional route API plus model-list persistence and definition inheritance across restart; separate ownership tests do not prove live provider calls.",
+      "nativeModelSyncBoundary": "User-authorized #466/#508/#510/#532/#542 verified capability model sync without skipping models: show additions, updates, removals, outputTokenDefaults, protocolDispatchedIds and advisory IDs absent from the native catalog in a non-forcing preview; disclose replacement of customized per-model overrides and output request defaults. One explicit confirmation consumes a short-lived plan. Only the canonical account and an existing proven native profile qualify. Submit all enabled account models without intersecting them with the native adapter-owned pi-ai catalog, populating verified name, contextWindow, headroom-safe maxTokens (< contextWindow - 65536), input when visionSupportKnown is true, and protocol-aware reasoningEfforts while omitting unknown capabilities so catalog inheritance applies and unknown fields are never guessed. Missing native IDs are advisory, not skipped. Native validation and request limitations remain native; the entire update may be rejected. For missing native IDs with no configured route API, propose a deterministic verified provider-wide API and disclose protocol-bridged models when protocols are mixed; preserve an existing supported route API and block on missing or unsupported route API evidence. Never fabricate protocol or unknown capability defaults; search and other plugin-owned request paths retain their independent capability proofs. Reject custom credential, endpoint, headers, model overrides and unproven route compatibility; preserve supportsStrictMode: false only when at least one synced Responses or Completions model supports it, and preserve the existing route reasoning. Recheck account/catalog/preferences and both Settings revisions, then CAS the model list and only the conditionally authorized route API together; read back both user and effective values. No profile creation, automatic sync, credentials, history, selection or unrelated writes. The tagged-source fixture uses synthetic catalog proof and verifies conditional route API plus verified capability persistence and model resolution across restart; separate ownership tests do not prove live provider calls.",
       "semanticAssessmentBoundary": "Unknown-only single auxiliary assessment keeps one configurable finite total deadline (30000ms default trial, 1000-120000ms) and128token compact strict demand/signals output. Native volatile timeout/model Config leaves preserve admitted turns. Empty model retains metadata-driven eligible Lightweight selection; exact account model override retains proof/exclusion/text/input-output headroom, never a virtual Auto route or silent alternate classifier. The trial is not calibrated latency or proof of historical timeout causes. Enforce a monotonic checkpoint across context packing, discovery, preparation, native request admission and result validation even before a delayed timer fires; dispose owned timer/listener. Delayed settlement is not a hard real-time or supplier-latency claim. Off requires current supplier plus public prepared-model support. Strict optional ephemeral evidence captures classifier ID,budget,total,adapter-start,first-text,native finish,validation without prompt/output/replay/credential/error-body or usage; milestones are not wire timings or cause proof. Copy/freeze, revoke on cancellation/proof, ignore late callbacks; preserve legacy codec and explicit Session/turn gateway. Explain continuity and category-pool count separately from semantic merit. Timeout retains unknown preference fallback, no automatic retry, optimal-model benchmark, adaptive deadline, cooldown, health ranking or cross-turn cache before reviewed data.",
       "purpose": "Account-discovered managed models, explicit native model sync and model preferences; preserve historical routing and role data without reactivation",
       "runtimeStatus": "native-selection-managed-route-no-plugin-auto-or-follow",
       "riskContext": "The risk field retains historical managed Auto, parent-follow and single-route migration constraints alongside current safeguards; those retired policies and migration are not mounted behavior or an instruction to remove the native route.",
       "read": [
         "src/native-copilot-headers.ts",
+        "src/native-copilot-payload-guard.ts",
+        "src/native-copilot-protocol-dispatch.ts",
         "src/native-model-sync.ts",
         "src/native-copilot-access.ts",
         "src/turn-selection-host.ts",
@@ -803,6 +817,8 @@
       ],
       "tests": [
         "tests/native-copilot-headers.spec.ts",
+        "tests/native-copilot-payload-guard.spec.ts",
+        "tests/native-copilot-protocol-dispatch.spec.ts",
         "tests/native-model-sync.spec.ts",
         "tests/native-copilot-access.spec.ts",
         "tests/model-preferences-card.spec.ts",

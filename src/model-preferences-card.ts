@@ -376,7 +376,7 @@ export function GitHubCopilotModelPreferencesPanel(props: {
       paddingBlock: '12px', borderBlock: '1px solid color-mix(in srgb, currentColor 18%, transparent)' } },
       createElement('strong', null, 'Native provider model list'),
       createElement('p', { style: { ...nativeCaptionStyle, margin: 0 } },
-        'Submit all enabled model IDs from the verified account used by the native provider. Native settings resolve the model definitions; account capabilities are not copied. Existing per-model settings, including output defaults, are replaced by ID-only entries. This saved list remains after the plugin is unloaded or uninstalled. Credentials, model selection, and conversation history do not change. Native validation may reject the update; this is not proof that every model or capability will work.'),
+        'Submit all enabled models from the verified account used by the native provider with verified capabilities (display name, context window, image input when known, supported reasoning efforts, and eligible output defaults). Unknown capabilities stay omitted so native catalog inheritance still applies. Existing customized per-model overrides, including output defaults, are replaced. This saved list remains after the plugin is unloaded or uninstalled. Credentials, model selection, and conversation history do not change. Native validation may reject the update; this is not proof that every model or capability will work.'),
       syncPreparing ? createElement('p', { role: 'status', style: { ...nativeCaptionStyle, margin: 0 } },
         'Checking the current model list…') : !availabilityKnown
         ? createElement('p', { role: 'status', style: { ...nativeCaptionStyle, margin: 0 } },
@@ -399,7 +399,7 @@ export function GitHubCopilotModelPreferencesPanel(props: {
       createElement('ul', null, ...syncPreview.protocolDispatchedIds.map(id =>
         createElement('li', { key: id }, createElement('code', null, id))))),
       createElement('p', { style: { ...nativeCaptionStyle, margin: 0 } },
-        `${syncPreview.syncableCount} of ${syncPreview.enabledCount} enabled model IDs will be submitted; `
+        `${syncPreview.syncableCount} of ${syncPreview.enabledCount} enabled models will be submitted; `
         + `${syncPreview.addedIds.length} added, ${syncPreview.updatedIds.length} updated, `
         + `${syncPreview.removedIds.length} removed from the native list, ${syncPreview.skipped.length} skipped.`),
       createElement('div', { role: 'region', 'aria-label': 'Model changes and output defaults', tabIndex: 0,
