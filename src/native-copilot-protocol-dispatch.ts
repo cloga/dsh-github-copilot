@@ -1,0 +1,258 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
+import type {} from '@deepseek-ai/dsh-fs'
+import {
+  contentHasFile, contentHasImage, LlmError, normalizeLlmFailure, projectFilesToText,
+  projectImagesForTextModel, projectToolUpdates, resolveImageAttachmentAccess, resolveRetryPolicy,
+} from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
+import { Config as PiAiConfig, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
+import type { ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import { createModels, defaultProviderAuthContext } from '@earendil-works/pi-ai'
+import type { Provider } from '@earendil-works/pi-ai'
+import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
+import type { AccountModelApi, AccountModelDescriptor } from './account-model-catalog.ts'
+import { LLM_PI_AI_SETTINGS_NAMESPACE } from './authorization-controller.ts'
+import { createGitHubCopilotCredentialStore, trustedGitHubCopilotBaseUrl } from './copilot-auth.ts'
+import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
+import { GITHUB_COPILOT_CREDENTIAL_KEY, GITHUB_COPILOT_PROVIDER_ID } from './copilot-identity.ts'
+import { abortable } from './http.ts'
+import { captureNativeCopilotCatalog } from './native-copilot-access.ts'
+import { accountModelFromDescriptor } from './preview-provider.ts'
+import { readSettingsNamespace } from './settings-reader.ts'
+
+const SUPPORTED_APIS = new Set<AccountModelApi>(['anthropic-messages', 'openai-responses', 'openai-completions'])
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function hasCustomTransport(profile: Record<string, unknown>): boolean {
+  return ['apiKeyEnv', 'baseURL', 'headers'].some(key => {
+    const field = profile[key]
+    return field !== undefined && field !== '' && (!isRecord(field) || Object.keys(field).length > 0)
+  })
+}
+
+function readNativeRouteProfile(ctx: Context): {
+  readonly profile: Record<string, unknown>
+  readonly routeApi: AccountModelApi
+} | undefined {
+  const settings = readSettingsNamespace(ctx, LLM_PI_AI_SETTINGS_NAMESPACE)
+  if (!isRecord(settings) || !isRecord(settings.providers)) return undefined
+  const profile = settings.providers[GITHUB_COPILOT_PROVIDER_ID]
+  if (!isRecord(profile) || hasCustomTransport(profile)) return undefined
+  const api = profile.api
+  if (typeof api !== 'string' || !SUPPORTED_APIS.has(api as AccountModelApi)) return undefined
+  return { profile, routeApi: api as AccountModelApi }
+}
+
+function positiveOption(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+function readDefaultProviderProfile(): Record<string, unknown> | undefined {
+  const providers: unknown = PiAiConfig({
+    providers: { [GITHUB_COPILOT_PROVIDER_ID]: { api: 'openai-responses' } },
+  }).providers
+  const map = isRecord(providers) && typeof providers.get === 'function'
+    ? (providers.get as () => unknown)()
+    : providers
+  if (!isRecord(map)) return undefined
+  const entry = map[GITHUB_COPILOT_PROVIDER_ID]
+  return isRecord(entry) ? entry : undefined
+}
+
+function buildProtocolBridgeProfile(
+  profile: Record<string, unknown>,
+  descriptor: AccountModelDescriptor,
+  baseURL: string,
+  native: Provider,
+): ResolvedPiAiProviderProfile {
+  const defaults = readDefaultProviderProfile()
+  const piModel = Object.freeze({
+    ...accountModelFromDescriptor(descriptor, baseURL),
+    provider: GITHUB_COPILOT_PROVIDER_ID,
+  })
+  const piProvider: Provider = {
+    id: GITHUB_COPILOT_PROVIDER_ID,
+    name: 'GitHub Copilot',
+    baseUrl: baseURL,
+    auth: native.auth,
+    getModels: () => [piModel],
+    stream: (model, context, options) => native.stream(model, context, options),
+    streamSimple: (model, context, options) => native.streamSimple(model, context, options),
+  }
+  const streamIdleTimeoutMs = positiveOption(profile.streamIdleTimeoutMs, positiveOption(defaults?.streamIdleTimeoutMs, 600_000))
+  const maxRequestImageBytes = positiveOption(profile.maxRequestImageBytes, positiveOption(defaults?.maxRequestImageBytes, 20 * 1024 * 1024))
+  const maxRequestImages = positiveOption(profile.maxRequestImages, positiveOption(defaults?.maxRequestImages, 20))
+  const requestImagePixelBudget = positiveOption(profile.requestImagePixelBudget, positiveOption(defaults?.requestImagePixelBudget, 2_073_600))
+  const requestImageMaxBytes = positiveOption(profile.requestImageMaxBytes, positiveOption(defaults?.requestImageMaxBytes, 5 * 1024 * 1024))
+  return Object.freeze({
+    provider: GITHUB_COPILOT_PROVIDER_ID,
+    displayName: 'GitHub Copilot',
+    piProvider,
+    ...(typeof profile.timeoutMs === 'number' && Number.isFinite(profile.timeoutMs) && profile.timeoutMs > 0
+      ? { timeoutMs: profile.timeoutMs } : {}),
+    ...(typeof profile.websocketConnectTimeoutMs === 'number' && Number.isFinite(profile.websocketConnectTimeoutMs) && profile.websocketConnectTimeoutMs > 0
+      ? { websocketConnectTimeoutMs: profile.websocketConnectTimeoutMs } : {}),
+    streamIdleTimeoutMs,
+    maxRequestImageBytes,
+    maxRequestImages,
+    imageOffloadCountQuantum: Math.min(10, maxRequestImages),
+    requestImagePixelBudget,
+    requestImageMaxBytes,
+    retryPolicy: resolveRetryPolicy(undefined, GITHUB_COPILOT_PROVIDER_ID),
+    configuredMaxTokens: new Map<string, number>(),
+    modelErrors: new Map<string, string>(),
+  })
+}
+
+function fileReadPath(ctx: Context, ref: FileAttachmentRef): string | undefined {
+  let hostPath: string | undefined
+  try { hostPath = ctx.get('attachments')?.fileHostPath(ref) }
+  catch { return undefined }
+  if (hostPath === undefined) return undefined
+  return ctx.get('fs')?.processPathFromHostPath(hostPath)
+}
+
+function failureChunk(error: unknown, signal?: AbortSignal): StreamChunk {
+  const failure = normalizeLlmFailure(error)
+  return {
+    type: 'finish',
+    reason: signal?.aborted || failure.code === 'ABORTED'
+      ? { kind: 'aborted', failure }
+      : { kind: 'error', failure },
+  }
+}
+
+/**
+ * Dispatch native `github-copilot` models whose account-verified wire protocol
+ * differs from the provider-wide `llm-pi-ai.providers.github-copilot.api`
+ * through the published `PiAiAdapter` and canonical OAuth grant.
+ */
+export function installNativeCopilotProtocolDispatch(ctx: Context): () => void {
+  let disposed = false
+  const activeControllers = new Set<AbortController>()
+  const revokeActive = () => {
+    for (const controller of activeControllers) controller.abort()
+  }
+  const offCredential = ctx.on('credentials/record-updated', key => {
+    if (key === GITHUB_COPILOT_CREDENTIAL_KEY) revokeActive()
+  })
+
+  const offStream = ctx.on('llm/stream', (options, next) => {
+    if (disposed || options.provider !== GITHUB_COPILOT_PROVIDER_ID) return next()
+    const route = readNativeRouteProfile(ctx)
+    if (route === undefined) return next()
+
+    const source = ctx.get('githubCopilotPreview')
+    if (source === undefined) return next()
+
+    const initialSnapshot = source.nativeModelSyncSnapshot()
+    if (initialSnapshot !== undefined && initialSnapshot.isCurrent()) {
+      const initialDescriptor = initialSnapshot.models.find(model => model.id === options.model)
+      if (initialDescriptor === undefined || initialDescriptor.api === route.routeApi) {
+        return next()
+      }
+    }
+
+    return (async function* (): AsyncGenerator<StreamChunk> {
+      const controller = new AbortController()
+      activeControllers.add(controller)
+      const signal = options.signal === undefined
+        ? controller.signal
+        : AbortSignal.any([options.signal, controller.signal])
+      try {
+        signal.throwIfAborted()
+        let snapshot = source.nativeModelSyncSnapshot()
+        if (snapshot === undefined || !snapshot.isCurrent()) {
+          await abortable(source.discoverNativeModelSync(), signal)
+          snapshot = source.nativeModelSyncSnapshot()
+        }
+        if (disposed || snapshot === undefined || !snapshot.isCurrent()) {
+          yield* next()
+          return
+        }
+        const descriptor = snapshot.models.find(model => model.id === options.model)
+        const currentRoute = readNativeRouteProfile(ctx)
+        if (descriptor === undefined || currentRoute === undefined || descriptor.api === currentRoute.routeApi) {
+          yield* next()
+          return
+        }
+
+        const nativeCatalog = await abortable(captureNativeCopilotCatalog(ctx), signal)
+        if (disposed || nativeCatalog === undefined || nativeCatalog.namespace !== LLM_PI_AI_SETTINGS_NAMESPACE) {
+          yield* next()
+          return
+        }
+
+        const store = createGitHubCopilotCredentialStore(ctx)
+        const native = githubCopilotProvider()
+        const authModels = createModels({ credentials: store })
+        authModels.setProvider(native)
+        const stored = await abortable(store.read(GITHUB_COPILOT_PROVIDER_ID), signal)
+        if (stored?.type !== 'oauth') {
+          throw new LlmError('COPILOT_PROTOCOL_DISPATCH_AUTH_UNAVAILABLE', 'AUTH')
+        }
+        const auth = await abortable(authModels.getAuth(GITHUB_COPILOT_PROVIDER_ID), signal)
+        nativeCatalog.assertCurrent()
+        const refreshed = await abortable(store.read(GITHUB_COPILOT_PROVIDER_ID), signal)
+        const grant = normalizeGitHubCopilotOAuthCredential(refreshed)
+        if (!auth?.auth.apiKey || grant.access !== auth.auth.apiKey || grant.expires <= Date.now()) {
+          throw new LlmError('COPILOT_PROTOCOL_DISPATCH_AUTH_UNAVAILABLE', 'AUTH')
+        }
+        const baseURL = trustedGitHubCopilotBaseUrl(auth.auth.baseUrl, grant)
+
+        const resolvedProfile = buildProtocolBridgeProfile(currentRoute.profile, descriptor, baseURL, native)
+        const adapter = new PiAiAdapter({
+          profiles: () => new Map([[GITHUB_COPILOT_PROVIDER_ID, resolvedProfile]]),
+          resolveApiKey: async () => undefined,
+          auth: { credentials: store, authContext: defaultProviderAuthContext() },
+          prepareHeaders: (request, headers) => ctx.waterfall('llm-pi-ai/request-headers', request, headers, () => headers),
+          resolveAttachments: () => ctx.get('attachments'),
+          resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
+            attachments,
+            hostPath => ctx.get('fs')?.processPathFromHostPath(hostPath),
+            ref,
+          ),
+        })
+
+        const prepared = await adapter.prepareCall(GITHUB_COPILOT_PROVIDER_ID, options.model, signal)
+        let projectedMessages: readonly RequestMessage[] = options.messages
+        if (projectedMessages.some(message => contentHasFile(message.content))) {
+          projectedMessages = projectFilesToText(projectedMessages, ref => fileReadPath(ctx, ref))
+        }
+        if (prepared.model.inputModalities !== undefined
+          && !prepared.model.inputModalities.includes('image')
+          && projectedMessages.some(message => contentHasImage(message.content))) {
+          projectedMessages = projectImagesForTextModel(projectedMessages)
+        }
+        const projectedTools = projectToolUpdates(
+          projectedMessages,
+          options.tools,
+          prepared.model.toolUpdate,
+          options.toolHistory,
+        )
+        const streamOptions: GenerateOptions = {
+          ...options,
+          messages: projectedTools.messages,
+          ...(projectedTools.tools === undefined ? {} : { tools: projectedTools.tools }),
+          signal,
+        }
+        yield* prepared.stream(streamOptions)
+      } catch (error: unknown) {
+        yield failureChunk(error, options.signal ?? signal)
+      } finally {
+        activeControllers.delete(controller)
+      }
+    })()
+  })
+
+  return () => {
+    disposed = true
+    revokeActive()
+    offCredential()
+    offStream()
+  }
+}

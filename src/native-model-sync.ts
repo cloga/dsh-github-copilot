@@ -36,13 +36,31 @@ export interface NativeModelSyncInput {
 }
 
 export type NativeModelSyncRouteApiPlan =
-  | { readonly state: 'ready'; readonly changed: false }
-  | { readonly state: 'ready'; readonly changed: true; readonly api: AccountModelApi }
+  | { readonly state: 'ready'; readonly changed: false; readonly protocolDispatchedIds?: readonly string[] }
+  | { readonly state: 'ready'; readonly changed: true; readonly api: AccountModelApi; readonly protocolDispatchedIds?: readonly string[] }
   | {
     readonly state: 'blocked'
     readonly code: 'NATIVE_MODEL_SYNC_ROUTE_API_UNPROVEN' | 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT'
     readonly changed: false
   }
+
+const SUPPORTED_ROUTE_APIS = new Set<AccountModelApi>(['anthropic-messages', 'openai-responses', 'openai-completions'])
+const ROUTE_API_TIE_ORDER: readonly AccountModelApi[] = ['openai-responses', 'anthropic-messages', 'openai-completions']
+
+function selectPrimaryRouteApi(models: readonly AccountModelDescriptor[]): AccountModelApi | undefined {
+  const counts = new Map<AccountModelApi, number>()
+  for (const model of models) counts.set(model.api, (counts.get(model.api) ?? 0) + 1)
+  let chosen: AccountModelApi | undefined
+  let bestCount = 0
+  for (const candidate of ROUTE_API_TIE_ORDER) {
+    const count = counts.get(candidate) ?? 0
+    if (count > bestCount) {
+      bestCount = count
+      chosen = candidate
+    }
+  }
+  return chosen
+}
 
 export function planNativeModelSyncRouteApi(input: {
   readonly accountModels: readonly AccountModelDescriptor[]
@@ -59,30 +77,33 @@ export function planNativeModelSyncRouteApi(input: {
   const targetModels = foundModels.filter((model): model is AccountModelDescriptor => model !== undefined)
 
   if (input.currentApi !== undefined) {
-    if (targetModels.some(model => model.api !== input.currentApi)
-      || input.models.some(({ id }) => {
-        const native = nativeById.get(id)
-        return native !== undefined && native.api !== input.currentApi
-      })) {
+    if (!SUPPORTED_ROUTE_APIS.has(input.currentApi as AccountModelApi)) {
       return { state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT', changed: false }
     }
-    return { state: 'ready', changed: false }
+    const protocolDispatchedIds = targetModels
+      .filter(model => model.api !== input.currentApi)
+      .map(model => model.id)
+    return {
+      state: 'ready',
+      changed: false,
+      ...(protocolDispatchedIds.length > 0 ? { protocolDispatchedIds } : {}),
+    }
   }
 
   const missingNativeModel = input.models.some(({ id }) => !nativeById.has(id))
   if (!missingNativeModel) return { state: 'ready', changed: false }
 
-  const apis = new Set(targetModels.map(model => model.api))
-  if (apis.size !== 1) return { state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_UNPROVEN', changed: false }
-  const api = targetModels[0]?.api
+  const api = selectPrimaryRouteApi(targetModels)
   if (api === undefined) return { state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_UNPROVEN', changed: false }
-  if (input.models.some(({ id }) => {
-    const native = nativeById.get(id)
-    return native !== undefined && native.api !== api
-  })) {
-    return { state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT', changed: false }
+  const protocolDispatchedIds = targetModels
+    .filter(model => model.api !== api)
+    .map(model => model.id)
+  return {
+    state: 'ready',
+    api,
+    changed: true,
+    ...(protocolDispatchedIds.length > 0 ? { protocolDispatchedIds } : {}),
   }
-  return { state: 'ready', api, changed: true }
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

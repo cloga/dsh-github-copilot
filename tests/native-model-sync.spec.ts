@@ -60,28 +60,44 @@ describe('planNativeModelSync', () => {
       })).toEqual({ state: 'ready', changed: false })
     })
 
-    it('blocks missing IDs when account protocols are mixed or existing native APIs conflict', () => {
+    it('selects a deterministic primary route API and discloses protocol-dispatched models when protocols are mixed', () => {
       const models = [{ id: 'known' }, { id: 'future' }]
       const nativeCatalog = [{ id: 'known', api: 'openai-responses' }]
       expect(planNativeModelSyncRouteApi({
         accountModels: [accountModel('known'), { ...accountModel('future'), api: 'anthropic-messages' }],
         models, currentApi: undefined, nativeCatalog,
-      })).toMatchObject({ state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_UNPROVEN', changed: false })
+      })).toEqual({
+        state: 'ready', api: 'openai-responses', changed: true, protocolDispatchedIds: ['future'],
+      })
       expect(planNativeModelSyncRouteApi({
-        accountModels: [accountModel('known'), accountModel('future')],
-        models, currentApi: undefined, nativeCatalog: [{ id: 'known', api: 'openai-completions' }],
-      })).toMatchObject({ state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT', changed: false })
+        accountModels: [
+          accountModel('responses-1'),
+          accountModel('responses-2'),
+          { ...accountModel('gemini-4-neon'), api: 'openai-completions' },
+        ],
+        models: [{ id: 'responses-1' }, { id: 'responses-2' }, { id: 'gemini-4-neon' }],
+        currentApi: undefined,
+        nativeCatalog: [{ id: 'responses-1', api: 'openai-responses' }],
+      })).toEqual({
+        state: 'ready', api: 'openai-responses', changed: true, protocolDispatchedIds: ['gemini-4-neon'],
+      })
     })
 
-    it('preserves a matching configured route API and blocks a conflicting one', () => {
+    it('preserves a supported configured route API with protocol dispatch disclosure and blocks unsupported route APIs', () => {
       const input = {
-        accountModels: [accountModel('known'), accountModel('future')],
-        models: [{ id: 'known' }, { id: 'future' }],
+        accountModels: [accountModel('known'), { ...accountModel('gemini-4-neon'), api: 'openai-completions' }],
+        models: [{ id: 'known' }, { id: 'gemini-4-neon' }],
         nativeCatalog: [{ id: 'known', api: 'openai-responses' }],
       }
       expect(planNativeModelSyncRouteApi({ ...input, currentApi: 'openai-responses' }))
-        .toEqual({ state: 'ready', changed: false })
-      expect(planNativeModelSyncRouteApi({ ...input, currentApi: 'anthropic-messages' }))
+        .toEqual({ state: 'ready', changed: false, protocolDispatchedIds: ['gemini-4-neon'] })
+      expect(planNativeModelSyncRouteApi({
+        accountModels: [accountModel('known'), accountModel('future')],
+        models: [{ id: 'known' }, { id: 'future' }],
+        nativeCatalog: [{ id: 'known', api: 'openai-responses' }],
+        currentApi: 'openai-responses',
+      })).toEqual({ state: 'ready', changed: false })
+      expect(planNativeModelSyncRouteApi({ ...input, currentApi: 'unsupported-protocol' }))
         .toMatchObject({ state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT', changed: false })
     })
   })

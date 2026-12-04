@@ -62,7 +62,15 @@ Neither metadata nor this source comparison proves live supplier support.
    successful route preparation or invocation.
 3. **Thinking and protocol capabilities.** Preserve supported reasoning
    efforts and native default semantics. Cover each protocol accepted by the
-   account metadata and pinned adapter; unsupported controls fail explicitly
+   account metadata and pinned adapter; unsupported controls fail explicitly.
+   When a native `github-copilot` profile uses a route-wide `api` (required by
+   DSH `0.2.2-rc.5` whenever enabled IDs are absent from `@earendil-works/pi-ai`
+   static catalog) and enabled models span multiple Copilot protocols (such as
+   `gemini-4-neon` on `openai-completions` alongside `openai-responses` models),
+   `installNativeCopilotProtocolDispatch` dispatches only the mismatched-protocol
+   calls via the public `llm/stream` waterfall through the published
+   `PiAiAdapter` and canonical OAuth grant, keeping a single `github-copilot`
+   provider in DSH while disclosing those IDs in the `Sync models` preview (#532).
    without disabling otherwise usable requests.
 4. **Native subagents (#456).** Verify the exact DSH model directory and
    authorization path, native subagent model listing, and actual child

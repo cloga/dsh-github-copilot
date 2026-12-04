@@ -130,6 +130,7 @@ export interface GitHubCopilotNativeModelSyncPreview {
   readonly skipped: readonly { readonly id: string; readonly code: NativeModelSyncSkipCode }[]
   readonly nativeCatalogMissingIds?: readonly string[]
   readonly routeApiChange?: AccountModelApi
+  readonly protocolDispatchedIds?: readonly string[]
 }
 
 export interface GitHubCopilotNativeModelSyncResult {
@@ -827,6 +828,7 @@ export class GitHubCopilotAuthorizationController extends TypertRemoteService {
         addedIds: plan.addedIds, removedIds: plan.removedIds, updatedIds: plan.updatedIds, skipped: plan.skipped,
         nativeCatalogMissingIds: plan.nativeCatalogMissingIds,
         ...(routeApiPlan.changed && routeApiPlan.api !== undefined ? { routeApiChange: routeApiPlan.api } : {}),
+        ...(routeApiPlan.protocolDispatchedIds?.length ? { protocolDispatchedIds: routeApiPlan.protocolDispatchedIds } : {}),
       }
     } finally { lease.release() }
   }

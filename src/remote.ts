@@ -148,6 +148,7 @@ export const GitHubCopilotNativeModelSyncPreviewSchema = z.object({
   updatedIds: z.array(z.string().min(1).max(200)).max(512),
   nativeCatalogMissingIds: z.array(z.string().min(1).max(200)).max(512).optional(),
   routeApiChange: z.enum(['anthropic-messages', 'openai-responses', 'openai-completions']).optional(),
+  protocolDispatchedIds: z.array(z.string().min(1).max(200)).max(512).optional(),
   skipped: z.array(z.object({
     id: z.string().min(1).max(200),
     code: z.enum([
