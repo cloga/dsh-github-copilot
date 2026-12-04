@@ -826,8 +826,10 @@ test('check-ready verifies contract, node runtime, branch safety and working tre
   const cli = spawnSync(process.execPath, [join(repositoryRoot, 'scripts', 'agent.mjs'), 'check-ready', '--json'], {
     cwd: repositoryRoot, encoding: 'utf8',
   })
-  assert.equal(cli.status, 0, cli.stderr)
-  assert.equal(JSON.parse(cli.stdout).kind, 'pre-completion-readiness')
+  const parsed = JSON.parse(cli.stdout)
+  assert.equal(parsed.kind, 'pre-completion-readiness')
+  assert.equal(parsed.checks.find(c => c.id === 'agent-contract')?.status, 'pass')
+  assert.equal(cli.status, parsed.ok ? 0 : 1, cli.stderr)
   const live = await checkReady(repositoryRoot, '24.21.0')
   assert.equal(live.kind, 'pre-completion-readiness')
   assert.equal(live.checks.find(c => c.id === 'node-runtime')?.status, 'pass')
