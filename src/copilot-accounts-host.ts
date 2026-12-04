@@ -441,9 +441,15 @@ export class CopilotAccountsHost {
       const selected = this.selection().accountId
       const view = await this.refreshIdentityFor(selected)
       if (view.state === 'ready') {
+        if (this.selection().accountId !== selected) {
+          const current = await this.get()
+          return { ...current, state: 'error', switchable: false, diagnostic: 'COPILOT_ACCOUNTS_CHANGED' }
+        }
         this.lastFailure = undefined
         const current = await this.get()
-        if (this.selection().accountId !== selected || current.activeAccountId !== selected) fail('COPILOT_ACCOUNTS_CHANGED')
+        if (this.selection().accountId !== selected || current.activeAccountId !== selected) {
+          return { ...current, state: 'error', switchable: false, diagnostic: 'COPILOT_ACCOUNTS_CHANGED' }
+        }
         return current
       }
       return view
