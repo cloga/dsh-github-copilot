@@ -276,12 +276,13 @@ describe('tsdown client artifact', () => {
       const element = fixture.registrations.get('plugins.bundle.config')!({ view: 'page' })
       expect(element.type).toBe(fixture.client.exports.CopilotPluginSettingsPage)
       const page = fixture.instance().render(element)
-      expect(page?.props.children).toBe(element.props.searchModelControl)
-      expect(page?.props.children.props.ctx).toBe(fixture.ctx)
+      expect(page?.props.children.props.children).toContain('Models → GitHub Copilot → Manage')
       expect(fixture.client.exports.ParentModelFollowCard).toBeUndefined()
       expect(element.props).not.toHaveProperty('routing')
       expect(fixture.registrations.get('plugins.bundle.config')!({ view: 'summary' })).toBeNull()
       expect(element.props).not.toHaveProperty('settings')
+      const footerElement = fixture.registrations.get('settings.models.footer')!({})
+      expect(footerElement.props.searchModelControl.props.ctx).toBe(fixture.ctx)
     } finally { await fixture.dispose() }
   })
 

@@ -102,13 +102,16 @@ async function fixture(footer: boolean, routingAvailable = false, bundle = true,
 const settingsId = 'github-copilot-options'
 
 describe('plugin settings without a search Remote', () => {
-  it('mounts the search model selector when its native Remote becomes available', async () => {
+  it('mounts the search model selector inside Models Manage when its native Remote becomes available', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     const f = await fixture(true, false, true)
     const element = document.createElement('div')
     const mounted = createRoot(element)
     try {
-      await act(async () => { mounted.render(f.registrations.get(settingsId)!.render({ view: 'page' })) })
+      await act(async () => { mounted.render(f.registrations.get('github-copilot-preview')!.render({})) })
+      const manageButton = [...element.querySelectorAll('button')].find(button => button.textContent === 'Manage')
+      expect(manageButton).toBeDefined()
+      await act(async () => { manageButton!.click() })
       expect(element.textContent).toContain('Copilot search model settings are unavailable')
       let nativeSearch!: ReturnType<typeof f.addNativeSearch>
       await act(async () => { nativeSearch = f.addNativeSearch(); await nativeSearch })

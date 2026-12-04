@@ -77,15 +77,15 @@ After the exact compatible release is available and verified, download its
 original asset and checksum in an empty directory:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.4.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.4.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.4.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 For the `web` profile, install the same Release asset:
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.4.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.4.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
 ```
 
 Choose the intended profile explicitly. Then:
@@ -177,9 +177,10 @@ DSH may omit `web_search` from a model step when the selected backend reports
 that it cannot authenticate. Backend selection errors remain native errors;
 the plugin does not silently select another backend.
 Search uses only the canonical OAuth account and models shared by the native
-configured catalog and current account metadata. In **Plugins → dsh-github-copilot
-→ details → Copilot search model**, choose **Automatic** (the default) or one
-eligible model. Opening or reloading this control fetches account metadata and
+configured catalog and current account metadata. In **Models → GitHub Copilot → Manage → Copilot search model**, choose
+**Automatic** (the default) or one eligible model; retired managed-route and
+low-level cache settings remain hidden from the plugin settings form without
+deleting stored values, and the plugin details page directs users to Models. Opening or reloading this control fetches account metadata and
 may refresh native OAuth; metadata alone does not prove search support. If an
 explicitly selected model is no longer eligible, search fails without choosing
 another model. Each search makes one fixed capability probe and, only after
