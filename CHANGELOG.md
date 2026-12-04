@@ -5,6 +5,12 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.2.dsh.0.2.2.rc.5 (prepared)
+
+- Remove verified zero-reference orphan modules (`src/content-file.ts`, `src/responses-reasoning.ts`) and their tests (#516).
+- Extract turn-scoped account lease and stream evidence hooks from `src/index.ts` into `src/turn-account-hooks.ts` without changing runtime behavior (#516).
+- Extract pure authorization view projection and formatting helpers from `src/client.ts` into `src/authorization-view-projection.ts` without changing Client UI or Remote contracts (#516).
+
 ## 0.1.0-alpha.1.dsh.0.2.2.rc.5 (prepared)
 
 - Target the exact official DSH rc.5 source and published package graph with native adapter and reviewer ownership checks.
