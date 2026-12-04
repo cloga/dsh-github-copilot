@@ -39,8 +39,8 @@ vi.mock('@earendil-works/pi-ai/providers/github-copilot', async (importOriginal)
             login: async () => { throw new Error('unexpected login') },
             refresh: async (credential: unknown) => credential,
             toAuth: async (credential: { access: string }) => ({
-              auth: { apiKey: credential.access, baseUrl: 'https://api.individual.githubcopilot.com' },
-              source: 'oauth',
+              apiKey: credential.access,
+              baseUrl: 'https://api.individual.githubcopilot.com',
             }),
           },
         },
@@ -132,8 +132,10 @@ function createHarness(options: {
     expires: Date.now() + 3_600_000,
   }
   ctx.provide('credentials', {
-    readRecord: async (key: string) => key === GITHUB_COPILOT_CREDENTIAL_KEY ? { value: grant } : undefined,
-    modifyRecord: async () => undefined,
+    readRecord: async (key: string) => key === GITHUB_COPILOT_CREDENTIAL_KEY ? { kind: 'grant', payload: grant } : undefined,
+    listRecords: async () => [{ key: GITHUB_COPILOT_CREDENTIAL_KEY, kind: 'grant' }],
+    modifyRecord: async () => ({ kind: 'grant', payload: grant }),
+    deleteRecord: async () => undefined,
     describeRecord: async () => ({ configured: true, writable: true }),
   } as never)
   let loaded = options.initiallyLoaded ?? true
