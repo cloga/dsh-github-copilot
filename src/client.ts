@@ -79,6 +79,7 @@ function registerUi(ctx: ClientContext): () => void {
   // Native namespace lookups create traced proxies; capture once per registration.
   const remote = ctx.remote.githubCopilot
   const accountsRemote = ctx.remote.githubCopilotAccounts
+  const searchModelControl = createElement(NativeSearchModelConnectionCard, { ctx })
   const localeCandidate: unknown = ctx.get('locale')
   const localeReader = isLocaleReader(localeCandidate) ? localeCandidate : undefined
   const disposeCredentials = ctx.remote.$on('credentials/reference-updated', () => surfaces.invalidate())
@@ -97,7 +98,7 @@ function registerUi(ctx: ClientContext): () => void {
           id: 'github-copilot',
           order: 11,
           label: 'GitHub Copilot',
-        }, () => createElement(GitHubCopilotAccountSurface, { surfaces, seat, remote, accountsRemote, localeReader }))
+        }, () => createElement(GitHubCopilotAccountSurface, { surfaces, seat, remote, accountsRemote, searchModelControl, localeReader }))
         disposeFallback = () => { surfaces.revoke(seat); dispose() }
       }
       return
@@ -117,7 +118,7 @@ function registerUi(ctx: ClientContext): () => void {
           'Use the GitHub Copilot account panel to sign in or switch the canonical account. The native GitHub Copilot provider uses that account for future requests; this plugin does not add a second model provider.')
       }
       return createElement(GitHubCopilotAccountSurface, {
-        surfaces, seat, remote, accountsRemote, eligible: isGitHubCopilotAccountRow(props), localeReader,
+        surfaces, seat, remote, accountsRemote, searchModelControl, eligible: isGitHubCopilotAccountRow(props), localeReader,
       })
     })
     return () => { surfaces.revoke(seat); dispose() }
@@ -139,7 +140,7 @@ function registerUi(ctx: ClientContext): () => void {
           name: 'settings.models.footer',
           id: GITHUB_COPILOT_PREVIEW_PROVIDER_ID,
           order: 10,
-        }, () => createElement(GitHubCopilotAccountSurface, { surfaces, seat, remote, accountsRemote, localeReader }))
+        }, () => createElement(GitHubCopilotAccountSurface, { surfaces, seat, remote, accountsRemote, searchModelControl, localeReader }))
       } catch {
         // Do not withdraw working fallback authorization until footer registration succeeds.
         reportFooterUnavailable()
@@ -186,7 +187,9 @@ function registerUi(ctx: ClientContext): () => void {
 export function CopilotPluginSettingsPage(props: {
   searchModelControl?: ReactElement
 }) {
-  return createElement('div', null, props.searchModelControl)
+  return createElement('div', { 'data-dsh-github-copilot-plugin-settings': true },
+    props.searchModelControl ?? createElement('p', { style: nativeCaptionStyle },
+      'GitHub Copilot account, model sync, and search model settings are managed in Models → GitHub Copilot → Manage.'))
 }
 function NativeSearchModelConnectionCard({ ctx }: { ctx: ClientContext }): ReactElement {
   const [services, setServices] = useState<{
@@ -213,8 +216,7 @@ function registerPluginSettingsUi(ctx: ClientContext): () => void {
   let sectionActive = false
   let footerSeat: (() => void) | undefined
   let fallback: (() => void) | undefined
-  const searchModelControl = createElement(NativeSearchModelConnectionCard, { ctx })
-  const render = () => createElement(CopilotPluginSettingsPage, { searchModelControl })
+  const render = () => createElement(CopilotPluginSettingsPage)
   const syncFallback = () => {
     if (active && footerReady && !bundleActive && footerSeat === undefined) {
       try {

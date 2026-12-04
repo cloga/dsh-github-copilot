@@ -435,6 +435,7 @@ interface GitHubCopilotPreviewFooterProps {
   /** A slot coordinator owns this controller's attachment across surface handoffs. */
   readonly account?: ReturnType<typeof createCompactAccount>
   readonly embedded?: boolean
+  readonly searchModelControl?: ReactElement
 }
 
 const compactButtonStyle = nativeCompactButtonStyle
@@ -579,7 +580,16 @@ export function GitHubCopilotCompactAccount(props: GitHubCopilotPreviewFooterPro
     signedIn ? actionButton(refreshing ? 'Refreshing models…' : 'Refresh models', account.refreshModels, pendingAction,
       { 'data-dsh-github-copilot-refresh-models': true }) : null,
     signedIn && state.error === 'COPILOT_MODEL_DISCOVERY_FAILED'
-      ? actionButton('Retry', account.refreshModels, pendingAction, { 'data-dsh-github-copilot-retry-models': true }) : null) : null))
+      ? actionButton('Retry', account.refreshModels, pendingAction, { 'data-dsh-github-copilot-retry-models': true }) : null) : null,
+    manageOpen && props.searchModelControl !== undefined
+      ? createElement('div', {
+          'data-dsh-github-copilot-search-model-section': true,
+          style: {
+            marginTop: 16, paddingTop: 12,
+            borderTop: '1px solid color-mix(in srgb, currentColor 18%, transparent)',
+          },
+        }, props.searchModelControl)
+      : null))
 }
 
 /** Standalone footer presentation; registered Models seats use the shared surface coordinator. */
@@ -684,7 +694,7 @@ export function GitHubCopilotAccountSurface(props: GitHubCopilotPreviewFooterPro
   if (props.eligible === false || owner?.token !== token) return null
   const embedded = props.seat.kind === 'provider'
   const accountProps = { remote: props.remote, accountsRemote: props.accountsRemote,
-    continuationSettings: props.continuationSettings,
+    continuationSettings: props.continuationSettings, searchModelControl: props.searchModelControl,
     account: owner.account, embedded, locale }
   return createElement('div', { 'data-dsh-github-copilot-account-surface': props.seat.kind },
     createElement(GitHubCopilotCompactAccount, accountProps))

@@ -239,4 +239,26 @@ describe('account model cache settings', () => {
   it.each(['accountModelTtlMs', 'accountModelFailureCooldownMs'] as const)('rejects unsafe durations for %s', key => {
     for (const value of [-1, 0.5, Number.NaN, Infinity, 2_147_483_648]) expect(() => Config({ ...base, [key]: value })).toThrow()
   })
+
+  it('keeps retired managed-route and internal cache settings hidden from the plugin settings form without dropping schema compatibility', () => {
+    const hiddenFields = [
+      'chatStreamIdleTimeoutMs',
+      'chatStreamLiveness',
+      'chatMaxRequestImageBytes',
+      'responsesRequestCompression',
+      'responsesOmitTemperature',
+      'requestBudgetSafetyTokens',
+      'requestBudgetPressureRatio',
+      'compactionReasoning',
+      'accountModelTtlMs',
+      'accountModelFailureCooldownMs',
+    ] as const
+    for (const field of hiddenFields) {
+      expect(Config.dict?.[field]?.meta.hidden).toBe(true)
+    }
+    const visibleFields = Object.entries(Config.dict ?? {})
+      .filter(([, schema]) => schema.meta.hidden !== true)
+      .map(([field]) => field)
+    expect(visibleFields).toEqual([])
+  })
 })
