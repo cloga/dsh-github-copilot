@@ -108,8 +108,8 @@ describe('plugin settings without a search Remote', () => {
     const element = document.createElement('div')
     const mounted = createRoot(element)
     try {
-      await act(async () => { mounted.render(f.registrations.get('github-copilot-preview')!.render({})) })
-      const manageButton = [...element.querySelectorAll('button')].find(button => button.textContent === 'Manage')
+      await act(async () => { mounted.render(f.registrations.get('github-copilot-preview')!.render({ view: 'page' })) })
+      const manageButton = Array.from(element.querySelectorAll('button')).find(button => button.textContent === 'Manage')
       expect(manageButton).toBeDefined()
       await act(async () => { manageButton!.click() })
       expect(element.textContent).toContain('Copilot search model settings are unavailable')
