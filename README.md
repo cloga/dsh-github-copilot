@@ -77,15 +77,15 @@ After the exact compatible release is available and verified, download its
 original asset and checksum in an empty directory:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 For the `web` profile, install the same Release asset:
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
 ```
 
 Choose the intended profile explicitly. Then:
@@ -113,17 +113,23 @@ account snapshot without forcing discovery; if it is unavailable, use
 **Refresh models**. This one-time snapshot writes
 `llm-pi-ai.providers.github-copilot.models` with Settings CAS and readback. It
 may also set a missing route-wide API only under the verified conditions below.
-The submitted list contains all enabled account model IDs as `{ id }` references;
-it is not intersected with the installed native catalog. A successfully saved
-list remains after the plugin is unloaded or uninstalled. Capacities, protocols,
-image support and reasoning controls are resolved by the native adapter,
-not copied or certified from account metadata. Differences
-in account input limits, image formats or reasoning metadata no longer exclude
-a model from this submission. IDs absent from the native catalog are advisory,
-not skipped. If an enabled ID is absent and no route API is configured, the preview proposes
-a verified provider-wide API (using the dominant verified protocol when enabled
-models span multiple protocols). Existing supported route APIs are never
-overwritten; unsupported route APIs or missing account metadata block the sync.
+The submitted list contains all enabled account models without intersecting
+them with the installed native catalog, populating verified `name`,
+`contextWindow`, headroom-safe `maxTokens` (only when
+`maxTokens < contextWindow - 65536`, disclosed under **Per-request output
+defaults**), `input` (only when account vision support is known), and
+protocol-aware `reasoningEfforts` while leaving unknown capabilities omitted so
+native catalog inheritance still applies and unknown fields are never guessed
+(#542). A successfully saved list remains after the plugin is unloaded or
+uninstalled. Differences in account input limits, image formats or reasoning
+metadata do not exclude a model from this submission. IDs absent from the
+native catalog are advisory, not skipped; syncing their verified capabilities
+prevents DSH from falling back to text-only `1M` / `128K` non-reasoning
+placeholders. If an enabled ID is absent and no route API is configured, the
+preview proposes a verified provider-wide API (using the dominant verified
+protocol when enabled models span multiple protocols). Existing supported route
+APIs are never overwritten; unsupported route APIs or missing account metadata
+block the sync.
 When enabled models include protocols that differ from the native route API
 (for example, `gemini-4-neon` on `openai-completions` alongside
 `openai-responses` models), the preview lists those IDs explicitly and—while the
@@ -137,14 +143,28 @@ re-synced or updated. The model list and an authorized API change are written
 together with Settings CAS and read back. Native validation remains authoritative;
 a rejected or uncertain write is not reported as successful. Check the saved
 settings before trying again.
-**Sync replaces existing per-model customizations, including configured output
-request defaults, with native definitions.** Review updated and removed entries
-before confirming. Other route-wide settings remain unchanged. This selects a
-model list; it does not prove supplier compatibility or enforce account-specific
-limits. Native requests retain DSH's transport, validation and error behavior.
+**Sync replaces existing customized per-model overrides, including configured
+output request defaults, with verified account capabilities.** Review updated,
+removed, and output-default entries before confirming. Other route-wide settings
+remain unchanged. This does not prove supplier compatibility or enforce
+account-specific limits. Native requests retain DSH's transport, validation and
+error behavior.
+While loaded, the plugin also guards native and protocol-bridged
+`github-copilot` `llm/stream` calls (#542): default request image budgets are
+tightened to 6 MiB base64 (`github-copilot.chatMaxRequestImageBytes = 6291456`)
+and 12 retained images (`github-copilot.chatMaxRequestImages = 12`) while
+honoring explicit user `llm-pi-ai.providers.github-copilot` overrides (taking
+the smaller bound when both user layers are set) and skipping image offload on
+text-only models. If an upstream Copilot request still returns a verified HTTP
+`413` / payload-too-large error before any assistant output streams, the plugin
+maps it to `IMAGE_OFFLOAD_REQUIRED` (halving retained input images) or
+`CONTEXT_WINDOW_EXCEEDED` (when no retained input images remain) so DSH's
+native image-offload and compaction recovery handle both normal turns and
+`/compact` without deadlocking. Non-413 errors, other providers, and mid-stream
+failures remain unchanged.
 While loaded, the plugin fills missing `Editor-Version`, `Editor-Plugin-Version`
 and `Copilot-Integration-Id` request headers from the published pi-ai Copilot
-provider through DSH's public request-header hook. This covers ID-only models
+provider through DSH's public request-header hook. This covers synced models
 without inherited catalog headers. It preserves explicit headers, DSH
 attribution and native authentication, and does not apply to custom endpoints
 or other providers. No settings are written or failed messages retried.
@@ -155,8 +175,9 @@ endpoints, headers, nonempty model overrides, or unproven route compatibility
 overrides block sync rather than changing those settings. An existing
 `compat.supportsStrictMode: false` is preserved when at least one synced
 Responses or Completions model supports that native override. An existing native default
-reasoning effort is preserved for native resolution. ID-only entries do not add
-per-model `maxTokens` request defaults. The sync does
+reasoning effort is preserved for native resolution. Eligible verified `maxTokens`
+values (`< contextWindow - 65536`) are disclosed as per-request output defaults
+before confirmation. The sync does
 not change credentials, select a model, alter history, or automatically follow
 later account changes.
 

@@ -6,8 +6,17 @@ export type NativeModelSyncSkipCode = 'NATIVE_API_UNAVAILABLE' | 'NATIVE_API_MIS
   | 'NATIVE_REASONING_UNKNOWN' | 'NATIVE_REASONING_UNSUPPORTED' | 'NATIVE_VISION_SUPPORT_UNKNOWN'
   | 'NATIVE_VISION_MEDIA_TYPES_UNKNOWN' | 'NATIVE_VISION_MEDIA_TYPES_UNSUPPORTED'
 
+export type NativeModelModality = 'text' | 'image'
+export type NativeReasoningEffortLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+export type NativeReasoningEfforts = Partial<Record<NativeReasoningEffortLevel, string | null>>
+
 export interface NativeModelProfile {
   readonly id: string
+  readonly name?: string
+  readonly contextWindow?: number
+  readonly maxTokens?: number
+  readonly input?: readonly NativeModelModality[]
+  readonly reasoningEfforts?: false | NativeReasoningEfforts
 }
 
 export interface NativeModelSyncPreview {
@@ -117,13 +126,78 @@ export function emptyNativeCompatibility(value: unknown, depth = 0): boolean {
   return keys.length <= 64 && keys.every(key => emptyNativeCompatibility(Reflect.get(value, key), depth + 1))
 }
 
-export function matchesNativeModelProfile(left: Readonly<Record<string, unknown>>, right: NativeModelProfile): boolean {
-  return left.id === right.id && Object.keys(left).every(key => key === 'id'
-    || key === 'compat' && emptyNativeCompatibility(left.compat)
-    || key === 'input' && Array.isArray(left.input) && left.input.length === 0)
+const COMPACTION_DEFAULT_HEADROOM_TOKENS = 65_536
+const ENABLED_THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+const PROFILE_KEYS = new Set(['id', 'name', 'contextWindow', 'maxTokens', 'input', 'reasoningEfforts', 'compat'])
+
+function buildNativeReasoningEfforts(
+  model: AccountModelDescriptor,
+): false | NativeReasoningEfforts | undefined {
+  const advertised = new Set(model.reasoning.advertisedEfforts)
+  const supported = ENABLED_THINKING_LEVELS.filter(level => advertised.has(level)
+    && (model.api !== 'anthropic-messages'
+      || (model.reasoning.adaptiveThinking === true && level !== 'minimal')))
+  if (supported.length > 0) {
+    const efforts: Partial<Record<NativeReasoningEffortLevel, string | null>> = {}
+    if (advertised.has('off')) efforts.off = null
+    for (const level of supported) efforts[level] = level
+    return efforts
+  }
+  if (model.evidence.reasoningEffortsKnown === true
+    && model.reasoning.unmappedEfforts.length === 0
+    && model.reasoning.adaptiveThinking !== true
+    && !model.reasoning.advertisedEfforts.some(level => level !== 'off')) {
+    return false
+  }
+  return undefined
 }
 
-/** Submit enabled account IDs; native configuration owns definitions and validation. */
+function buildNativeModelProfile(model: AccountModelDescriptor): NativeModelProfile {
+  const includeMaxTokens = model.maxTokens < model.contextWindow - COMPACTION_DEFAULT_HEADROOM_TOKENS
+  const reasoningEfforts = buildNativeReasoningEfforts(model)
+  return {
+    id: model.id,
+    name: model.name,
+    contextWindow: model.contextWindow,
+    ...(includeMaxTokens ? { maxTokens: model.maxTokens } : {}),
+    ...(model.evidence.visionSupportKnown === true ? { input: [...model.input] } : {}),
+    ...(reasoningEfforts !== undefined ? { reasoningEfforts } : {}),
+  }
+}
+
+function matchesInput(left: unknown, right: readonly NativeModelModality[] | undefined): boolean {
+  if (right === undefined) return left === undefined || (Array.isArray(left) && left.length === 0)
+  return Array.isArray(left) && left.length === right.length
+    && left.every((value, index) => value === right[index])
+}
+
+function matchesReasoningEfforts(
+  left: unknown,
+  right: false | NativeReasoningEfforts | undefined,
+): boolean {
+  if (right === undefined) return left === undefined
+  if (right === false) return left === false
+  if (!isRecord(left)) return false
+  const rightEntries = Object.entries(right).filter(([, value]) => value !== undefined)
+  const leftKeys = Object.keys(left).filter(key => left[key] !== undefined)
+  return leftKeys.length === rightEntries.length
+    && rightEntries.every(([key, value]) => Object.hasOwn(left, key) && left[key] === value)
+}
+
+export function matchesNativeModelProfile(left: Readonly<Record<string, unknown>>, right: NativeModelProfile): boolean {
+  if (left.id !== right.id
+    || left.name !== right.name
+    || left.contextWindow !== right.contextWindow
+    || left.maxTokens !== right.maxTokens
+    || !matchesInput(left.input, right.input)
+    || !matchesReasoningEfforts(left.reasoningEfforts, right.reasoningEfforts)
+    || !emptyNativeCompatibility(left.compat)) {
+    return false
+  }
+  return Object.keys(left).every(key => PROFILE_KEYS.has(key) || left[key] === undefined)
+}
+
+/** Submit all enabled account models with verified capabilities; unknown fields stay omitted. */
 export function planNativeModelSync(input: NativeModelSyncInput): NativeModelSyncPreview {
   if (input.nativeCatalog.length > 512) throw new Error('NATIVE_MODEL_SYNC_SETTINGS_INVALID')
   const staticById = new Map(input.nativeCatalog.map(model => [model.id, model]))
@@ -141,7 +215,10 @@ export function planNativeModelSync(input: NativeModelSyncInput): NativeModelSyn
   }
 
   const enabled = input.accountModels.filter(model => !input.excludedModelIds.has(model.id))
-  const models = enabled.map(({ id }) => ({ id }))
+  const models = enabled.map(buildNativeModelProfile)
+  const outputTokenDefaults = models
+    .filter((model): model is NativeModelProfile & { readonly maxTokens: number } => model.maxTokens !== undefined)
+    .map(({ id, maxTokens }) => ({ id, maxTokens }))
 
   const targetById = new Map(models.map(model => [model.id, model]))
   const addedIds = models.filter(model => !currentById.has(model.id)).map(model => model.id)
@@ -154,7 +231,7 @@ export function planNativeModelSync(input: NativeModelSyncInput): NativeModelSyn
     enabledCount: enabled.length,
     syncableCount: models.length,
     models,
-    outputTokenDefaults: [],
+    outputTokenDefaults,
     addedIds,
     removedIds,
     updatedIds,

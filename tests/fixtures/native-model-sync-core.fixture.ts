@@ -7,7 +7,6 @@ import ConfigEditor from '@deepseek-ai/dsh-config-editor'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import * as LlmPiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import Settings from '@deepseek-ai/dsh-settings'
-import { getSupportedThinkingLevels } from '@earendil-works/pi-ai'
 import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import { expect, it, vi } from 'vitest'
 import { Config } from '../../src/config.ts'
@@ -44,9 +43,10 @@ const previousModel = getBuiltinModels(provider).find(model => model.api === 'op
 if (previousModel === undefined) throw new Error('fixture requires a second native Responses entry')
 const previous = previousModel.id
 const future = 'not-in-native-catalog'
+const tightHeadroom = 'not-in-native-catalog-tight-headroom'
 const excluded = 'synthetic-excluded'
 
-function model(id: string): AccountModelDescriptor {
+function model(id: string, overrides: Partial<AccountModelDescriptor> = {}): AccountModelDescriptor {
   return {
     id, name: `Account ${id}`, api: 'openai-responses', contextWindow: 128_000,
     maxInputTokens: 128_000, maxTokens: 8_192, input: ['text'],
@@ -56,6 +56,7 @@ function model(id: string): AccountModelDescriptor {
       apiSource: 'advertised-priority', policySource: 'server-enabled',
       contextWindowSource: 'max_context_window_tokens', visionSupportKnown: true, reasoningEffortsKnown: true,
     },
+    ...overrides,
   }
 }
 
@@ -91,7 +92,24 @@ it('syncs a confirmed snapshot and conditional route API through real native Set
       name: 'synthetic', startedBundles: ['synthetic-bundle'], dir, patchPath: join(dir, 'cordis.patch.yml'),
       installAnchor: join(home, 'package.json'), cwd: home, home, overlays: [], telemetryDisabledEnv: undefined,
     }
-    const accountModels = [{ ...model(synced), maxInputTokens: 64_000 }, model(excluded), model(future)]
+    const accountModels = [
+      { ...model(synced), maxInputTokens: 64_000 },
+      model(excluded),
+      model(future, {
+        name: 'Future Vision Model',
+        contextWindow: 256_000,
+        maxTokens: 32_768,
+        input: ['text', 'image'],
+        reasoning: { advertisedEfforts: ['off', 'low', 'medium', 'high'], unmappedEfforts: [] },
+      }),
+      model(tightHeadroom, {
+        name: 'Tight Headroom Model',
+        contextWindow: 128_000,
+        maxTokens: 64_000,
+        input: ['text', 'image'],
+        reasoning: { advertisedEfforts: [], unmappedEfforts: [] },
+      }),
+    ]
     const view: GitHubCopilotPreviewView = {
       provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, configured: true, available: true, correctionActive: true,
       state: 'ready', models: accountModels, rejected: [], warnings: [], discoveredAt: 123,
@@ -126,37 +144,71 @@ it('syncs a confirmed snapshot and conditional route API through real native Set
     const controller = new GitHubCopilotAuthorizationController(ctx)
     let preview = await controller.prepareNativeModelSync()
     expect(preview).toMatchObject({
-      state: 'ready', enabledCount: 2, syncableCount: 2,
-      addedIds: [synced, future], removedIds: [previous],
-      outputTokenDefaults: [],
-      skipped: [], nativeCatalogMissingIds: [future],
+      state: 'ready', enabledCount: 3, syncableCount: 3,
+      addedIds: [synced, future, tightHeadroom], removedIds: [previous],
+      outputTokenDefaults: [
+        { id: synced, maxTokens: 8_192 },
+        { id: future, maxTokens: 32_768 },
+      ],
+      skipped: [], nativeCatalogMissingIds: [future, tightHeadroom],
       routeApiChange: 'openai-responses',
     })
     expect((await ctx.llm.listModels(provider)).map(entry => entry.id)).toEqual([previous])
     if (preview.planId === undefined) throw new Error('fixture preview lacks a plan')
-    expect(await controller.applyNativeModelSync(preview.planId)).toEqual({ state: 'ready', modelCount: 2 })
+    expect(await controller.applyNativeModelSync(preview.planId)).toEqual({ state: 'ready', modelCount: 3 })
     const settings = ctx.settings.describe().find(row => row.ns === 'llm-pi-ai')!
     expect(settings.value).toMatchObject({ providers: { [provider]: {
       api: 'openai-responses', compat: { supportsStrictMode: false },
     } } })
-    await vi.waitFor(async () => expect((await ctx.llm.listModels(provider)).map(entry => entry.id)).toEqual([synced, future]))
+    await vi.waitFor(async () => expect((await ctx.llm.listModels(provider)).map(entry => entry.id)).toEqual([synced, future, tightHeadroom]))
     expect(await ctx.llm.resolveModelInfo(provider, synced)).toMatchObject({
-      id: synced, context: { contextWindow: nativeModel.contextWindow },
-      inputModalities: nativeModel.input,
+      id: synced, name: `Account ${synced}`, context: { contextWindow: 128_000 },
+      inputModalities: ['text'], defaultMaxTokens: 8_192,
     })
-    expect(await ctx.llm.resolveModelInfo(provider, synced)).not.toHaveProperty('defaultMaxTokens')
     expect((await ctx.llm.resolveModelInfo(provider, synced)).reasoning?.efforts.map(effort => effort.id))
-      .toEqual(getSupportedThinkingLevels(nativeModel))
-    expect(settings.user).toMatchObject({ providers: { [provider]: { models: [{ id: synced }, { id: future }] } } })
+      .toEqual(['low', 'high'])
+    expect(await ctx.llm.resolveModelInfo(provider, future)).toMatchObject({
+      id: future, name: 'Future Vision Model', context: { contextWindow: 256_000 },
+      inputModalities: ['text', 'image'], defaultMaxTokens: 32_768,
+    })
+    expect((await ctx.llm.resolveModelInfo(provider, future)).reasoning?.efforts.map(effort => effort.id))
+      .toEqual(['off', 'low', 'medium', 'high'])
+    expect(await ctx.llm.resolveModelInfo(provider, tightHeadroom)).toMatchObject({
+      id: tightHeadroom, name: 'Tight Headroom Model', context: { contextWindow: 128_000 },
+      inputModalities: ['text', 'image'],
+    })
+    expect(await ctx.llm.resolveModelInfo(provider, tightHeadroom)).not.toHaveProperty('defaultMaxTokens')
+    expect(await ctx.llm.resolveModelInfo(provider, tightHeadroom)).not.toHaveProperty('reasoning')
+    expect(settings.user).toMatchObject({ providers: { [provider]: { models: [
+      {
+        id: synced, name: `Account ${synced}`, contextWindow: 128_000, maxTokens: 8_192,
+        input: ['text'], reasoningEfforts: { low: 'low', high: 'high' },
+      },
+      {
+        id: future, name: 'Future Vision Model', contextWindow: 256_000, maxTokens: 32_768,
+        input: ['text', 'image'], reasoningEfforts: { off: null, low: 'low', medium: 'medium', high: 'high' },
+      },
+      {
+        id: tightHeadroom, name: 'Tight Headroom Model', contextWindow: 128_000,
+        input: ['text', 'image'], reasoningEfforts: false,
+      },
+    ] } } })
     expect(settings.user).toMatchObject({ providers: { [provider]: { api: 'openai-responses' } } })
     host.dispose()
     await ctx.fiber.dispose()
     ;({ ctx, host } = await start())
-    expect((await ctx.llm.listModels(provider)).map(entry => entry.id)).toEqual([synced, future])
+    expect((await ctx.llm.listModels(provider)).map(entry => entry.id)).toEqual([synced, future, tightHeadroom])
     expect(await ctx.llm.resolveModelInfo(provider, synced)).toMatchObject({
-      id: synced, context: { contextWindow: nativeModel.contextWindow },
+      id: synced, context: { contextWindow: 128_000 }, defaultMaxTokens: 8_192,
     })
-    expect(await ctx.llm.resolveModelInfo(provider, synced)).not.toHaveProperty('defaultMaxTokens')
+    expect(await ctx.llm.resolveModelInfo(provider, future)).toMatchObject({
+      id: future, name: 'Future Vision Model', context: { contextWindow: 256_000 },
+      inputModalities: ['text', 'image'], defaultMaxTokens: 32_768,
+    })
+    expect((await ctx.llm.resolveModelInfo(provider, future)).reasoning?.efforts.map(effort => effort.id))
+      .toEqual(['off', 'low', 'medium', 'high'])
+    expect(await ctx.llm.resolveModelInfo(provider, tightHeadroom)).not.toHaveProperty('defaultMaxTokens')
+    expect(await ctx.llm.resolveModelInfo(provider, tightHeadroom)).not.toHaveProperty('reasoning')
     expect(ctx.settings.describe().find(row => row.ns === 'llm-pi-ai')?.value).toMatchObject({
       providers: { [provider]: { api: 'openai-responses', compat: { supportsStrictMode: false } } },
     })

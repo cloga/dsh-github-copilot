@@ -1,4 +1,6 @@
+import type { AttachmentId, ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { Context } from '@deepseek-ai/cordis'
+import { IMAGE_OFFLOAD_REQUIRED_CODE } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Model, Api } from '@earendil-works/pi-ai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -245,6 +247,65 @@ describe('native Copilot protocol dispatch', () => {
       expect(next).not.toHaveBeenCalled()
       expect(dispatchedModels[0]).toMatchObject({ id: 'gemini-4-neon', api: 'openai-completions' })
       expect(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'dispatched:openai-completions:gemini-4-neon')).toBe(true)
+    } finally { harness.dispose(); await harness.ctx.fiber.dispose() }
+  })
+
+  it('enforces the resolved Copilot image budget inside protocol-bridged PiAiAdapter calls', async () => {
+    const models = [descriptor('gemini-4-neon', 'openai-completions')]
+    const harness = createHarness({
+      routeProfile: { api: 'openai-responses', maxRequestImageBytes: 20_971_520, maxRequestImages: 50 },
+      models,
+    })
+    harness.ctx.provide('attachments', {
+      imageHostPath: () => undefined,
+      readImageRequest: async (ref: ImageAttachmentRef): Promise<RequestImageAttachment> => ({
+        variantId: `variant:${ref.attachmentId}` as RequestImageAttachment['variantId'],
+        attachment: ref,
+        data: new Uint8Array(0),
+        mediaType: ref.mediaType,
+        bytes: ref.bytes,
+        width: ref.width,
+        height: ref.height,
+        depth: 'uchar',
+        space: 'srgb',
+        hasAlpha: false,
+      }),
+    } as never)
+    const next = vi.fn(() => (async function* (): AsyncGenerator<StreamChunk> {
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })())
+    try {
+      // 13 retained images exceed default 12-image Copilot budget even though route value has 50
+      const messages = Array.from({ length: 13 }, (_, index) => ({
+        role: 'user' as const,
+        content: [{
+          type: 'image' as const,
+          attachment: {
+            attachmentId: `sha256:${String(index + 1).padStart(64, '0')}` as AttachmentId,
+            mediaType: 'image/png' as const,
+            bytes: 100_000,
+            width: 800,
+            height: 600,
+          },
+        }],
+      }))
+      const chunks = await collect(harness.ctx.waterfall('llm/stream', {
+        provider: 'github-copilot',
+        model: 'gemini-4-neon',
+        messages,
+      }, next))
+      expect(next).not.toHaveBeenCalled()
+      expect(dispatchedModels).toEqual([])
+      expect(chunks).toEqual([{
+        type: 'finish',
+        reason: {
+          kind: 'error',
+          failure: expect.objectContaining({
+            code: IMAGE_OFFLOAD_REQUIRED_CODE,
+            offloadImages: 10,
+          }),
+        },
+      }])
     } finally { harness.dispose(); await harness.ctx.fiber.dispose() }
   })
 })

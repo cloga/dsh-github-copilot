@@ -150,36 +150,26 @@ readback; never migrate or interpret the old `searchModel` as this choice.
 The former plugin routing UI and managed Auto remain retired. Supplier calls,
 live installation and restarts are separate from synthetic CI acceptance.
 
-The user-authorized native model sync (#466, #479) is a narrow exception to the
-no-settings-rewrite rule: after a visible preview and one explicit confirmation, one
-revision-checked write may replace
+The user-authorized native model sync (#466, #479, #508, #510, #532, #542) is a
+narrow exception to the no-settings-rewrite rule: after a visible preview and one
+explicit confirmation, one revision-checked write may replace
 `llm-pi-ai.providers.github-copilot.models` in an existing canonical profile and,
-only under the #510 condition below, set its route-wide `api`.
-Prove current canonical-account metadata and the native adapter-owned catalog.
-The explicit #508 direction changes this operation to ID-only account model
-submission, not capability qualification: submit all enabled account IDs as
-`{ id }` references without intersecting them with the native catalog. Do not copy,
-correct or certify account capacity, input, image or reasoning facts here.
-Unknown native IDs are advisory only, not skipped; do not invent definitions.
-The user-authorized #510 exception may set a missing provider-wide `api` only
-when every enabled account model has the same verified supported protocol and
-every matching native catalog entry agrees. Disclose that route-wide change in
-the preview; preserve an existing route API and block on missing, mixed or
-conflicting evidence. Never set per-model protocols or guess a route default.
-Native validation may reject the entire update.
-The native adapter owns inherited definitions, validation,
-requests and their limitations. This does not weaken account capability proof
-for search or other plugin-owned request paths. Disclose additions, updates,
-removals and IDs absent from the native catalog, and that replacing customized entries removes their
-per-model overrides and output request defaults. A successful sync is not
-model-call compatibility evidence.
-Prepare the preview without forced discovery from existing verified evidence.
-An existing `compat.supportsStrictMode: false` may be preserved only when at
-least one synced Responses or Completions model supports it; block other unproven
-compatibility overrides. Recheck account/catalog/preferences and Settings evidence
-before the one-shot write, then atomically CAS the model list and any authorized
-route API together and read back both user and effective values. Never create a
-profile, change other paths or perform this sync automatically.
+when enabled IDs are absent from the native catalog with no route API set, set
+its route-wide `api`. Prove current canonical-account metadata and the native
+adapter-owned catalog. Submit all enabled account models with zero skipped models,
+populating verified `name`, `contextWindow`, headroom-safe `maxTokens` (only when
+`< contextWindow - 65536`, disclosed in `outputTokenDefaults`), `input` (only
+when `visionSupportKnown === true`), and protocol-aware `reasoningEfforts` while
+omitting unknown capabilities so native catalog inheritance applies and unknown
+fields are never guessed. Missing native IDs are advisory only. For mixed
+protocols under one route API, disclose `protocolDispatchedIds` and dispatch
+mismatched calls via `installNativeCopilotProtocolDispatch`; preserve an existing
+supported route API and block on missing/unsupported API evidence. Disclose
+additions, updates, removals, `outputTokenDefaults` and replacement of customized
+per-model overrides. Prepare without forced discovery, preserve
+`compat.supportsStrictMode: false` only when at least one synced Responses or
+Completions model supports it, block unproven overrides, CAS atomically, and read
+back user and effective values. Never create a profile or sync automatically.
 
 Native ID-only request headers (#512) use only the public synchronous
 `llm-pi-ai/request-headers` waterfall. Fill missing Editor-Version,
@@ -429,7 +419,8 @@ Retired compatibility notes for existing dedicated histories (`src/dual-model-*`
 - `src/responses-request-compression.ts`: asynchronous `node:zlib` gzip at `Z_BEST_SPEED` only for exact account-proven official Copilot HTTPS `/responses` JSON POSTs through the existing public Fetch seam. `github-copilot.responsesRequestCompression` defaults false; enforce the 256 KiB minimum, 32 MiB compression-work bound and both 5%/4 KiB savings thresholds. Skips retain the original request with a fixed reason, and cancellation/account/deadline fences run before dispatch. No custom Fetch, other protocol, explicit `auto`/WebSocket, DNS/proxy/dispatcher changes, context-admission or replay changes, resend after an encoding rejection, or new retry. Gzip is wire encoding, not compaction or proof of supplier receipt.
 - Verified 408 error correlation (#276) adds only validated model/protocol, UTC header-observation time and strictly formatted `x-github-request-id` / `x-request-id` response IDs. Missing/malformed IDs stay unavailable; no other header values or new persisted population. IDs do not prove receipt/execution, and zero/unknown image composition cannot justify image-budget guidance.
 - `src/request-body-evidence.ts`, `src/request-body-composition.ts`: bounded numeric original-JSON spans for verified 408 guidance only. Keep replay validation/recovery at 16 MiB; error composition may use the 32 MiB cooperative scanner with 64 Ki-character yields, a two-second monotonic deadline and four scan slots. Do not build a full payload object graph or decode image/replay values. Conversation/tool definitions/top-level system/residual partition total bytes; structural image and opaque replay spans are disjoint conversation subsets. Unknown/limited/cancelled evidence stays explicit. Retain source strings only for bounded in-flight counting, never in storage/logs. With gzip, report original JSON and prepared HTTP-body bytes separately; neither establishes delivered bytes. No automatic mitigation, timeout/retry changes or supplier-limit claim.
-- `src/copilot-stream-liveness.ts`: request-local HTTP/SSE byte-idle observation, paired with the public native adapter's bounded assistant-chunk deadline. Default five-minute byte idle and ten-minute semantic silence; no fake assistant output, private watchdog access, new retry or Core patch. Consumer think time is excluded; explicit WebSocket/auto stays native-only. `chatStreamLiveness: false` restores native-only timing. `chatMaxRequestImageBytes` retains Core's 20 MiB default; smaller explicit settings authorize only native image offload, not hidden history trimming or a guessed supplier limit. Synthetic heartbeat evidence is not production heartbeat proof.
+- `src/copilot-stream-liveness.ts`: request-local HTTP/SSE byte-idle observation, paired with the public native adapter's bounded assistant-chunk deadline. Default five-minute byte idle and ten-minute semantic silence; no fake assistant output, private watchdog access, new retry or Core patch. Consumer think time is excluded; explicit WebSocket/auto stays native-only. `chatStreamLiveness: false` restores native-only timing. Synthetic heartbeat evidence is not production heartbeat proof.
+- `src/native-copilot-payload-guard.ts`: `llm/stream` waterfall guard for native and protocol-bridged `github-copilot` calls (#542). Lowers default `chatMaxRequestImageBytes` to 6 MiB (`6_291_456`) and adds `chatMaxRequestImages` defaulting to 12 while honoring explicit user `llm-pi-ai` overrides (using `Math.min` when both user layers are set), skips image offload on text-only models, and maps pre-output verified HTTP `413` payload-too-large failures to `IMAGE_OFFLOAD_REQUIRED` (halving retained input images) or `CONTEXT_WINDOW_EXCEEDED` (when zero retained input images remain). Never modifies non-413 errors, other providers, or streams after assistant output; no hidden history trimming or guessed supplier cap.
 - `tests/`: unit and integration evidence; mirror the source area being changed.
 - `deployment-baseline.json`: declared machine-readable compatibility and capability evidence inventory.
 - `scripts/verify-deployment-baseline.mjs`: invariant drift gate.

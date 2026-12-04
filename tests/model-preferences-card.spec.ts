@@ -92,7 +92,7 @@ it('shows sync changes beside the model list and applies them with one explicit 
   face.prepareNativeModelSync.mockResolvedValue({ ok: true, value: {
     state: 'ready', planId: '12345678-1234-4234-8234-123456789012',
     enabledCount: 3, syncableCount: 3, addedIds: ['first', 'third'], removedIds: ['old'],
-    outputTokenDefaults: [],
+    outputTokenDefaults: [{ id: 'first', maxTokens: 8192 }],
     updatedIds: ['second'], skipped: [], nativeCatalogMissingIds: ['third'],
     routeApiChange: 'openai-responses',
   } })
@@ -108,7 +108,7 @@ it('shows sync changes beside the model list and applies them with one explicit 
   const sync = document.querySelector<HTMLButtonElement>('[data-dsh-github-copilot-native-model-sync-apply]')!
   expect(sync.textContent).toBe('Sync models')
   expect(sync.disabled).toBe(false)
-  expect(document.body.textContent).toContain('3 of 3 enabled model IDs will be submitted')
+  expect(document.body.textContent).toContain('3 of 3 enabled models will be submitted')
   expect(document.body.textContent).toContain('Set the provider-wide API from unset to openai-responses')
   expect(document.body.textContent).toContain('This applies to every synced model')
   expect(document.body.textContent).toContain('matching native catalog entries agree')
@@ -116,13 +116,15 @@ it('shows sync changes beside the model list and applies them with one explicit 
   expect(document.body.textContent).toContain('Models to update')
   expect(document.body.textContent).toContain('IDs absent from the installed native catalog')
   expect(document.body.textContent).toContain('These IDs are included, not skipped')
-  expect(document.body.textContent).toContain('Existing per-model settings, including output defaults, are replaced by ID-only entries')
+  expect(document.body.textContent).toContain('with verified capabilities')
+  expect(document.body.textContent).toContain('Unknown capabilities stay omitted so native catalog inheritance still applies')
+  expect(document.body.textContent).toContain('Existing customized per-model overrides, including output defaults, are replaced')
   expect(document.body.textContent).toContain('remains after the plugin is unloaded or uninstalled')
   expect(document.body.textContent).toContain('Credentials, model selection, and conversation history do not change')
   expect(document.body.textContent).toContain('Excluded models are omitted from the next explicitly reviewed native model sync')
-  expect(document.body.textContent).toContain('account capabilities are not copied')
   expect(document.body.textContent).toContain('not proof that every model or capability will work')
-  expect(document.body.textContent).not.toContain('Per-request output defaults')
+  expect(document.body.textContent).toContain('Per-request output defaults (1)')
+  expect(document.body.textContent).toContain('8,192 max output tokens')
   expect(document.body.textContent).toContain('old')
   const changes = document.querySelector('[aria-label="Model changes and output defaults"]')!.textContent!
   expect(changes.indexOf('Native models that will be removed')).toBeLessThan(changes.indexOf('Models to add'))

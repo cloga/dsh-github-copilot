@@ -71,7 +71,14 @@ Neither metadata nor this source comparison proves live supplier support.
    calls via the public `llm/stream` waterfall through the published
    `PiAiAdapter` and canonical OAuth grant, keeping a single `github-copilot`
    provider in DSH while disclosing those IDs in the `Sync models` preview (#532).
-   without disabling otherwise usable requests.
+   `Sync models` also writes verified account capabilities (`name`,
+   `contextWindow`, headroom-safe `maxTokens` disclosed in `outputTokenDefaults`,
+   `input` when vision support is known, and protocol-aware `reasoningEfforts`)
+   so models absent from `pi-ai`'s static catalog do not fall back to text-only
+   `1M` / `128K` non-reasoning placeholders, while `installNativeCopilotPayloadGuard`
+   applies tighter 6 MiB / 12-image Copilot defaults and recovers from verified
+   pre-output HTTP `413` payload-too-large failures via native image offload or
+   compaction (#542).
 4. **Native subagents (#456).** Verify the exact DSH model directory and
    authorization path, native subagent model listing, and actual child
    AgentLoop invocation of the selected Copilot model. Assert the outgoing
