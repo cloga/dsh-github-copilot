@@ -5,7 +5,10 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { attribution, checkReady, describeRepository, doctor, planTask, repositoryRoot } from '../../scripts/agent.mjs'
-import { verifyAgentContract, verifyCurrentCoreDocument, verifyCurrentTaskStatus, verifyDocumentationReview } from '../../scripts/verify-agent-contract.mjs'
+import {
+  extractRuntimeRegistrations, verifyAgentContract, verifyCurrentCoreDocument,
+  verifyCurrentTaskStatus, verifyDocumentationReview, verifyPostInstallVerification,
+} from '../../scripts/verify-agent-contract.mjs'
 import { assessDeliveryImpact, assessDocumentationImpact } from '../../scripts/verify-documentation-impact.mjs'
 import { assessLocalDelivery, readLocalDelivery } from '../../scripts/local-delivery.mjs'
 
@@ -926,3 +929,35 @@ test('agent contract references actual files and verification gates', async () =
   assert.ok(compaction.read.includes('docs/manual-compaction-recovery.md'))
   assert.ok(compaction.tests.includes('tests/manual-compaction-recovery.spec.ts'))
 })
+
+test('postInstallVerification rejects unregistered runtime capabilities and missing skill entries', async () => {
+  const contract = JSON.parse(await readFile(join(repositoryRoot, 'agent-contract.json'), 'utf8'))
+  const indexSource = await readFile(join(repositoryRoot, 'src/index.ts'), 'utf8')
+  const skillText = await readFile(join(repositoryRoot, '.github/skills/dsh-desktop-e2e/SKILL.md'), 'utf8')
+  const noopVerifyFile = async () => {}
+
+  assert.ok(extractRuntimeRegistrations(indexSource).includes('installAutoReviewSampling'))
+  assert.ok(extractRuntimeRegistrations(indexSource).includes('createNativeCopilotSearch'))
+  await verifyPostInstallVerification(contract.acceptance, indexSource, skillText, noopVerifyFile)
+
+  await assert.rejects(
+    verifyPostInstallVerification(
+      contract.acceptance,
+      `${indexSource}\nexport function extra(ctx) { installFutureCapability(ctx); ctx.plugin(FutureController) }\n`,
+      skillText,
+      noopVerifyFile,
+    ),
+    /missing runtime registrations from src\/index\.ts: FutureController, installFutureCapability/,
+  )
+
+  await assert.rejects(
+    verifyPostInstallVerification(
+      contract.acceptance,
+      indexSource,
+      skillText.replaceAll('native-model-sync', 'removed-entry'),
+      noopVerifyFile,
+    ),
+    /capability "native-model-sync" is missing from \.github\/skills\/dsh-desktop-e2e\/SKILL\.md/,
+  )
+})
+

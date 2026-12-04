@@ -39,6 +39,134 @@
       "automaticClosure": false,
       "maxNavigationMethods": 2,
       "maxObservationMs": 120000
+    },
+    "postInstallVerification": {
+      "skill": ".github/skills/dsh-desktop-e2e/SKILL.md",
+      "runtimeEntrypoint": "src/index.ts",
+      "enforcedBy": "scripts/verify-agent-contract.mjs",
+      "retiredCompatRegistrations": [
+        "GitHubCopilotDualModel",
+        "previewPlugin"
+      ],
+      "capabilities": [
+        {
+          "id": "runtime-load-and-peers",
+          "title": "Runtime plugin version load and shared peer integrity",
+          "stage": "4.1",
+          "registrations": ["assertDshCompatibility", "ensureAuthorization"],
+          "owningFiles": ["src/index.ts", "src/compatibility.ts"],
+          "check": "Loaded plugin version matches target with zero startup or peer-shadowing errors."
+        },
+        {
+          "id": "account-status-and-attribution",
+          "title": "Copilot account status, switch UI, and turn account attribution",
+          "stage": "4.1",
+          "registrations": [
+            "GitHubCopilotAccountsController",
+            "SessionAccountsHost",
+            "SessionAccountController",
+            "installTurnAccountHooks"
+          ],
+          "owningFiles": [
+            "src/copilot-accounts-host.ts",
+            "src/session-accounts-host.ts",
+            "src/turn-account-hooks.ts"
+          ],
+          "check": "Models card displays signed-in status/switch dropdown without unauthorized OAuth, and completed native replies show Account attribution."
+        },
+        {
+          "id": "model-discovery-and-preferences",
+          "title": "Plugin account model discovery and model preferences",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/model-preferences-card.ts"],
+          "check": "Account model catalog loads cleanly in Models Manage with accurate enabled/excluded preference counts."
+        },
+        {
+          "id": "native-model-sync",
+          "title": "Native model sync preview, apply/readback, and route-API conflict diagnostics",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": [
+            "src/native-model-sync.ts",
+            "src/authorization-controller.ts",
+            "src/model-preferences-card.ts"
+          ],
+          "check": "Sync models preview opens cleanly; non-conflicting enabled sets sync/read back accurately, and mixed-protocol sets against a route-wide api surface an actionable conflict diagnostic without mutating settings."
+        },
+        {
+          "id": "chat-model-loading-and-switching",
+          "title": "Chat model selector loading and live model switching",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/native-model-sync.ts"],
+          "check": "Chat model picker loads configured github-copilot models and switching to another model succeeds with a real reply."
+        },
+        {
+          "id": "native-request-headers",
+          "title": "Native ID-only Copilot request headers (#512)",
+          "stage": "4.2",
+          "registrations": ["installNativeCopilotHeaders"],
+          "owningFiles": ["src/native-copilot-headers.ts"],
+          "check": "Synced ID-only models (including IDs outside pi-ai static catalog) succeed on live requests with zero missing-header errors."
+        },
+        {
+          "id": "native-chat-and-thinking",
+          "title": "Native github-copilot ordinary chat and Thinking/reasoning",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/native-copilot-access.ts"],
+          "check": "Bounded ordinary text reply and Thinking/reasoning output succeed on a reasoning-capable github-copilot model."
+        },
+        {
+          "id": "tool-calling",
+          "title": "Native github-copilot tool calling and Copilot tool-schema compatibility",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/tool-schema-compat.ts"],
+          "check": "A bounded tool call executes cleanly on the native github-copilot route without schema escalation errors."
+        },
+        {
+          "id": "native-subagent",
+          "title": "Native subagent model selection and child invocation",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts"],
+          "check": "Native subagent selects a github-copilot model and completes a bounded child invocation."
+        },
+        {
+          "id": "auto-review-sampling",
+          "title": "Reviewer-scoped Responses sampling compatibility (#460)",
+          "stage": "4.2",
+          "registrations": ["installAutoReviewSampling"],
+          "owningFiles": ["src/auto-review-sampling.ts"],
+          "check": "When Auto Review is active on a github-copilot Responses model, reviewer evaluation succeeds without unsupported-temperature errors while ordinary Chat remains unchanged (do not mutate user permission settings)."
+        },
+        {
+          "id": "hosted-search",
+          "title": "Canonical-account hosted search and search model selection (#461)",
+          "stage": "4.2",
+          "registrations": ["createNativeCopilotSearch", "NativeCopilotSearchController"],
+          "owningFiles": ["src/native-copilot-search.ts", "src/native-search-model-card.ts"],
+          "check": "Copilot search model setting renders and saves cleanly; when github-copilot-hosted is configured, a bounded hosted search query returns grounded results without mutating unrelated search settings."
+        },
+        {
+          "id": "copilot-credits-and-usage-separation",
+          "title": "Copilot Credits quota display separate from native token Usage",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotUsageController"],
+          "owningFiles": ["src/copilot-usage-host.ts", "src/copilot-usage-ui.ts"],
+          "check": "Composer Credits quota renders cleanly and remains distinct from DSH native token Usage."
+        },
+        {
+          "id": "context-evidence-quiet-normal",
+          "title": "Quiet normal context evidence without false-positive incident banners",
+          "stage": "4.1",
+          "registrations": ["installContextEvidence"],
+          "owningFiles": ["src/context-evidence.ts", "src/context-evidence-ui.ts"],
+          "check": "Ordinary completed turns stay quiet on context-incident notices with no false-positive banners."
+        }
+      ]
     }
   },
   "localDelivery": {

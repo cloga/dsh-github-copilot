@@ -61,6 +61,61 @@ export function verifyCurrentTaskStatus(contract) {
   }
 }
 
+export function extractRuntimeRegistrations(indexSource) {
+  const registrations = new Set()
+  const patterns = [
+    /\b(install[A-Z][A-Za-z0-9_]*)\s*\(/g,
+    /\b(create[A-Z][A-Za-z0-9_]*)\s*\(/g,
+    /\bnew\s+([A-Z][A-Za-z0-9_]*)\s*\(/g,
+    /\bplugin\(\s*([A-Za-z][A-Za-z0-9_]*)\b/g,
+    /\b(assertDshCompatibility|ensureAuthorization)\s*\(/g,
+  ]
+  for (const pattern of patterns) {
+    for (const match of indexSource.matchAll(pattern)) {
+      const symbol = match[1]
+      if (symbol === 'AuthorizationService') continue
+      registrations.add(symbol)
+    }
+  }
+  return [...registrations].sort()
+}
+
+export async function verifyPostInstallVerification(acceptance, indexSource, skillText, verifyFile) {
+  const postInstall = acceptance?.postInstallVerification
+  if (!postInstall || postInstall.skill !== '.github/skills/dsh-desktop-e2e/SKILL.md'
+    || postInstall.runtimeEntrypoint !== 'src/index.ts'
+    || postInstall.enforcedBy !== 'scripts/verify-agent-contract.mjs'
+    || !Array.isArray(postInstall.retiredCompatRegistrations)
+    || !Array.isArray(postInstall.capabilities) || postInstall.capabilities.length === 0) {
+    throw new Error('Agent contract: postInstallVerification registry is missing or incomplete')
+  }
+  const seenIds = new Set()
+  const coveredRegistrations = new Set(postInstall.retiredCompatRegistrations)
+  for (const capability of postInstall.capabilities) {
+    if (typeof capability?.id !== 'string' || !/^[a-z0-9-]+$/.test(capability.id) || seenIds.has(capability.id)) {
+      throw new Error(`Agent contract: postInstallVerification has invalid or duplicate capability id "${capability?.id}"`)
+    }
+    seenIds.add(capability.id)
+    if (!['4.1', '4.2'].includes(capability.stage)
+      || typeof capability.title !== 'string' || capability.title.length === 0
+      || typeof capability.check !== 'string' || capability.check.length < 10
+      || !Array.isArray(capability.registrations) || capability.registrations.length === 0
+      || !Array.isArray(capability.owningFiles) || capability.owningFiles.length === 0) {
+      throw new Error(`Agent contract: postInstallVerification capability "${capability.id}" is incomplete`)
+    }
+    if (!skillText.includes(capability.id)) {
+      throw new Error(`Agent contract: postInstallVerification capability "${capability.id}" is missing from ${postInstall.skill}`)
+    }
+    for (const filePath of capability.owningFiles) await verifyFile(filePath)
+    for (const registration of capability.registrations) coveredRegistrations.add(registration)
+  }
+  const runtimeRegistrations = extractRuntimeRegistrations(indexSource)
+  const uncovered = runtimeRegistrations.filter(symbol => !coveredRegistrations.has(symbol))
+  if (uncovered.length > 0) {
+    throw new Error(`Agent contract: postInstallVerification is missing runtime registrations from src/index.ts: ${uncovered.join(', ')}`)
+  }
+}
+
 export async function verifyAgentContract(root = repositoryRoot) {
   const contract = JSON.parse(await readFile(resolve(root, 'agent-contract.json'), 'utf8'))
   const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
@@ -346,6 +401,11 @@ export async function verifyAgentContract(root = repositoryRoot) {
   }), 'live UI acceptance must retain bounded navigation, exact-head CI and unverified report semantics')
   await file(acceptance.policy)
   await file(acceptance.implementation)
+  await file(acceptance.postInstallVerification?.skill)
+  await file(acceptance.postInstallVerification?.runtimeEntrypoint)
+  const indexSource = await readFile(resolve(root, acceptance.postInstallVerification.runtimeEntrypoint), 'utf8')
+  const e2eSkillText = await readFile(resolve(root, acceptance.postInstallVerification.skill), 'utf8')
+  await verifyPostInstallVerification(acceptance, indexSource, e2eSkillText, file)
   require(JSON.stringify(contract.localDelivery) === JSON.stringify({
     mode: 'reported-state-only',
     policy: 'docs/agent-acceptance.md',
