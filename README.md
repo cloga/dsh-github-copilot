@@ -77,15 +77,15 @@ After the exact compatible release is available and verified, download its
 original asset and checksum in an empty directory:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 For the `web` profile, install the same Release asset:
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
 ```
 
 Choose the intended profile explicitly. Then:
@@ -164,7 +164,12 @@ Use **Manage → Account management → Switch** in the native GitHub Copilot
 account panel to apply a saved account to DSH's canonical
 `llm-pi-ai/github-copilot` credential slot. This is profile-wide: subsequent
 native requests use that account. The first switch preserves the prior native
-OAuth grant as a saved account. In-progress requests are not redirected, and
+OAuth grant as a saved account. If the selected plugin account and DSH's native
+canonical credential diverge (for example after an external native sign-in),
+both the Models header and **Account management** keep the mismatch diagnostic
+and the **Apply selected account to native** recovery control visible across
+identity refreshes; confirming an account switch or recovery automatically
+re-checks **Sync models** readiness. In-progress requests are not redirected, and
 the operation does not change model selections, provider settings or history.
 Account switching does not change the native provider's bundled/configured
 model catalog, which is not guaranteed to filter models by account entitlement.

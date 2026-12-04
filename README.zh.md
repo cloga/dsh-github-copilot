@@ -64,15 +64,15 @@ node scripts/select-core-release.mjs 0.2.2-rc.5
 精确兼容版本发布且通过验证后，在空目录下载原始制品并校验：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 例如安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.8.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.8.dsh.0.2.2.rc.5.tgz
 ```
 
 请明确选择目标 profile，然后：
@@ -130,6 +130,10 @@ route API 不会被覆盖；不支持的 route API 或缺少账号元数据时�
 在原生 GitHub Copilot 账号面板的 **Manage → 账号管理 → 切换** 中选择账号，
 会将该账号应用到 DSH canonical 凭据槽 `llm-pi-ai/github-copilot`，供此 profile
 后续的原生请求使用。首次切换会将原有原生 OAuth 授权保留为已保存账号。
+当所选插件账号与原生 canonical 凭据槽不一致（例如外部重新登录原生账号）时，
+Models 顶部摘要与**账号管理**都会在身份刷新后继续保留不匹配提示与
+**将所选账号应用到原生 provider** 恢复按钮；确认切换或恢复后，**Sync models**
+会自动重新检查可用性。
 切换不会重定向正在进行的请求，也不会更改模型选择、provider 设置或历史。
 原生 provider 的内置/配置模型目录不会因此按账号权限过滤。插件不再添加单独的 Copilot
 模型路线。已有的 `github-copilot-preview` 选择不会自动迁移，可能变为不可用；已保存的设置和

@@ -438,8 +438,20 @@ export class CopilotAccountsHost {
   }
   async refreshIdentity(): Promise<CopilotAccountsView> {
     try {
-      const view = await this.refreshIdentityFor(this.selection().accountId)
-      if (view.state === 'ready') this.lastFailure = undefined
+      const selected = this.selection().accountId
+      const view = await this.refreshIdentityFor(selected)
+      if (view.state === 'ready') {
+        if (this.selection().accountId !== selected) {
+          const current = await this.get()
+          return { ...current, state: 'error', switchable: false, diagnostic: 'COPILOT_ACCOUNTS_CHANGED' }
+        }
+        this.lastFailure = undefined
+        const current = await this.get()
+        if (this.selection().accountId !== selected || current.activeAccountId !== selected) {
+          return { ...current, state: 'error', switchable: false, diagnostic: 'COPILOT_ACCOUNTS_CHANGED' }
+        }
+        return current
+      }
       return view
     } catch (error) {
       this.lastFailure = diagnostic(error, 'COPILOT_ACCOUNTS_IDENTITY_UNAVAILABLE')
@@ -452,7 +464,9 @@ export class CopilotAccountsHost {
       const view = await this.ensureAccountNamesFor(selected)
       if (view.state === 'error') return view
       if (this.selection().accountId !== selected) fail('COPILOT_ACCOUNTS_CHANGED')
-      return view
+      const current = await this.get()
+      if (this.selection().accountId !== selected || current.activeAccountId !== selected) fail('COPILOT_ACCOUNTS_CHANGED')
+      return current
     }
     catch (error) {
       const view = await this.get()

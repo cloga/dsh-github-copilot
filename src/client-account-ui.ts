@@ -479,6 +479,15 @@ function compactErrorMessage(
   if (code === 'COPILOT_SIGN_OUT_FAILED') return 'Could not confirm sign-out. Retry status to check.'
   if (code === 'COPILOT_AUTHORIZATION_STATUS_FAILED') return 'Could not check account status. Retry to check again.'
   if (code === 'COPILOT_CONFIGURATION_REPAIR_FAILED') return 'Could not repair the legacy configuration. Review it before retrying.'
+  if (code === 'COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH') {
+    return 'The selected GitHub Copilot account does not match the native provider credential. Open Manage to apply it or switch accounts.'
+  }
+  if (code === 'COPILOT_ACCOUNTS_SELECTED_MISSING') {
+    return 'The selected GitHub Copilot account credential is missing. Open Manage to switch or add an account.'
+  }
+  if (code === 'COPILOT_ACCOUNTS_SELECTOR_INVALID') {
+    return 'The saved GitHub Copilot account selector is invalid. Open Manage to review your account selection.'
+  }
   return 'GitHub sign-in failed. Try again.'
 }
 
@@ -488,6 +497,7 @@ export function GitHubCopilotCompactAccount(props: GitHubCopilotPreviewFooterPro
   const state = useSyncExternalStore(account.subscribe, account.getSnapshot, account.getSnapshot)
   useEffect(() => props.account === undefined ? account.attach() : undefined, [account, props.account])
   const [manageOpen, setManageOpen] = useState(false)
+  const [accountEpoch, setAccountEpoch] = useState(0)
   const managementId = `github-copilot-management-${useId()}`
   const view = state.view
   const signedIn = view?.configured === true
@@ -558,7 +568,8 @@ export function GitHubCopilotCompactAccount(props: GitHubCopilotPreviewFooterPro
       borderTop: manageOpen ? '1px solid color-mix(in srgb, currentColor 18%, transparent)' : undefined,
       overflowWrap: 'anywhere' } },
     props.accountsRemote === undefined ? null : createElement(CopilotAccountsPanel, {
-      remote: props.accountsRemote, expanded: manageOpen, onChanged: account.retryStatus,
+      remote: props.accountsRemote, expanded: manageOpen,
+      onChanged: () => { setAccountEpoch(value => value + 1); void account.retryStatus() },
       authorizationBusy, configured: view?.configured, locale: props.locale,
       accountSettings, continuationSettings,
     }),
@@ -570,7 +581,7 @@ export function GitHubCopilotCompactAccount(props: GitHubCopilotPreviewFooterPro
         borderTop: '1px solid color-mix(in srgb, currentColor 18%, transparent)' } },
     createElement('h3', { style: nativeHeadingStyle }, 'Model preferences'),
     signedIn ? createElement(GitHubCopilotModelPreferencesPanel, {
-      remote: props.remote, models, preferences: view?.modelPreferences,
+      remote: props.remote, models, preferences: view?.modelPreferences, accountEpoch,
     }) : createElement('p', { role: 'status' }, 'Sign in to manage model preferences.'),
     createElement('details', null,
       createElement('summary', null, 'Discovery details'),

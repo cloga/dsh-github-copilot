@@ -337,7 +337,14 @@ commit rolls back only if the canonical record still equals the grant written
 by that attempt; otherwise retain the recoverable records and report an
 uncertain commit. A selector/canonical mismatch after upgrade or an external
 native sign-in is shown explicitly and requires a user-selected recovery; no
-automatic credential or Settings migration occurs.
+automatic credential or Settings migration occurs. Both `ensureIdentity()` and
+`refreshIdentity()` read back the active global `accountView()` so hydrated
+account names preserve `COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH`, keep the
+`Apply selected account to native` recovery control visible, and filter
+duplicate `canonical` entries when matched (#540). The compact Models header
+surfaces an explicit mismatch diagnostic instead of a generic sign-in failure,
+and confirming a switch or recovery automatically re-checks native model sync
+readiness.
 
 The production package no longer registers the `github-copilot-preview` model
 route; references to that route elsewhere in this document describe historical

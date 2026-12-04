@@ -354,3 +354,26 @@ it('cancels unsent row intents explicitly on a changed preference scope and igno
   expect(row('first').textContent).toBe('Exclude')
   expect(face.setModelExcluded).toHaveBeenCalledTimes(1)
 })
+
+it('re-checks native model sync automatically when accountEpoch advances after an account mismatch', async () => {
+  const face = remote()
+  face.prepareNativeModelSync
+    .mockResolvedValueOnce({ ok: true, value: {
+      state: 'blocked', code: 'NATIVE_MODEL_SYNC_ACCOUNT_MISMATCH', enabledCount: 0, syncableCount: 0,
+      outputTokenDefaults: [], addedIds: [], removedIds: [], updatedIds: [], skipped: [],
+    } })
+    .mockResolvedValueOnce({ ok: true, value: {
+      state: 'ready', planId: '32345678-1234-4234-8234-123456789012',
+      enabledCount: 2, syncableCount: 2, addedIds: ['first', 'second'], removedIds: [],
+      outputTokenDefaults: [], updatedIds: [], skipped: [],
+    } })
+  const panel = await mount({ remote: face, models, preferences, accountEpoch: 0 })
+  await openPreferences()
+  expect(document.body.textContent).toContain('Could not confirm the selected Copilot account matches the native provider.')
+  expect(document.querySelector<HTMLButtonElement>('[data-dsh-github-copilot-native-model-sync-apply]')?.disabled).toBe(true)
+
+  await panel.render({ remote: face, models, preferences, accountEpoch: 1 })
+  expect(face.prepareNativeModelSync).toHaveBeenCalledTimes(2)
+  expect(document.body.textContent).not.toContain('Could not confirm the selected Copilot account matches the native provider.')
+  expect(document.querySelector<HTMLButtonElement>('[data-dsh-github-copilot-native-model-sync-apply]')?.disabled).toBe(false)
+})
