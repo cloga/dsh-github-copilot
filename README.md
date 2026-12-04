@@ -12,7 +12,7 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 ## Key Features
 
 - **Account & Multi-Account Switching**: Sign in with GitHub.com or GitHub Enterprise Cloud (`tenant.ghe.com`), save multiple Copilot accounts, and switch the active profile-wide account under **Settings → Models → GitHub Copilot → Manage**.
-- **Account Model Discovery & Sync**: Discover account-available models, exclude unwanted IDs, and explicitly **Sync models** into the native `github-copilot` model list with change preview and Settings CAS readback.
+- **Account Model Discovery & Sync**: Discover account-available models, exclude unwanted IDs, and explicitly **Sync models** (with verified capabilities and HTTP 413 payload-guard recovery) into the native `github-copilot` model list via preview and Settings CAS readback.
 - **Single-Provider Mixed-Protocol & IDE Headers**: Automatically supplies missing Copilot IDE headers for synced ID-only models and dispatches mixed-protocol models (such as `gemini-4-neon` on `openai-completions` or Claude on `anthropic-messages`) alongside `openai-responses` models under the single `github-copilot` provider.
 - **Copilot Credits & Turn Attribution**: Displays Copilot account quota (**Credits**) separately from DSH native token usage, alongside per-turn `Account` attribution.
 - **Hosted Web Search (`github-copilot-hosted`)**: Optional Copilot-hosted search backend selectable in native **Web** settings, with model selection under **Models → GitHub Copilot → Manage → Copilot search model**.
@@ -23,15 +23,15 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 1. Download and verify the matching release archive for DSH `0.2.2-rc.5`:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. Install into your target profile (use `--profile desktop` with Desktop's bundled `dsh.cmd`):
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.7.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.7.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.9.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.9.dsh.0.2.2.rc.5.tgz
 ```
 
 3. Open **Settings → Models**, configure native **GitHub Copilot**, sign in, run **Manage → Model preferences → Sync models**, and select any synced Copilot model in Chat or native subagents.
