@@ -154,8 +154,8 @@ export function createNativeCopilotSearch(ctx: Context): NativeCopilotSearch {
   return {
     id: 'github-copilot-hosted',
     title: 'GitHub Copilot',
-    description: { en: 'Optional Copilot hosted search using the native account. Choose a search model in the Copilot plugin settings. Each search runs a capability probe; both calls may incur supplier charges.',
-      zh: '使用原生账号的可选 Copilot 搜索。可在 Copilot 插件设置中选择搜索模型。每次先执行能力探测，两次调用均可能产生供应商费用。' },
+    description: { en: 'Optional Copilot hosted search using the native account. Choose a search model in Models → GitHub Copilot → Manage. Each search runs a capability probe; both calls may incur supplier charges.',
+      zh: '使用原生账号的可选 Copilot 搜索。可在 Models → GitHub Copilot → Manage 中选择搜索模型。每次先执行能力探测，两次调用均可能产生供应商费用。' },
     // Never turn a previously unique implicit native backend into an ambiguous set.
     available: () => active && selected(),
     async ready() {

@@ -1,11 +1,28 @@
 {
   "schemaVersion": 1,
-  "entrypoints": ["AGENTS.md", "CONTRIBUTING.md", "README.md", "README.zh.md", "SECURITY.md", "deployment-baseline.json", "agent-execution-policy.json", "docs/environment-evidence-guardrails.md"],
+  "entrypoints": [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "README.md",
+    "README.zh.md",
+    "SECURITY.md",
+    "deployment-baseline.json",
+    "agent-execution-policy.json",
+    "docs/environment-evidence-guardrails.md"
+  ],
   "acceptance": {
     "mode": "evidence-consistency-only",
     "policy": "docs/agent-acceptance.md",
     "implementation": "scripts/acceptance.mjs",
-    "command": ["node", "scripts/agent.mjs", "accept", "--contract", "CONTRACT_FILE", "--report", "REPORT_FILE"],
+    "command": [
+      "node",
+      "scripts/agent.mjs",
+      "accept",
+      "--contract",
+      "CONTRACT_FILE",
+      "--report",
+      "REPORT_FILE"
+    ],
     "executed": false,
     "cleanHeadRequired": true,
     "executionVerified": false,
@@ -22,20 +39,154 @@
       "automaticClosure": false,
       "maxNavigationMethods": 2,
       "maxObservationMs": 120000
+    },
+    "postInstallVerification": {
+      "skill": ".github/skills/dsh-desktop-e2e/SKILL.md",
+      "runtimeEntrypoint": "src/index.ts",
+      "enforcedBy": "scripts/verify-agent-contract.mjs",
+      "retiredCompatRegistrations": [
+        "GitHubCopilotDualModel",
+        "previewPlugin"
+      ],
+      "capabilities": [
+        {
+          "id": "runtime-load-and-peers",
+          "title": "Runtime plugin version load and shared peer integrity",
+          "stage": "4.1",
+          "registrations": ["assertDshCompatibility", "ensureAuthorization"],
+          "owningFiles": ["src/index.ts", "src/compatibility.ts"],
+          "check": "Loaded plugin version matches target with zero startup or peer-shadowing errors."
+        },
+        {
+          "id": "account-status-and-attribution",
+          "title": "Copilot account status, switch UI, and turn account attribution",
+          "stage": "4.1",
+          "registrations": [
+            "GitHubCopilotAccountsController",
+            "SessionAccountsHost",
+            "SessionAccountController",
+            "installTurnAccountHooks"
+          ],
+          "owningFiles": [
+            "src/copilot-accounts-host.ts",
+            "src/session-accounts-host.ts",
+            "src/turn-account-hooks.ts"
+          ],
+          "check": "Models card displays signed-in status/switch dropdown without unauthorized OAuth, and completed native replies show Account attribution."
+        },
+        {
+          "id": "model-discovery-and-preferences",
+          "title": "Plugin account model discovery and model preferences",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/model-preferences-card.ts"],
+          "check": "Account model catalog loads cleanly in Models Manage with accurate enabled/excluded preference counts."
+        },
+        {
+          "id": "native-model-sync",
+          "title": "Native model sync preview, apply/readback, and route-API conflict diagnostics",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": [
+            "src/native-model-sync.ts",
+            "src/authorization-controller.ts",
+            "src/model-preferences-card.ts"
+          ],
+          "check": "Sync models preview opens cleanly; non-conflicting enabled sets sync/read back accurately, and mixed-protocol sets against a route-wide api surface an actionable conflict diagnostic without mutating settings."
+        },
+        {
+          "id": "chat-model-loading-and-switching",
+          "title": "Chat model selector loading and live model switching",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/native-model-sync.ts"],
+          "check": "Chat model picker loads configured github-copilot models and switching to another model succeeds with a real reply."
+        },
+        {
+          "id": "native-request-headers",
+          "title": "Native ID-only Copilot request headers (#512)",
+          "stage": "4.2",
+          "registrations": ["installNativeCopilotHeaders"],
+          "owningFiles": ["src/native-copilot-headers.ts"],
+          "check": "Synced ID-only models (including IDs outside pi-ai static catalog) succeed on live requests with zero missing-header errors."
+        },
+        {
+          "id": "native-chat-and-thinking",
+          "title": "Native github-copilot ordinary chat and Thinking/reasoning",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts", "src/native-copilot-access.ts"],
+          "check": "Bounded ordinary text reply and Thinking/reasoning output succeed on a reasoning-capable github-copilot model."
+        },
+        {
+          "id": "tool-calling",
+          "title": "Native github-copilot tool calling and Copilot tool-schema compatibility",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/tool-schema-compat.ts"],
+          "check": "A bounded tool call executes cleanly on the native github-copilot route without schema escalation errors."
+        },
+        {
+          "id": "native-subagent",
+          "title": "Native subagent model selection and child invocation",
+          "stage": "4.2",
+          "registrations": ["GitHubCopilotAuthorizationController"],
+          "owningFiles": ["src/authorization-controller.ts"],
+          "check": "Native subagent selects a github-copilot model and completes a bounded child invocation."
+        },
+        {
+          "id": "auto-review-sampling",
+          "title": "Reviewer-scoped Responses sampling compatibility (#460)",
+          "stage": "4.2",
+          "registrations": ["installAutoReviewSampling"],
+          "owningFiles": ["src/auto-review-sampling.ts"],
+          "check": "When Auto Review is active on a github-copilot Responses model, reviewer evaluation succeeds without unsupported-temperature errors while ordinary Chat remains unchanged (do not mutate user permission settings)."
+        },
+        {
+          "id": "hosted-search",
+          "title": "Canonical-account hosted search and search model selection (#461)",
+          "stage": "4.2",
+          "registrations": ["createNativeCopilotSearch", "NativeCopilotSearchController"],
+          "owningFiles": ["src/native-copilot-search.ts", "src/native-search-model-card.ts"],
+          "check": "Copilot search model setting renders and saves cleanly; when github-copilot-hosted is configured, a bounded hosted search query returns grounded results without mutating unrelated search settings."
+        },
+        {
+          "id": "copilot-credits-and-usage-separation",
+          "title": "Copilot Credits quota display separate from native token Usage",
+          "stage": "4.1",
+          "registrations": ["GitHubCopilotUsageController"],
+          "owningFiles": ["src/copilot-usage-host.ts", "src/copilot-usage-ui.ts"],
+          "check": "Composer Credits quota renders cleanly and remains distinct from DSH native token Usage."
+        },
+        {
+          "id": "context-evidence-quiet-normal",
+          "title": "Quiet normal context evidence without false-positive incident banners",
+          "stage": "4.1",
+          "registrations": ["installContextEvidence"],
+          "owningFiles": ["src/context-evidence.ts", "src/context-evidence-ui.ts"],
+          "check": "Ordinary completed turns stay quiet on context-incident notices with no false-positive banners."
+        }
+      ]
     }
   },
   "localDelivery": {
     "mode": "reported-state-only",
     "policy": "docs/agent-acceptance.md",
     "implementation": "scripts/local-delivery.mjs",
-    "command": ["node", "scripts/agent.mjs", "local-delivery", "--state", "STATE_FILE"],
+    "command": [
+      "node",
+      "scripts/agent.mjs",
+      "local-delivery",
+      "--state",
+      "STATE_FILE"
+    ],
     "executesActions": false,
     "writesState": false,
     "authorizationVerified": false,
     "acceptanceVerified": false
   },
   "boundaries": {
-      "credentialOwner": "DSH credentials and pi-ai OAuth remain the owners. Only an explicit confirmed native account switch writes the selected normalized grant to the canonical record through the public serialized credential API, preserving a replaced canonical grant first. No credential interception, Core changes or second wire/catalog. Additional account records are directly authorized through official OAuth. Disposal removes plugin registrations but leaves the last applied canonical grant for bare native Copilot. Only an exact qualifying native refresh may retain already-dispatched HTTP streams; unknown/external/Core-only notifications revoke. Never request, log or export grants.",
+    "credentialOwner": "DSH credentials and pi-ai OAuth remain the owners. Only an explicit confirmed native account switch writes the selected normalized grant to the canonical record through the public serialized credential API, preserving a replaced canonical grant first. No credential interception, Core changes or second wire/catalog. Additional account records are directly authorized through official OAuth. Disposal removes plugin registrations but leaves the last applied canonical grant for bare native Copilot. Only an exact qualifying native refresh may retain already-dispatched HTTP streams; unknown/external/Core-only notifications revoke. Never request, log or export grants.",
     "transportOwner": "DSH llm-pi-ai; no second general Copilot adapter",
     "confirmedProductScope": {
       "source": "user-confirmed #455/#456 on 2026-11-14",
@@ -43,9 +194,23 @@
       "desktopCandidate": "0.2.2-rc.5",
       "desktopCandidateQualified": false,
       "desktopCandidateQualificationScope": "desktop-artifact-and-live-acceptance",
-      "retirePluginOwned": ["auto", "parent-model-follow", "hosted-search-routing", "managed-model-route"],
-      "productionCopilotModelProviders": ["github-copilot"],
-      "preserve": ["native-copilot-oauth", "account-isolation", "account-advertised-model-capabilities", "published-adapter", "copilot-account-quota", "stored-data-without-rewriting"],
+      "retirePluginOwned": [
+        "auto",
+        "parent-model-follow",
+        "hosted-search-routing",
+        "managed-model-route"
+      ],
+      "productionCopilotModelProviders": [
+        "github-copilot"
+      ],
+      "preserve": [
+        "native-copilot-oauth",
+        "account-isolation",
+        "account-advertised-model-capabilities",
+        "published-adapter",
+        "copilot-account-quota",
+        "stored-data-without-rewriting"
+      ],
       "routeTarget": "native-github-copilot",
       "legacyConversationContinuationRequired": false,
       "enhancementPolicy": "preserve-useful-remove-only-demonstrably-redundant",
@@ -68,7 +233,11 @@
       "scopeException": "separate-explicit-human-request-only"
     },
     "diagnostics": "Repository checks only; no live profile, credential, network or model calls",
-    "approvalRequired": ["install into a user profile", "sign-out", "worktree checkout"],
+    "approvalRequired": [
+      "install into a user profile",
+      "sign-out",
+      "worktree checkout"
+    ],
     "workspaceIsolation": {
       "default": "app-managed-worktree-when-authorized",
       "nonWorktree": "inspect-and-preserve-shared-workspace",
@@ -91,23 +260,57 @@
       "enforcement": "advisory-contract-drift-only"
     },
     "autonomousLoop": {
-      "phases": ["scope-and-self-plan", "execute", "deterministic-verify", "bounded-self-repair", "deliver"],
+      "phases": [
+        "scope-and-self-plan",
+        "execute",
+        "deterministic-verify",
+        "bounded-self-repair",
+        "deliver"
+      ],
       "decisionTiers": {
-        "act": ["self-plan", "issue-and-branch", "implement-and-test", "bounded-self-repair", "pr-and-ci", "authorized-merge-and-release"],
-        "decideAndState": ["routine-design", "helper-and-test-layout", "copy-and-doc-structure"],
-        "askOnceAt": ["install into a user profile", "sign-out", "worktree checkout", "disruptive-restart", "core-source-edit"]
+        "act": [
+          "self-plan",
+          "issue-and-branch",
+          "implement-and-test",
+          "bounded-self-repair",
+          "pr-and-ci",
+          "authorized-merge-and-release"
+        ],
+        "decideAndState": [
+          "routine-design",
+          "helper-and-test-layout",
+          "copy-and-doc-structure"
+        ],
+        "askOnceAt": [
+          "install into a user profile",
+          "sign-out",
+          "worktree checkout",
+          "disruptive-restart",
+          "core-source-edit"
+        ]
       },
       "repairBudget": {
         "maxLocalRepairRounds": 3,
         "maxCiRepairRounds": 2,
         "loopBreakOnRepeatedFailure": true
       },
-      "preCompletionCheck": ["node", "scripts/agent.mjs", "check-ready", "--json"],
+      "preCompletionCheck": [
+        "node",
+        "scripts/agent.mjs",
+        "check-ready",
+        "--json"
+      ],
       "legacyReferenceDoc": "docs/agent-legacy-reference.md"
     },
     "releaseDelivery": {
       "mode": "important-update-follow-through",
-      "importantChanges": ["user-visible-feature", "behavior-fix", "compatibility-fix", "security-fix", "stability-fix"],
+      "importantChanges": [
+        "user-visible-feature",
+        "behavior-fix",
+        "compatibility-fix",
+        "security-fix",
+        "stability-fix"
+      ],
       "repeatApprovalRequired": false,
       "userRestrictionsTakePrecedence": true,
       "otherChangesRequireExplicitReleaseRequest": true,
@@ -120,9 +323,19 @@
         "installation": "no-runtime-benefit-no-local-upgrade",
         "reporting": "separate-repository-release-installation-runtime"
       },
-      "requiredConditions": ["reviewed-merge", "green-required-ci", "fresh-annotated-tag", "verified-release-assets"],
+      "requiredConditions": [
+        "reviewed-merge",
+        "green-required-ci",
+        "fresh-annotated-tag",
+        "verified-release-assets"
+      ],
       "localGateWhenRegistryBlocked": "record-environment-blocker-and-require-complete-github-ci",
-      "completionEvidence": ["published-release-url", "tag-and-commit", "asset-and-sha256", "npm-version-and-integrity"]
+      "completionEvidence": [
+        "published-release-url",
+        "tag-and-commit",
+        "asset-and-sha256",
+        "npm-version-and-integrity"
+      ]
     },
     "attribution": "Assisted-by identifies the actual assisting tool; never infer a co-author from a model provider"
   },
@@ -130,8 +343,33 @@
     "diagnostics": {
       "purpose": "Keep retired Local diagnostics absent without deleting existing data or settings; preserve independent immediate error guidance",
       "runtimeStatus": "retired-no-collection",
-      "read": ["src/index.ts", "src/client.ts", "src/remote.ts", "src/config.ts", "src/request-body-composition.ts", "src/request-body-evidence.ts", "src/request-body-timeout.ts", "src/preview-provider.ts", "src/preview-route.ts", "docs/plugin-diagnostics.md", "README.md", "README.zh.md"],
-      "tests": ["tests/loader-composition.spec.ts", "tests/client-search-inject.spec.ts", "tests/client-no-model-roles.spec.ts", "tests/remote-codec.spec.ts", "tests/config.spec.ts", "tests/request-body-composition.spec.ts", "tests/request-body-evidence.spec.ts", "tests/request-body-timeout.spec.ts", "tests/preview-transport-failures.spec.ts", "tests/preview-route.spec.ts", "tests/native-copilot-search.spec.ts"],
+      "read": [
+        "src/index.ts",
+        "src/client.ts",
+        "src/remote.ts",
+        "src/config.ts",
+        "src/request-body-composition.ts",
+        "src/request-body-evidence.ts",
+        "src/request-body-timeout.ts",
+        "src/preview-provider.ts",
+        "src/preview-route.ts",
+        "docs/plugin-diagnostics.md",
+        "README.md",
+        "README.zh.md"
+      ],
+      "tests": [
+        "tests/loader-composition.spec.ts",
+        "tests/client-search-inject.spec.ts",
+        "tests/client-no-model-roles.spec.ts",
+        "tests/remote-codec.spec.ts",
+        "tests/config.spec.ts",
+        "tests/request-body-composition.spec.ts",
+        "tests/request-body-evidence.spec.ts",
+        "tests/request-body-timeout.spec.ts",
+        "tests/preview-transport-failures.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/native-copilot-search.spec.ts"
+      ],
       "compositionBoundary": "Immediate verified 408 guidance only: retain the bounded 32 MiB cooperative scanner without payload object graphs or image/replay decoding. Keep replay validation/recovery at 16 MiB. Never persist request evidence or delay ordinary native delivery for collection. No timeout, retry, history, admission or supplier-limit changes.",
       "risk": "No diagnostics service, UI, Remote, storage access, collector or offline analyzer. Keep the four legacy hidden settings and existing data untouched; true settings never enable collection in this version. Older versions can resume collection on rollback. Preserve native refresh qualification/revocation, transport, Usage, cancellation and immediate request error guidance. Do not modify a live profile or restart without separate authorization."
     },
@@ -139,16 +377,48 @@
       "processingBoundary": "Inspect bounded top-level input and reasoning only, never recursively traverse or serialize ordinary payload content. Hash bounded ciphertext in yielding chunks with request/turn revocation fences and atomic baseline commit. Await final filtering before native 408 byte evidence. Work bounds are not supplier byte/token limits; preserve prior token admission and native automatic-compaction transaction/rebuild, never relabel processing errors as context overflow.",
       "purpose": "Legacy managed-route Session continuation and its retained compatibility contracts; native model calls do not use this lossy policy",
       "accountUiBoundary": "Historical Credits selected already authorized accounts for managed Sessions. Production shows no new-Session default in Models. Add, reauthorization and removal are Models-only. There is no add-only OAuth entry in Chat.",
-      "read": ["src/session-continuation.ts", "src/session-continuation-host.ts", "src/session-continuation-types.ts", "src/session-continuation-remote.ts", "src/session-continuation-ui.ts", "src/copilot-usage-ui.ts", "src/copilot-accounts-card.ts", "src/client.ts", "src/config.ts", "src/preview-provider.ts", "src/responses-replay-compat.ts", "docs/session-continuation.md", "docs/account-management-experience.md", "docs/mockups/copilot-account-management.html"],
-      "tests": ["tests/session-continuation.spec.ts", "tests/session-continuation-host.spec.ts", "tests/session-continuation-ui.spec.ts", "tests/config.spec.ts", "tests/preview-route.spec.ts", "tests/responses-replay-compat.spec.ts", "tests/pre-step-pressure.spec.ts", "tests/compaction-pressure.spec.ts", "tests/fixtures/compaction-pressure-core.fixture.ts", "tests/fixtures/remote-core.fixture.ts", "tests/fixtures/copilot-accounts-persistence-core.fixture.ts"],
+      "read": [
+        "src/session-continuation.ts",
+        "src/session-continuation-host.ts",
+        "src/session-continuation-types.ts",
+        "src/session-continuation-remote.ts",
+        "src/session-continuation-ui.ts",
+        "src/copilot-usage-ui.ts",
+        "src/copilot-accounts-card.ts",
+        "src/client.ts",
+        "src/config.ts",
+        "src/preview-provider.ts",
+        "src/responses-replay-compat.ts",
+        "docs/session-continuation.md",
+        "docs/account-management-experience.md",
+        "docs/mockups/copilot-account-management.html"
+      ],
+      "tests": [
+        "tests/session-continuation.spec.ts",
+        "tests/session-continuation-host.spec.ts",
+        "tests/session-continuation-ui.spec.ts",
+        "tests/config.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/responses-replay-compat.spec.ts",
+        "tests/pre-step-pressure.spec.ts",
+        "tests/compaction-pressure.spec.ts",
+        "tests/fixtures/compaction-pressure-core.fixture.ts",
+        "tests/fixtures/remote-core.fixture.ts",
+        "tests/fixtures/copilot-accounts-persistence-core.fixture.ts"
+      ],
       "risk": "Persist an initial disclosed default-on epoch, applying only to subsequently created unseeded Sessions. Existing/unknown/seeded histories remain off without explicit consent. Versioned exact-Session on/off/reset CAS persists across accounts/restart. Normal Client does not offer next-turn-only or temporary-recovery duration controls; old one-turn consent remains Host-lifetime compatibility-only and consumed at admission. Off-switch confirmation never sends, and refreshed namespace revision precedes account CAS. Failure guidance reads the same persistent policy, offers loss-disclosed Enable/Cancel only when off and diagnostics when on; missing/read/write failure never falls back to temporary recovery. Evidence expiry does not disable persistent policy. Omit only bounded pre-turn completed encrypted reasoning, including embedded summaries; preserve current-turn reasoning, messages/tool pairing, history, account/capability/cancellation checks and exact filtered 408 bytes. Active turns retain captured account/policy. No Core changes, credentials/fingerprints in settings, guessed account provenance, new retry loop, current context-meter changes or guaranteed supplier acceptance. Missing cold step-one boundary, malformed policy and bounds fail loudly. Chat selects saved accounts only; Models owns authorization management; no private deep-link seam."
     },
     "autointent": {
       "purpose": "Historical owner-explicit plugin Auto intent compatibility; current model selection is native-owned",
       "runtimeStatus": "retired-legacy-only",
       "riskContext": "The retained projection and parent-follow details below describe historical plugin Auto, not a mounted current routing policy. Do not reactivate it or rewrite existing data.",
-      "read": ["src/auto-model-intent.ts", "src/auto-model-host.ts", "src/parent-model-follow.ts", "docs/automatic-model-routing.md"],
-      "tests": ["tests/auto-model-intent.spec.ts", "tests/auto-model-host.spec.ts", "tests/fixtures/session-context-core.fixture.ts"],
+      "read": [
+        "src/parent-model-follow.ts",
+        "docs/automatic-model-routing.md"
+      ],
+      "tests": [
+        "tests/fixtures/session-context-core.fixture.ts"
+      ],
       "risk": "Strict plugin-owned public Session projection of existing native selection events only. Ignore copied fork/child prefixes, preserve native pending and parent-follow precedence, diagnose unavailable/malformed evidence, and freeze admitted Auto request configuration across late explicit choices. Fixed/other-provider choices replace future intent after pending consumption. No Core projection replacement, new durable events, settings/default/history writes, historical decision fabrication or real calls for tests."
     },
     "autorouting": {
@@ -163,14 +433,73 @@
       "purpose": "Historical plugin Auto routing, assessment and decision evidence; current Auto is native-owned",
       "runtimeStatus": "retired-legacy-only",
       "riskContext": "The routing and semantic assessment described below are historical retained code, not an active picker, setting or extra model call. Do not reactivate them without a separate approved scope.",
-      "read": ["docs/auto-task-routing.md", "docs/auto-high-cost.md", "docs/auto-iteration-review.json", "docs/evidence-driven-iteration.md", "src/auto-allocation.ts", "src/auto-allocation-evidence.ts", "src/auto-allocation-card.ts", "src/remote.ts", "scripts/verify-package.mjs", "src/account-model-catalog.ts", "src/auto-task-assessment.ts", "src/auto-task-classifier.ts", "src/auto-model-routing.ts", "src/auto-model-host.ts", "src/auto-assessment-evidence.ts", "src/preview-route.ts", "src/turn-selection.ts", "src/auto-selection-explanation.ts", "src/turn-selection-card.ts"],
-      "tests": ["tests/auto-allocation.spec.ts", "tests/auto-allocation-evidence.spec.ts", "tests/remote-codec.spec.ts", "tests/migration-status.spec.ts", "tests/scripts/iteration-review.test.mjs", "tests/account-model-catalog.spec.ts", "tests/auto-task-assessment.spec.ts", "tests/auto-task-classifier.spec.ts", "tests/auto-selection-explanation.spec.ts", "tests/auto-model-routing.spec.ts", "tests/auto-model-host.spec.ts", "tests/auto-task-evidence.spec.ts", "tests/preview-route.spec.ts", "tests/turn-selection.spec.ts", "tests/turn-selection-card.spec.ts", "tests/authorization-controller.spec.ts", "tests/client.spec.ts", "tests/fixtures/copilot-accounts-persistence-core.fixture.ts", "tests/fixtures/remote-core.fixture.ts"],
+      "read": [
+        "docs/auto-task-routing.md",
+        "docs/auto-high-cost.md",
+        "docs/auto-iteration-review.json",
+        "docs/evidence-driven-iteration.md",
+        "src/auto-allocation.ts",
+        "src/auto-allocation-evidence.ts",
+        "src/auto-allocation-card.ts",
+        "src/remote.ts",
+        "scripts/verify-package.mjs",
+        "src/account-model-catalog.ts",
+        "src/auto-task-assessment.ts",
+        "src/auto-task-classifier.ts",
+        "src/auto-model-routing.ts",
+        "src/auto-assessment-evidence.ts",
+        "src/preview-route.ts",
+        "src/turn-selection.ts",
+        "src/auto-selection-explanation.ts",
+        "src/turn-selection-card.ts"
+      ],
+      "tests": [
+        "tests/auto-allocation.spec.ts",
+        "tests/auto-allocation-evidence.spec.ts",
+        "tests/remote-codec.spec.ts",
+        "tests/migration-status.spec.ts",
+        "tests/scripts/iteration-review.test.mjs",
+        "tests/account-model-catalog.spec.ts",
+        "tests/auto-task-assessment.spec.ts",
+        "tests/auto-task-classifier.spec.ts",
+        "tests/auto-selection-explanation.spec.ts",
+        "tests/auto-model-routing.spec.ts",
+        "tests/auto-task-evidence.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/turn-selection.spec.ts",
+        "tests/turn-selection-card.spec.ts",
+        "tests/authorization-controller.spec.ts",
+        "tests/client.spec.ts",
+        "tests/fixtures/copilot-accounts-persistence-core.fixture.ts",
+        "tests/fixtures/remote-core.fixture.ts"
+      ],
       "risk": "Historical plugin-only adapter composition, not active routing. Supplier categories are not measured quality, price, latency or health. Preserve hard eligibility/input fits and admitted-turn freezing. Do not infer categories, rewrite Usage or reconstruct history. Local diagnostics and persistent Auto review have been removed; old data and settings remain untouched. No live inference or profile change for synthetic tests."
     },
     "context": {
       "purpose": "Native usage preservation, historical failed-zero diagnostics and independent compaction/request/sampling feedback",
-      "read": ["src/context-usage.ts", "src/context-evidence.ts", "src/context-evidence-ui.ts", "src/compaction-continuation-ui.ts", "src/replay-recovery-ui.ts", "src/composer-notice-style.ts", "src/preview-route.ts", "docs/copilot-usage.md"],
-      "tests": ["tests/context-usage.spec.ts", "tests/context-evidence.spec.ts", "tests/context-evidence-ui.spec.ts", "tests/context-evidence-runtime.spec.ts", "tests/compaction-continuation-ui.spec.ts", "tests/replay-recovery-ui.spec.ts", "tests/preview-route.spec.ts", "tests/client.spec.ts", "tests/client-no-model-roles.spec.ts", "tests/fixtures/session-context-core.fixture.ts", "tests/fixtures/turn-usage-core.fixture.ts"],
+      "read": [
+        "src/context-usage.ts",
+        "src/context-evidence.ts",
+        "src/context-evidence-ui.ts",
+        "src/compaction-continuation-ui.ts",
+        "src/replay-recovery-ui.ts",
+        "src/composer-notice-style.ts",
+        "src/preview-route.ts",
+        "docs/copilot-usage.md"
+      ],
+      "tests": [
+        "tests/context-usage.spec.ts",
+        "tests/context-evidence.spec.ts",
+        "tests/context-evidence-ui.spec.ts",
+        "tests/context-evidence-runtime.spec.ts",
+        "tests/compaction-continuation-ui.spec.ts",
+        "tests/replay-recovery-ui.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/client.spec.ts",
+        "tests/client-no-model-roles.spec.ts",
+        "tests/fixtures/session-context-core.fixture.ts",
+        "tests/fixtures/turn-usage-core.fixture.ts"
+      ],
       "risk": "Never filter or delay shared native usage for context-only diagnostics, including failed/cancelled zero samples; preserve nonzero usage, content ordering and native finish/error semantics. A native zero sample is not supplier billing proof. Historical input-plus-cache samples are not current occupancy, capacity, percentages, billing or compaction authority. Use a plugin-owned strict public projection and additive session-scoped composer slot. Ordinary request progress and absent fresh sampling stay quiet; only sequenced failed-zero/invalid-sample incidents notify. Bound dismissal by Session/incident across remounts, clear incidents on later applicable valid samples, and keep unknown evidence diagnostic-only. Revoke samples/incidents on model changes, compaction and surface replacement. No canonical-adapter takeover, private Core projection replacement, DOM injection, history rewrite, fabricated or partial totals, new retries, credential access or live calls for evidence."
     },
     "history": {
@@ -178,14 +507,55 @@
       "turnModelBoundary": "Approved #310 uses only the existing selection dialog when native Usage lacks complete routes. Same-turn successful assistant/message sources are Recorded models, with failed-attempt/missing-history incompleteness. Requested model is configuration-only from native request/header inside a recorded open same-turn step, folded by an independent bounded public Session projection (128 turns, 32 routes; invalid/overflow is unknown). Additive requestedModels uses explicit viewed Agent/turn lookup and strict codec; existing get identity remains unchanged. No current-picker/default/adjacent-header inference, execution/billing claim, custom events, history/content/replay/credential reads, new footer button or native Usage/DOM takeover. Read failures stay distinct; Retry rereads only. No closing assistant-actions anchor remains unsupported.",
       "turnUsageBoundary": "Same-settlement bounded plugin timeout marker only; no raw failure text or guessed 408 association. At most eight step/seq/recovery details plus saturating counts. Recovery needs ordered same-turn/step attempt, retry, started with matching retryId/ordinal and successful stop message; missing/malformed/interrupted evidence stays uncertain. State version 2 refolds public projection without history conversion. Native complete totals suppress the diagnostic; retry success never restores missing usage or establishes billing.",
       "purpose": "Prevent incompatible Auto events, explain missing native Turn Usage and prepare explicit detached history recovery",
-      "read": ["src/auto-model-host.ts", "src/auto-model-presentation.ts", "src/turn-model-provenance.ts", "src/turn-request-models.ts", "src/turn-selection-host.ts", "src/turn-usage-evidence.ts", "src/turn-usage-notice.ts", "docs/copilot-usage.md", "src/turn-selection.ts", "src/turn-selection-remote.ts", "src/turn-selection-card.ts", "scripts/repair-auto-model-history.mjs", "docs/automatic-model-routing.md"],
-      "tests": ["tests/auto-model-host.spec.ts", "tests/auto-model-presentation.spec.ts", "tests/turn-model-provenance.spec.ts", "tests/turn-request-models.spec.ts", "tests/turn-request-models-runtime.spec.ts", "tests/fixtures/remote-core.fixture.ts", "tests/turn-usage-evidence.spec.ts", "tests/turn-usage-notice.spec.ts", "tests/turn-usage-integration.spec.ts", "tests/fixtures/turn-usage-core.fixture.ts", "tests/turn-selection.spec.ts", "tests/turn-selection-remote.spec.ts", "tests/turn-selection-card.spec.ts", "tests/client.spec.ts", "tests/preview-transport-failures.spec.ts", "tests/scripts/repair-auto-model-history.test.mjs", "tests/fixtures/compaction-pressure-core.fixture.ts", "tests/fixtures/reasoning-presentation-core.fixture.ts"],
+      "read": [
+        "src/auto-model-presentation.ts",
+        "src/turn-model-provenance.ts",
+        "src/turn-request-models.ts",
+        "src/turn-selection-host.ts",
+        "src/turn-usage-evidence.ts",
+        "src/turn-usage-notice.ts",
+        "docs/copilot-usage.md",
+        "src/turn-selection.ts",
+        "src/turn-selection-remote.ts",
+        "src/turn-selection-card.ts",
+        "scripts/repair-auto-model-history.mjs",
+        "docs/automatic-model-routing.md"
+      ],
+      "tests": [
+        "tests/auto-model-presentation.spec.ts",
+        "tests/turn-model-provenance.spec.ts",
+        "tests/turn-request-models.spec.ts",
+        "tests/turn-request-models-runtime.spec.ts",
+        "tests/fixtures/remote-core.fixture.ts",
+        "tests/turn-usage-evidence.spec.ts",
+        "tests/turn-usage-notice.spec.ts",
+        "tests/turn-usage-integration.spec.ts",
+        "tests/fixtures/turn-usage-core.fixture.ts",
+        "tests/turn-selection.spec.ts",
+        "tests/turn-selection-remote.spec.ts",
+        "tests/turn-selection-card.spec.ts",
+        "tests/client.spec.ts",
+        "tests/preview-transport-failures.spec.ts",
+        "tests/scripts/repair-auto-model-history.test.mjs",
+        "tests/fixtures/compaction-pressure-core.fixture.ts",
+        "tests/fixtures/reasoning-presentation-core.fixture.ts"
+      ],
       "risk": "Official rc.2 append cannot mark plugin events ignorable: do not write optional Auto decisions, fake a Core event type, mutate returned events, patch Core or register private vocabulary. Preserve real request provenance and durable Auto selection; missing attribution must not be inferred. Missing native Turn Usage permits only a plugin-owned read-only historical diagnostic in the public assistant-actions slot, gated by native completed-tail and recorded Copilot/local-block evidence. No fabricated zero usage, partial token totals, billing inference, native meter replacement or compaction/retry changes; exact local finish-only diagnostic is not inferred from generic overflow. Recovery is explicit source-checkout maintenance through the pinned public v4 codec, check-only by default and detached-copy only on request. Never replace live logs automatically. Verify every zstd frame, strict whole-history validity and exact hashes. Only recognized Auto decision envelopes may gain ignorable:true; refuse all other errors. Applying a copy, stopping writers, installing or restarting requires separate operator approval."
     },
     "dropdown": {
       "purpose": "Compact shared account switching in Models and Chat without account search",
-      "read": ["src/account-dropdown.ts", "src/copilot-accounts-card.ts", "src/copilot-usage-card.ts", "docs/account-management-experience.md", "docs/mockups/copilot-account-dropdown.html"],
-      "tests": ["tests/account-dropdown.spec.ts", "tests/copilot-accounts-card.spec.ts", "tests/copilot-usage-card.spec.ts"],
+      "read": [
+        "src/account-dropdown.ts",
+        "src/copilot-accounts-card.ts",
+        "src/copilot-usage-card.ts",
+        "docs/account-management-experience.md",
+        "docs/mockups/copilot-account-dropdown.html"
+      ],
+      "tests": [
+        "tests/account-dropdown.spec.ts",
+        "tests/copilot-accounts-card.spec.ts",
+        "tests/copilot-usage-card.spec.ts"
+      ],
       "risk": "Public native popover and plugin-owned controls only. Mark the effective account and bound internal scrolling. Chat lists only configured accounts with a separate controlled Follow global default checkbox; unchecking freezes the effective account, selecting any account is explicit, checking clears the override. Both use existing consent/CAS; unknown or pending selection disables controls. Add remains Models-only. Back translucent native menu tokens with opaque Canvas; use dark elevation rather than CanvasText shadows and verify Models/Chat in both themes. Preserve global confirmation, explicit-off continuation consent, revision readback, cancellation and admitted-turn ownership. No account search, repeated per-row Switch actions, Core/private DOM changes, automatic send/retry or profile install."
     },
     "accounts": {
@@ -194,15 +564,85 @@
       "switchTurnBoundary": "A confirmed profile-wide switch writes the selected OAuth grant to the native canonical record through DSH serialized credentials, then CASes the selector. Native Agent-turn leases block switching; explicit record-bound managed leases may continue without redirect. Authorization/removal/sign-out still reject requests. Preserve pinned-record mutation protection, cancellation, route and credential checks, exact account admission and no retry or history/model-selection rewrite. Direct provider calls outside observable Agent turn lifecycle cannot be fenced.",
       "nativeTurnEvidenceBoundary": "Account-only model membership accepts explicitly configured native IDs or the proven native catalog for an empty list; it never qualifies reviewer/search protocols. Require public native Loader/package/transport proof, canonical OAuth and selected-account equality, same Session/turn/signal/model and marked ordinary stream delivery. Credential/configuration changes, cancellation, turn end and disposal revoke pending evidence. Host-only history is not billing or reconstruction. Test legacy complete entries and ID-only entries with the exact native adapter and synthetic credentials.",
       "purpose": "Independent official OAuth grants, truthful multi-account authorization progress, bounded identity renewal and retained inactive account names, active-turn identity capture, global default and Session next-turn overrides inside Credits",
-      "read": ["docs/copilot-accounts.md", "src/copilot-login-environment.ts", "src/copilot-accounts-host.ts", "src/copilot-accounts-types.ts", "src/copilot-accounts-remote.ts", "src/copilot-accounts-card.ts", "src/authorization-code-clipboard.ts", "src/copilot-account-presentation.ts", "src/session-accounts.ts", "src/session-accounts-host.ts", "src/session-accounts-controller.ts", "src/session-accounts-remote.ts", "src/turn-account-hooks.ts", "src/native-copilot-access.ts", "src/copilot-auth.ts", "src/preview-route.ts", "src/index.ts", "src/auto-model-host.ts", "src/auto-model-presentation.ts", "src/turn-selection-card.ts", "src/authorization-controller.ts", "src/copilot-usage-host.ts", "src/copilot-usage-card.ts", "src/client.ts", "src/config.ts"],
-      "tests": ["tests/scripts/copilot-login-environment.test.mjs", "tests/copilot-account-login.spec.ts", "tests/copilot-identity-refresh.spec.ts", "tests/copilot-account-identity-cache.spec.ts", "tests/copilot-accounts-host.spec.ts", "tests/native-account-coexistence.spec.ts", "tests/native-copilot-access.spec.ts", "tests/session-accounts.spec.ts", "tests/session-accounts-host.spec.ts", "tests/fixtures/auto-review-copilot-core.fixture.ts", "tests/fixtures/copilot-accounts-host-core.fixture.ts", "tests/fixtures/copilot-accounts-gateway-core.fixture.ts", "tests/fixtures/copilot-accounts-request-core.fixture.ts", "tests/copilot-accounts-card.spec.ts", "tests/copilot-usage-card.spec.ts", "tests/copilot-usage-ui.spec.ts", "tests/turn-selection-card.spec.ts", "tests/copilot-auth.spec.ts", "tests/account-model-auth.spec.ts", "tests/preview-route.spec.ts", "tests/client.spec.ts", "tests/config.spec.ts", "tests/fixtures/remote-core.fixture.ts", "tests/fixtures/copilot-accounts-persistence-core.fixture.ts"],
+      "read": [
+        "docs/copilot-accounts.md",
+        "src/copilot-login-environment.ts",
+        "src/copilot-accounts-host.ts",
+        "src/copilot-accounts-types.ts",
+        "src/copilot-accounts-remote.ts",
+        "src/copilot-accounts-card.ts",
+        "src/authorization-code-clipboard.ts",
+        "src/copilot-account-presentation.ts",
+        "src/session-accounts.ts",
+        "src/session-accounts-host.ts",
+        "src/session-accounts-controller.ts",
+        "src/session-accounts-remote.ts",
+        "src/turn-account-hooks.ts",
+        "src/native-copilot-access.ts",
+        "src/copilot-auth.ts",
+        "src/preview-route.ts",
+        "src/index.ts",
+        "src/auto-model-presentation.ts",
+        "src/turn-selection-card.ts",
+        "src/authorization-controller.ts",
+        "src/copilot-usage-host.ts",
+        "src/copilot-usage-card.ts",
+        "src/client.ts",
+        "src/config.ts"
+      ],
+      "tests": [
+        "tests/scripts/copilot-login-environment.test.mjs",
+        "tests/copilot-account-login.spec.ts",
+        "tests/copilot-identity-refresh.spec.ts",
+        "tests/copilot-account-identity-cache.spec.ts",
+        "tests/copilot-accounts-host.spec.ts",
+        "tests/native-account-coexistence.spec.ts",
+        "tests/native-copilot-access.spec.ts",
+        "tests/session-accounts.spec.ts",
+        "tests/session-accounts-host.spec.ts",
+        "tests/fixtures/auto-review-copilot-core.fixture.ts",
+        "tests/fixtures/copilot-accounts-host-core.fixture.ts",
+        "tests/fixtures/copilot-accounts-gateway-core.fixture.ts",
+        "tests/fixtures/copilot-accounts-request-core.fixture.ts",
+        "tests/copilot-accounts-card.spec.ts",
+        "tests/copilot-usage-card.spec.ts",
+        "tests/copilot-usage-ui.spec.ts",
+        "tests/turn-selection-card.spec.ts",
+        "tests/copilot-auth.spec.ts",
+        "tests/account-model-auth.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/client.spec.ts",
+        "tests/config.spec.ts",
+        "tests/fixtures/remote-core.fixture.ts",
+        "tests/fixtures/copilot-accounts-persistence-core.fixture.ts"
+      ],
       "risk": "Approved #297/#305 account records are written by official OAuth through the existing DSH credentials service. The rule is: never grant copies except the explicit, confirmed native-switch projection and preservation through public serialized APIs; no canonical refill outside that flow, second storage service, Core changes or second wire/catalog. The switch is profile-wide, not per-Session native routing; preserve the old canonical grant before replacement, fence observable native Agent turns, and retain the last applied grant after plugin disposal. Models alone manages authorizations/global default; Credits selects this Session's subsequent turns or restores inheritance, never one-turn overrides. Explicit same-default choices remain explicit. Freeze before Auto assessment; hold account pins through native turn/end/disposal. Default/Session changes preserve running steps/retries/search. Isolate account credentials, metadata, quota, search/recovery proofs and cancellation under one native adapter/service registration. Block pinned-record reauthorization/removal; missing records never fall back. Hidden volatile sessionAccounts uses path-level CAS/readback and real SettingsForms restart evidence. Explicit Agent lookup and strict new namespace retain old descriptor identities. Authorization progress and the post-OAuth identity/model verification phase require the Host operation state; neither implies a default switch. Historical Account records only actual ordinary native delivery in bounded Host memory, becomes unknown on restart/eviction, and never reconstructs from current settings. Unknown identity labels must not expose opaque IDs. No durable account events, history/default/model/Usage writes, replay deletion, automatic fallback/retries or live calls for synthetic tests."
     },
     "usage": {
       "purpose": "Bounded account quota snapshots and an optional Copilot-only composer usage control",
       "nativeIdentityBoundary": "Native identity is optional, canonical-only and independently hydrated without delaying quota. Pair it only with quota whose grant generation and native route still match after the identity lookup; cached names require current credential revalidation. Both identity and quota use scoped default plus system CA trust with certificate verification enabled. Never use the managed Session selector or change native provider settings.",
-      "read": ["src/copilot-usage-types.ts", "src/copilot-usage-normalize.ts", "src/copilot-usage-host.ts", "src/copilot-usage-remote.ts", "src/copilot-usage-card.ts", "src/copilot-usage-ui.ts", "src/copilot-system-trust.ts", "src/copilot-accounts-host.ts", "docs/copilot-usage.md"],
-      "tests": ["tests/copilot-usage-normalize.spec.ts", "tests/copilot-usage-host.spec.ts", "tests/copilot-usage-remote.spec.ts", "tests/copilot-usage-card.spec.ts", "tests/copilot-usage-ui.spec.ts", "tests/copilot-identity-refresh.spec.ts", "tests/scripts/copilot-usage-gateway.test.mjs", "tests/client-bundle.spec.ts", "tests/fixtures/remote-core.fixture.ts"],
+      "read": [
+        "src/copilot-usage-types.ts",
+        "src/copilot-usage-normalize.ts",
+        "src/copilot-usage-host.ts",
+        "src/copilot-usage-remote.ts",
+        "src/copilot-usage-card.ts",
+        "src/copilot-usage-ui.ts",
+        "src/copilot-system-trust.ts",
+        "src/copilot-accounts-host.ts",
+        "docs/copilot-usage.md"
+      ],
+      "tests": [
+        "tests/copilot-usage-normalize.spec.ts",
+        "tests/copilot-usage-host.spec.ts",
+        "tests/copilot-usage-remote.spec.ts",
+        "tests/copilot-usage-card.spec.ts",
+        "tests/copilot-usage-ui.spec.ts",
+        "tests/copilot-identity-refresh.spec.ts",
+        "tests/scripts/copilot-usage-gateway.test.mjs",
+        "tests/client-bundle.spec.ts",
+        "tests/fixtures/remote-core.fixture.ts"
+      ],
       "risk": "Account billing-cycle usage is not context occupancy or session credits. Managed requests use the captured Session account; native quota uses the canonical Host-only OAuth record only when the native profile has no named credential, endpoint or headers override, otherwise attribution is unavailable. Public request-header contributors mean configuration evidence is not a request billing receipt. Use public credentials and a separate strict namespace; the accounts task owns the approved addressing extension. Quota introduces no credential storage or refresh owner, guessed enterprise endpoint, redirected credential, provider raw error, general model wire or Core patch. Validate amounts and units; pooled credits_used has no individual denominator, legacy requests are not AI credits, percentage-only data does not prove precise remaining units. Missing data is unavailable, not zero or unlimited. Bound network/cache/failure behavior and guard account continuity across asynchronous work, cached reads, invalidation and disposal. Add only a session-scoped public composer dock contribution; no private DOM/store injection or global-default inference for existing Sessions. Per-session credit accounting stays unavailable until complete attributable receipts are exposed by supported unchanged public APIs. Synthetic endpoint/UI evidence does not establish real quota permissions, billing latency or live Desktop activation."
     },
     "authorization": {
@@ -211,8 +651,49 @@
       "replayRecoveryBoundary": "Default-off exact verified scope failure only. Host-lifetime fingerprints bounded to64 Sessions/512items/1h, explicit native Agent lookup and two-stage loss confirmation. Public Session running/error snapshots trigger automatic safe evidence reads without polling. Additive authorize selects next matching native turn (all steps/retries, consumed at turn/end) or bounded Session consent; preserve get/setEnabled identities and legacy session semantics. Same initiating signal/Session/model/proof only; omit exact whole old encrypted items including item summaries on later outgoing requests, preserving durable history/tools/new items. Reject active-turn mutation and stale revisions; revoke on disposal/proof/expiry. No automatic retry, live activation, credentials reset, Core patch or 408 remedy.",
       "requestBodyEvidenceBoundary": "Verified408-only final string JSON guidance: existing 16MiB span validator plus diagnostic-only cooperative composition up to32MiB; retain64 depth/131072tokens, 65536values and128key-character limits. Replay validation/recovery remains16MiB. Original spans partition conversation/tools/protocol-owned system/residual and disjoint image/opaque conversation subsets. No content/credential/replay logging or decoding; unavailable states never infer partial totals. Per-fetch monotonic round trip to headers excludes clone/scan observation and is not upload duration, token occupancy, supplier cap or cause proof. Request-scoped public Node events retain numeric local body-write/header/ALPN evidence only, at most8 native request identities; absent, ambiguous and work-limit states stay explicit. Always dispose subscriptions when Fetch settles and preserve arguments, Response/errors, dispatcher/proxy/retry. Local submission is not kernel ACK, supplier receipt or execution; absent bodySent is not proof of incomplete upload. There is no success-path Local diagnostics collection. No stored/logged body, settings change, compaction, trimming, model switch or new retry.",
       "purpose": "OAuth lifecycle, grant normalization and read-only live migration readiness",
-      "read": ["src/replay-failure-evidence.ts", "src/authorization-controller.ts", "src/copilot-auth.ts", "src/copilot-grant.ts", "src/account-model-auth.ts", "src/preview-provider.ts", "src/preview-route.ts", "src/responses-replay-compat.ts", "src/replay-recovery.ts", "src/replay-recovery-host.ts", "src/replay-recovery-remote.ts", "src/replay-recovery-types.ts", "src/replay-recovery-ui.ts", "src/response-error-body.ts", "src/request-body-timeout.ts", "src/request-body-evidence.ts", "src/request-upload-evidence.ts", "src/migration-status.ts", "src/remote.ts"],
-      "tests": ["tests/replay-failure-evidence.spec.ts", "tests/fixtures/session-context-core.fixture.ts", "tests/authorization-controller.spec.ts", "tests/copilot-auth.spec.ts", "tests/account-model-auth.spec.ts", "tests/preview-provider.spec.ts", "tests/preview-route.spec.ts", "tests/responses-replay-compat.spec.ts", "tests/replay-recovery.spec.ts", "tests/replay-recovery-host.spec.ts", "tests/replay-recovery-ui.spec.ts", "tests/fixtures/remote-core.fixture.ts", "tests/request-body-timeout.spec.ts", "tests/request-body-evidence.spec.ts", "tests/request-upload-evidence.spec.ts", "tests/loader-composition.spec.ts", "tests/single-route.spec.ts", "tests/migration-status.spec.ts", "tests/client.spec.ts", "tests/compact-account.spec.ts"],
+      "read": [
+        "src/replay-failure-evidence.ts",
+        "src/authorization-controller.ts",
+        "src/copilot-auth.ts",
+        "src/copilot-grant.ts",
+        "src/account-model-auth.ts",
+        "src/preview-provider.ts",
+        "src/preview-route.ts",
+        "src/responses-replay-compat.ts",
+        "src/replay-recovery.ts",
+        "src/replay-recovery-host.ts",
+        "src/replay-recovery-remote.ts",
+        "src/replay-recovery-types.ts",
+        "src/replay-recovery-ui.ts",
+        "src/response-error-body.ts",
+        "src/request-body-timeout.ts",
+        "src/request-body-evidence.ts",
+        "src/request-upload-evidence.ts",
+        "src/migration-status.ts",
+        "src/remote.ts"
+      ],
+      "tests": [
+        "tests/replay-failure-evidence.spec.ts",
+        "tests/fixtures/session-context-core.fixture.ts",
+        "tests/authorization-controller.spec.ts",
+        "tests/copilot-auth.spec.ts",
+        "tests/account-model-auth.spec.ts",
+        "tests/preview-provider.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/responses-replay-compat.spec.ts",
+        "tests/replay-recovery.spec.ts",
+        "tests/replay-recovery-host.spec.ts",
+        "tests/replay-recovery-ui.spec.ts",
+        "tests/fixtures/remote-core.fixture.ts",
+        "tests/request-body-timeout.spec.ts",
+        "tests/request-body-evidence.spec.ts",
+        "tests/request-upload-evidence.spec.ts",
+        "tests/loader-composition.spec.ts",
+        "tests/single-route.spec.ts",
+        "tests/migration-status.spec.ts",
+        "tests/client.spec.ts",
+        "tests/compact-account.spec.ts"
+      ],
       "risk": "Managed model HTTP 401 retires only an exact current token proof without replay, except the exact observed uncoded Responses input-item-scope rejection. A bounded clone identifies that exception, preserving original response identity and neighboring requests; only this dispatch receives a sanitized INVALID_REQUEST. Public onPayload normalization removes known self-contained direct wire item IDs without changing durable history, encrypted bytes, phase, call_id or nested IDs; cold reference-only forms fail explicitly. After a real HTTP 408 only, a bounded Core-turn-signal/Session/model/proof-scoped retry may reuse the exact prior normalized payload when retry-only item references or incomplete ID-bearing items match prior full items without conflicting fields, and complete transcript and all remaining wire input agree. Public step/start and turn/end events clear prior step evidence; no new retry, cross-step fallback, canonical takeover or live-endpoint acceptance claim. The next independent caller may renew through native Models.getAuth and serialized credentials.modifyRecord; temporary expiry projections are never stored. Separate per-account recovery cooldown survives metadata invalidation, applies even to force discovery, and rejects identical-token renewal. Late generations, cancellation, 403 and message text alone cannot retire newer sign-ins; HTTP-only observation does not claim WebSocket recovery. status and describeGitHubCopilotProviderProfile are read-only; reconcile and model-exclusion mutations are explicit revision-checked stored settings writes, not OAuth refresh or capability proof. Opening Models separately calls non-forcing ensureModels once for missing/idle/stale/error/loading signed-in metadata; fresh ready cache needs no request. Explicit successful Start sign-in/account switch forces discovery once. Begin failures expose only a fixed latest-observed request/prompt/notice milestone gathered through existing public interaction callbacks; it is cleared on a new attempt, cancellation, success and sign-out, never inferred as a failure stage or credential commit, and rejected values remain unread. Background credential/reset events clear Client state and read status without forcing discovery on every token event; next open/use ensures metadata. Manual Refresh lives in Manage and errors offer Retry. Configured credentials and discovered metadata do not prove transport readiness. No-arg migrationStatus is a separate tenth strict Remote (nine ordinary authorization/model-preference methods share one codec): loaded plugin version constant, protocol1, live capability/completeness flags, pending->request-header->genuinely-empty default selections and effective-native/registry flags. It invokes no auth status/discovery, credentials/network or writes. historyScope live-agents-only excludes cold histories; running activeRequestSelection is latest recorded header, not proven in-flight LLM. Require operator cold-history acknowledgement, complete evidence and immediate pre-CAS recheck; version/capabilities are structural self-reports, not full Desktop/Core byte attestation or atomic cross-namespace proof. Planned Ops maintenance is config-only v1, with no automated Session/default writes, install or restart."
     },
     "models": {
@@ -222,14 +703,107 @@
       "purpose": "Account-discovered managed models, explicit native model sync and model preferences; preserve historical routing and role data without reactivation",
       "runtimeStatus": "native-selection-managed-route-no-plugin-auto-or-follow",
       "riskContext": "The risk field retains historical managed Auto, parent-follow and single-route migration constraints alongside current safeguards; those retired policies and migration are not mounted behavior or an instruction to remove the native route.",
-      "read": ["src/native-copilot-headers.ts", "src/native-model-sync.ts", "src/native-copilot-access.ts", "src/turn-selection-host.ts", "src/turn-selection-remote.ts", "docs/parent-model-follow.md", "src/parent-model-follow.ts", "src/dual-model-host.ts", "src/dual-model-types.ts", "src/dual-model-remote.ts", "docs/dual-model.md", "src/account-model-catalog.ts", "src/account-model-source.ts", "src/account-model-auth.ts", "src/preview-route.ts", "src/preview-provider.ts", "src/model-exclusions.ts", "src/model-preferences-card.ts", "src/auto-model-routing.ts", "src/auto-model-host.ts", "src/auto-model-presentation.ts", "docs/automatic-model-routing.md", "src/request-budget.ts", "src/compaction-pressure.ts", "src/agent-compaction.ts", "docs/copilot-compaction.md", "src/pi-provider-bridge.ts", "src/current-provider.ts", "src/authorization-controller.ts", "src/remote.ts", "src/config.ts", "src/route-ownership.ts", "docs/model-compatibility-acceptance.md", "docs/single-route-migration.md"],
-      "tests": ["tests/native-copilot-headers.spec.ts", "tests/native-model-sync.spec.ts", "tests/native-copilot-access.spec.ts", "tests/model-preferences-card.spec.ts", "tests/remote-codec.spec.ts", "tests/fixtures/native-model-sync-core.fixture.ts", "tests/scripts/parent-model-follow.test.mjs", "tests/dual-model-host.spec.ts", "tests/scripts/dual-model-host-gateway.test.mjs", "tests/dual-model-remote.spec.ts", "tests/dual-model-gateway.spec.ts", "tests/client.spec.ts", "tests/client-no-model-roles.spec.ts", "tests/config.spec.ts", "tests/model-exclusions.spec.ts", "tests/account-model-catalog.spec.ts", "tests/account-model-source.spec.ts", "tests/account-model-auth.spec.ts", "tests/preview-route.spec.ts", "tests/preview-provider.spec.ts", "tests/auto-model-routing.spec.ts", "tests/auto-model-host.spec.ts", "tests/auto-model-presentation.spec.ts", "tests/fixtures/compaction-pressure-core.fixture.ts", "tests/fixtures/scoped-compaction-core.fixture.ts", "tests/request-budget.spec.ts", "tests/compaction-pressure.spec.ts", "tests/pi-provider-bridge.spec.ts", "tests/current-provider.spec.ts", "tests/temporary-model-retirement.spec.ts", "tests/authorization-controller.spec.ts", "tests/route-ownership.spec.ts"],
+      "read": [
+        "src/native-copilot-headers.ts",
+        "src/native-model-sync.ts",
+        "src/native-copilot-access.ts",
+        "src/turn-selection-host.ts",
+        "src/turn-selection-remote.ts",
+        "docs/parent-model-follow.md",
+        "src/parent-model-follow.ts",
+        "src/dual-model-host.ts",
+        "src/dual-model-types.ts",
+        "src/dual-model-remote.ts",
+        "docs/dual-model.md",
+        "src/account-model-catalog.ts",
+        "src/account-model-source.ts",
+        "src/account-model-auth.ts",
+        "src/preview-route.ts",
+        "src/preview-provider.ts",
+        "src/model-exclusions.ts",
+        "src/model-preferences-card.ts",
+        "src/auto-model-routing.ts",
+        "src/auto-model-presentation.ts",
+        "docs/automatic-model-routing.md",
+        "src/request-budget.ts",
+        "src/compaction-pressure.ts",
+        "src/agent-compaction.ts",
+        "docs/copilot-compaction.md",
+        "src/pi-provider-bridge.ts",
+        "src/current-provider.ts",
+        "src/authorization-controller.ts",
+        "src/remote.ts",
+        "src/config.ts",
+        "src/route-ownership.ts",
+        "docs/model-compatibility-acceptance.md",
+        "docs/single-route-migration.md"
+      ],
+      "tests": [
+        "tests/native-copilot-headers.spec.ts",
+        "tests/native-model-sync.spec.ts",
+        "tests/native-copilot-access.spec.ts",
+        "tests/model-preferences-card.spec.ts",
+        "tests/remote-codec.spec.ts",
+        "tests/fixtures/native-model-sync-core.fixture.ts",
+        "tests/scripts/parent-model-follow.test.mjs",
+        "tests/dual-model-host.spec.ts",
+        "tests/scripts/dual-model-host-gateway.test.mjs",
+        "tests/dual-model-remote.spec.ts",
+        "tests/dual-model-gateway.spec.ts",
+        "tests/client.spec.ts",
+        "tests/client-no-model-roles.spec.ts",
+        "tests/config.spec.ts",
+        "tests/model-exclusions.spec.ts",
+        "tests/account-model-catalog.spec.ts",
+        "tests/account-model-source.spec.ts",
+        "tests/account-model-auth.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/preview-provider.spec.ts",
+        "tests/auto-model-routing.spec.ts",
+        "tests/auto-model-presentation.spec.ts",
+        "tests/fixtures/compaction-pressure-core.fixture.ts",
+        "tests/fixtures/scoped-compaction-core.fixture.ts",
+        "tests/request-budget.spec.ts",
+        "tests/compaction-pressure.spec.ts",
+        "tests/pi-provider-bridge.spec.ts",
+        "tests/current-provider.spec.ts",
+        "tests/temporary-model-retirement.spec.ts",
+        "tests/authorization-controller.spec.ts",
+        "tests/route-ownership.spec.ts"
+      ],
       "risk": "Managed Auto is a virtual github-copilot-preview picker model only. It resolves once per Core turn after model selection and before request/header persistence, records the real route, keeps all steps/retries on that route, and refuses unresolved adapter dispatch. Exact plugin-owned exclusions are a hard filter across the managed directory, every Auto pool/modality aggregate, search facts and admission; stale direct requests fail named, zero eligible Auto candidates fail closed, and temporarily absent exact IDs remain excluded without claiming entitlement. Writes use path-level settings CAS. Selected models remain excludable without scanning live Sessions or defaults. New native turns reject excluded fixed models while the same Session/turn/model may continue under its exact admitted request signal until turn/end. Single-model saves return strict preferences only without reading credentials or full account status; native path-level CAS persistence still gates confirmation. Preserve the existing ten Remote identities/codecs; setModelExcluded and setModelHighCost are additive narrow preference mutations. Exclusions never rewrite history, switch Sessions, mutate OAuth grants/catalogs or restructure Core's flat picker. Image turns require current account-verified image capability. Auto uses exact current supplier categories and conservative contextual task evidence, not capacity or effort as quality. High-cost-v4 preserves positive opportunity for every eligible fitting model across categories. Per-model target/second/third category factors 1/0.25/0.05 and explicit unknown 0.02 multiply cost/recency weights; trial factors are uncalibrated, and category populations affect total shares. Ordinary base 1 has previous multiplier 1.5; marked base 0.2 decays tenfold to 0.02 only for the previous model, resetting after a different model without a hidden streak counter. Preserve single/all-marked pools and v1/v2/v3 historical codecs/cohorts; input fit is not task success, non-target draws are intentional opportunity, and no task-failure escalation is added; unknown metadata/task evidence and fallbacks remain explicit. Semantic assessment defaults on for locally unknown tasks with explicit false opt-out and bounded concrete native transport, strict JSON, cancellation and diagnostics, no tools/recursion/new retry, and separate supplier charges. Never claim measured quality, latency, price, health or GitHub-private parity. Search remains independently owned. Native subagents inherit Core's concrete route and are not relabeled Auto. Managed compaction budgets preserve truthful context/input/output capacities, caller caps and already resolved effort. Native admission uses owned numeric failures; optional early pressure requires exact initiating Session/header, marked loop request and enabled stock recovery. No silent truncation, hidden chunking, new retry loop or wire-time model switch. Oversized manual summaries remain explicit failures, not claimed recovery. Model roles UI and both Settings entries are retired. Retained Host Remotes report read-only retirement without discovery, reject saves/new roots, and recover only exact already-created UUID/workspace/revision identities. Preserve uncertain outcomes, existing captured policies and stored configuration/history without conversion, model/default/credential writes or ordinary-Session enrollment. Default accountModelTtlMs is 86400000 (24h maximum reuse), accountModelFailureCooldownMs is 300000 (5min), configurable under github-copilot. Before new leases, a reusable warm snapshot with at most 330000ms of stored-token validity is retired; native getAuth uses that same explicit minimum in the existing single-flight auth phase, before fresh metadata/proof. Never cancel an already active discovery flight merely for this readiness check or force past cooldown. Short renewed tokens fail early; old prepared calls and search continuity still fail closed on later proof changes, with no automatic wire replay. Updated UI time is metadata time, not OAuth refresh time. Cold Chat picker and /model listModels ensure the shared account source without Settings first. One global account supplies many models; selected/history-backed Sessions keep their own model context. Public session.selectModel also saves a future global default, so do not promise immutable unselected empty Sessions. Code does not auto-migrate native profiles; after release the operator resolves approved Session/default choices separately, while config-only v1 Ops performs no selection writes and may CAS-remove only a reviewed user-native path with no base/journal conflicts, fresh migrationStatus evidence and registry readback. Cold history is outside that evidence and requires operator acknowledgement. Search allowlist edits remain explicit, never silently broadened. Non-forcing ensureModels on open/use shares one Host flight without periodic metadata polling; the mounted timestamp has a separate display-only 60s timer. Initial ensure includes error (reopen may retry after shared cooldown, no same-mount loops) and loading (join existing Host flight to observe completion, no extra network). Fresh ready does not fetch; true unavailable with empty models does not automatically retry. Same-account last metadata may display during TTL refresh/loading/error but never authorize requests; credential/account/permission invalidation or proof expiry immediately revokes evidence, and TTL never extends tokens. Definitive UNKNOWN_MODEL triggers one bounded metadata refresh without message replay/model switching; generic HTTP/network failures are not classified by guesswork. A same-ID catalog entry can still have the wrong protocol or capabilities. Stay plugin-only: use published APIs or a documented narrow alternative, never a new Core patch/service dependency. Label multiple routes honestly; share the canonical OAuth grant without duplicating general transport. Legacy, interrupted or user-edited ownership journals remain conflicts."
     },
     "compaction": {
       "purpose": "Explicit single-service plugin-owned recovery through the published BasicCompactionEngine hook; optional copilot-compact native jobs acknowledge admission promptly, preserve native compact semantics, cancel/drain on teardown and collect settlement without waking the model",
-      "read": ["src/compaction-replay.ts", "src/compaction-continuation.ts", "src/compaction-continuation-ui.ts", "src/session-continuation-host.ts", "src/manual-compaction-recovery.ts", "src/compaction-input-estimate.ts", "src/background-compaction.ts", "src/pre-step-pressure.ts", "src/compaction-pressure.ts", "src/agent-compaction.ts", "src/preview-route.ts", "src/request-budget.ts", "docs/manual-compaction-recovery.md", "docs/copilot-compaction.md"],
-      "tests": ["tests/compaction-replay.spec.ts", "tests/compaction-continuation-ui.spec.ts", "tests/session-continuation-host.spec.ts", "tests/manual-compaction-recovery.spec.ts", "tests/compaction-input-estimate.spec.ts", "tests/background-compaction.spec.ts", "tests/pre-step-pressure.spec.ts", "tests/compaction-pressure.spec.ts", "tests/preview-route.spec.ts", "tests/fixtures/compaction-pressure-core.fixture.ts", "tests/fixtures/scoped-compaction-core.fixture.ts"],
+      "read": [
+        "src/compaction-replay.ts",
+        "src/compaction-continuation.ts",
+        "src/compaction-continuation-ui.ts",
+        "src/session-continuation-host.ts",
+        "src/manual-compaction-recovery.ts",
+        "src/compaction-input-estimate.ts",
+        "src/background-compaction.ts",
+        "src/pre-step-pressure.ts",
+        "src/compaction-pressure.ts",
+        "src/agent-compaction.ts",
+        "src/preview-route.ts",
+        "src/request-budget.ts",
+        "docs/manual-compaction-recovery.md",
+        "docs/copilot-compaction.md"
+      ],
+      "tests": [
+        "tests/compaction-replay.spec.ts",
+        "tests/compaction-continuation-ui.spec.ts",
+        "tests/session-continuation-host.spec.ts",
+        "tests/manual-compaction-recovery.spec.ts",
+        "tests/compaction-input-estimate.spec.ts",
+        "tests/background-compaction.spec.ts",
+        "tests/pre-step-pressure.spec.ts",
+        "tests/compaction-pressure.spec.ts",
+        "tests/preview-route.spec.ts",
+        "tests/fixtures/compaction-pressure-core.fixture.ts",
+        "tests/fixtures/scoped-compaction-core.fixture.ts"
+      ],
       "preStepPressureBoundary": "Only continuing steps with a committed managed route and proven absent pending selection may use one currently bound native transaction before step/start. Retain final hard admission and stream fallback; propagate native failure/cancellation. First-step, pending, unknown and newly enlarged prefixes remain limitations. Never fabricate/filter native usage or claim historical/general accounting repair.",
       "automaticRecoveryBoundary": "Default-on only in the explicitly selected replacement; preserve auto:false and preset/custom-engine ownership. Known oversized summary input or one typed CONTEXT_WINDOW_EXCEEDED may segment, with at most 16 calls including the failed first attempt. No 408/network/auth/quota fallback or recursive retries; no automatic live composition migration.",
       "planningBoundary": "Use the published native tokenMeter.estimateMessage in token units for messages, fixed head, tools, tool history and intermediate checkpoints; never compare content bytes directly with a token budget or invent a bytes-per-token conversion. Validate nonnegative safe estimates and totals. Preserve complete balanced tool spans and final native converted admission; missing/invalid meter evidence fails explicitly. No hidden splitting, history mutation or live-success guarantee.",
@@ -242,20 +816,97 @@
       "runtimeStatus": "native-web-canonical-backend-legacy-router-retired",
       "riskContext": "The risk field records the former plugin routing facade, UI and fallback policy as historical compatibility constraints. Current search uses nativeEnhancement and does not mount those controls or replace Web.",
       "nativeEnhancement": {
-        "read": ["src/native-copilot-access.ts", "src/native-copilot-search.ts", "src/native-copilot-search-remote.ts", "src/native-search-model-card.ts"],
-        "tests": ["tests/native-copilot-access.spec.ts", "tests/native-copilot-search.spec.ts", "tests/native-search-model-card.spec.ts", "tests/fixtures/remote-core.fixture.ts"],
+        "read": [
+          "src/native-copilot-access.ts",
+          "src/native-copilot-search.ts",
+          "src/native-copilot-search-remote.ts",
+          "src/native-search-model-card.ts"
+        ],
+        "tests": [
+          "tests/native-copilot-access.spec.ts",
+          "tests/native-copilot-search.spec.ts",
+          "tests/native-search-model-card.spec.ts",
+          "tests/fixtures/remote-core.fixture.ts"
+        ],
         "boundary": "Native configured canonical OAuth only, exact public package and catalog ownership. Four concurrent operations, 25 second deadline, one fixed proof and one final query; no automatic Web backend selection, retries, credentials copied to another record or replacement LLM/Web service. The explicit nativeSearchModel leaf defaults to automatic; plugin settings use path-level CAS and readback. The strict Client model list exposes only account/native Responses intersections, not proof of search support. Unavailable explicit selections never silently fall back; credential, route, setting and disposal changes revoke in-flight work."
       },
-      "read": ["src/index.ts", "src/native-copilot-access.ts", "src/native-copilot-search.ts", "src/native-copilot-search-remote.ts", "src/native-search-model-card.ts", "src/plan.ts", "src/probe.ts", "src/traditional-search.ts", "src/search-routing.ts", "src/search-tool-routing.ts", "src/search-routing-policy.ts", "src/search-routing-host.ts", "src/search-routing-remote.ts", "src/routed-web.ts", "src/web-delegate.ts", "src/web-search-routing-config.ts", "src/web-search-routing-card.ts", "src/deepseek-search-fallback.ts", "src/search-backend.ts", "scripts/check-search-composition.mjs", "docs/session-search-routing.md", "src/responses-reasoning-text.ts", "src/wire.ts", "src/serialize.ts"],
-      "tests": ["tests/native-copilot-access.spec.ts", "tests/native-copilot-search.spec.ts", "tests/native-search-model-card.spec.ts", "tests/plan.spec.ts", "tests/probe.spec.ts", "tests/traditional-search.spec.ts", "tests/search-routing.spec.ts", "tests/search-tool-routing.spec.ts", "tests/search-provider-catalog.spec.ts", "tests/scripts/search-provider-gateway.test.mjs", "tests/scripts/search-settings-contract.test.mjs", "tests/client-search-inject.spec.ts", "tests/web-search-routing-card.spec.ts", "tests/web-search-routing-config.spec.ts", "tests/routed-web.spec.ts", "tests/routed-web-loader.spec.ts", "tests/deepseek-search-fallback.spec.ts", "tests/client-bundle.spec.ts", "tests/inline/responses-reasoning-text.spec.ts"],
+      "read": [
+        "src/index.ts",
+        "src/native-copilot-access.ts",
+        "src/native-copilot-search.ts",
+        "src/native-copilot-search-remote.ts",
+        "src/native-search-model-card.ts",
+        "src/plan.ts",
+        "src/probe.ts",
+        "src/traditional-search.ts",
+        "src/search-routing.ts",
+        "src/search-routing-policy.ts",
+        "src/search-routing-host.ts",
+        "src/search-routing-remote.ts",
+        "src/routed-web.ts",
+        "src/web-delegate.ts",
+        "src/web-search-routing-config.ts",
+        "src/web-search-routing-card.ts",
+        "src/search-backend.ts",
+        "scripts/check-search-composition.mjs",
+        "docs/session-search-routing.md",
+        "src/responses-reasoning-text.ts",
+        "src/wire.ts",
+        "src/serialize.ts"
+      ],
+      "tests": [
+        "tests/native-copilot-access.spec.ts",
+        "tests/native-copilot-search.spec.ts",
+        "tests/native-search-model-card.spec.ts",
+        "tests/plan.spec.ts",
+        "tests/probe.spec.ts",
+        "tests/traditional-search.spec.ts",
+        "tests/search-routing.spec.ts",
+        "tests/search-provider-catalog.spec.ts",
+        "tests/scripts/search-provider-gateway.test.mjs",
+        "tests/scripts/search-settings-contract.test.mjs",
+        "tests/client-search-inject.spec.ts",
+        "tests/web-search-routing-card.spec.ts",
+        "tests/web-search-routing-config.spec.ts",
+        "tests/routed-web.spec.ts",
+        "tests/routed-web-loader.spec.ts",
+        "tests/client-bundle.spec.ts",
+        "tests/inline/responses-reasoning-text.spec.ts"
+      ],
       "risk": "Auto-mode native search derives current-provider from the captured initiating Session's effective request-header/config or explicit GenerateOptions; fixed/fallback Copilot search preserves a nonempty explicit provider-owned searchModel override, otherwise considers at most three eligible account-owned Responses candidates in deterministic ID order, never the Chat model, future global default or another Session. Metadata is not capability proof; candidate probing is bounded and the final user query is sent once, never replayed across models. The provider-only UI saves both routing leaves in one namespace CAS, without a Copilot model/account-discovery prerequisite; capture stable traced Remote faces once per registration. Existing overrides stay read-only until an explicit separate narrow CAS reset sets searchModel to an empty string, never as a routing-save side effect. Pinned Settings/Client contract fixtures are not a real Host SettingsController Gateway write or live-search claim. Agent.options is an activation seed; installModelSelection overrides request/assembly; Core records effective Session.requestHeader().config before tools. Without proven request context traditional search is unavailable, and a pending newly selected model must not use an old header as current prompt guidance. Cache plans per owner so different-model A/B requests do not reuse/cancel one another. Actual cold managed search performs non-forcing shared metadata ensure before deriving facts; capability/probe checks remain. Without agents.currentInitiator, traditional search reports a named unavailable diagnostic; explicit marked GenerateOptions inline routes remain guarded and may be uncached. Credential notifications during initial lazy discovery cannot distinguish own token rotation from external account change through public status: fail the first search with WEB_PROVIDER_UNAVAILABLE before probe/wire; only a later user/driver request retries, never automatically. Registration does not mutate the original global Web provider or broaden existing search allowlists; the routed facade mirrors public registrations for exact-id dispatch selected by the plugin-detail routing policy, with Models and section fallback where the bundle slot is absent. Preserve file and reasoning/replay delegation, protocol/account gates and no implicit fallback. Public summaries are not raw reasoning input or decrypted replay. Validate effort against the actual selected model and retain Core default/off semantics. The session-search bundle routes through plugin-owned public web service composition, preserving the original official service config and native consumers. Automatic DeepSeek fallback needs no per-query approval, but must disclose cause/provider/API charges and never run after cancellation or proof invalidation; searchFallback=none disables it. Run pnpm build before the built Loader test. No private registry/prototype/Core/preset edits are allowed."
     },
     "client": {
       "purpose": "Provider-integrated account and model controls, explicit native search-model choice, safe authorization handoff and additive Chat presentation; empty reasoning stays native-owned",
       "runtimeStatus": "native-controls-legacy-router-not-mounted",
       "riskContext": "The risk field includes historical plugin search-routing UI and screenshot details, not mounted current behavior. Preserve account, preference and native-slot safeguards without reactivating that UI.",
-      "read": ["src/client.ts", "src/authorization-view-projection.ts", "src/native-settings-style.ts", "src/model-preferences-card.ts", "src/native-search-model-card.ts", "src/web-search-routing-card.ts", "src/compact-account.ts", "src/remote.ts", "src/dsh-supported-types.d.ts"],
-      "tests": ["tests/client.spec.ts", "tests/native-settings-style.spec.ts", "tests/model-preferences-card.spec.ts", "tests/native-search-model-card.spec.ts", "tests/model-exclusions.spec.ts", "tests/client-no-model-roles.spec.ts", "tests/scripts/client-model-role-retirement.test.mjs", "tests/client-search-inject.spec.ts", "tests/web-search-routing-card.spec.ts", "tests/scripts/search-settings-contract.test.mjs", "tests/compact-account.spec.ts", "tests/client-bundle.spec.ts", "tests/fixtures/reasoning-presentation-core.fixture.ts", "tests/authorization-controller.spec.ts"],
+      "read": [
+        "src/client.ts",
+        "src/client-account-ui.ts",
+        "src/authorization-view-projection.ts",
+        "src/native-settings-style.ts",
+        "src/model-preferences-card.ts",
+        "src/native-search-model-card.ts",
+        "src/web-search-routing-card.ts",
+        "src/compact-account.ts",
+        "src/remote.ts",
+        "src/dsh-supported-types.d.ts"
+      ],
+      "tests": [
+        "tests/client.spec.ts",
+        "tests/native-settings-style.spec.ts",
+        "tests/model-preferences-card.spec.ts",
+        "tests/native-search-model-card.spec.ts",
+        "tests/model-exclusions.spec.ts",
+        "tests/client-no-model-roles.spec.ts",
+        "tests/scripts/client-model-role-retirement.test.mjs",
+        "tests/client-search-inject.spec.ts",
+        "tests/web-search-routing-card.spec.ts",
+        "tests/scripts/search-settings-contract.test.mjs",
+        "tests/compact-account.spec.ts",
+        "tests/client-bundle.spec.ts",
+        "tests/fixtures/reasoning-presentation-core.fixture.ts",
+        "tests/authorization-controller.spec.ts"
+      ],
       "modelPreferenceEditsBoundary": "Reuse strict confirmed CAS readback, never a redundant third plugin describe. Semantically identical preference snapshots cannot revoke pending saves or replace locally confirmed results. Account metadata remains independently current. At most one write is issued; at most 32 distinct-row intents wait in the mounted Client only, with Saving/Waiting states and no optimistic persistence. Unconfirmed outcomes or real scope replacement discard unsent intents with diagnostics; explicit Retry reads status/settings only, never replays writes or discovers models. Native llm/listProviders is Core-owned synchronous directory metadata: Failed to fetch is gateway/Host transport evidence, not account discovery proof; no stale-directory success fallback or claimed live latency improvement.",
       "risk": "Search routing is provider-only: saves primary and fallback leaves via nested paths in the github-copilot namespace, with no account status/discovery or model prerequisite, coordinating revisions with searchModel overrides and keeping stable traced Settings/routing Remote faces across parent renders. Retain nonempty legacy searchModel overrides and expose only a separate explicit narrow reset to automatic selection; saving providers must not reset them. Show safe conflict/rejection diagnostics without treating unconfirmed persistence as success. Embed account controls only in a mounted configured canonical github-copilot card; suppress the separate footer controller while embedded and preserve the shared owner across fallback transfer only while another eligible surface remains mounted. Last-surface unmount or nonoverlapping declaration replacement stops polling; a later controller reads status and separately non-forcing ensures missing/idle/stale/error/loading signed-in metadata rather than replaying the old forced-login action. The additive slot cannot replace Core Edit/Delete or veto native Add/disable Save. The new Copilot draft warning says saving adds another real group, not a second account; it is warning-only, not single-route enforcement. Normal plugin discovery needs no manual model definition, but the native editor remains. No global current-model/search-status card is added; retained alpha.7 timestamp screenshots do not prove alpha.8 migration/search isolation. Never merge/remove real github-copilot and github-copilot-preview routes or rewrite credentials/configuration/history/selection for UI integration. Explicit successful Start sign-in/account switch forces one bounded discovery, immediate or polled. Opening Models separately non-forcing ensures missing/idle/stale/error/loading signed-in metadata once; fresh ready cache makes no request. Status/details stay network-free; background credential/reset events clear state and read status, not force every token event. Manual Refresh lives in Manage; errors expose Retry. Alpha.7 displays snapshot.discoveredAt once beside the model count outside Manage: English relative text, full local date/time/zone tooltip and accessible semantic time; absent/invalid/no-account hides it, future timestamps use absolute text. One mounted 60s display-only timer updates the label without RPC/status/discovery and is disposed with the timestamp/unmount. Pending/error keeps last success, successful refresh replaces it and sign-out clears it; cache/discovery lifecycle is unchanged. Use synthetic device codes and message fixtures. Native alpha.4 owns blank reasoning presentation; do not restore the retired plugin renderer or origin projection, or change durable content, encrypted signatures, replay indexes or other providers. Primary alpha.7 copilot-model-freshness.png and copilot-model-refreshing.png show the built Client in isolated Edge with synthetic Remote/provider shell, not live Core or production auth. Fake-clock browser checks advance 8 to 10 minutes without added RPC, retain timestamps during pending/error, replace them on refresh success, remove timestamp/timer on sign-out and keep 375px layout safe; Host TTL/cooldown timing belongs to unit tests, not screenshots. Provider-entry/authorization PNGs remain historical alpha.5 and older compact-account GIF/PNGs alpha.3. Element-tree tests and historical screenshots do not establish current provider-integrated browser activation."
     },
@@ -264,30 +915,147 @@
       "streamLivenessBoundary": "Plugin-owned byte observation through public fetch and native immutable profiles only; five-minute byte idle and ten-minute semantic silence by default, no fake output/private watchdog/Core changes/new retries. Explicit WebSocket/auto and opt-out remain native-only. Native image budget stays 20 MiB unless explicitly configured; no production heartbeat or HTTP 408 cure claim.",
       "responsesCompressionBoundary": "github-copilot.responsesRequestCompression defaults false. Only explicit opt-in account-proven official HTTPS Responses POST string JSON is gzipped at Z_BEST_SPEED through the existing public Fetch seam. Require at least 256KiB and a 32MiB work bound plus both 5% and 4KiB savings; skips retain the original request with a fixed reason. Capture the setting at the actual native lazy dispatch, then recheck account/lifetime/request-deadline/cancellation fences before Fetch. Preserve native serialization, original JSON admission/replay/evidence, caller-owned Fetch, errors/Response/retries; no identity resend, DNS/proxy/dispatcher changes, hidden trimming, token reduction or guaranteed 408 cure. For verified 408 only, distinguish original JSON composition from prepared gzip HTTP-body bytes, not delivery or receipt.",
       "autoReviewSamplingBoundary": "Automatic reviewer-only omission uses public internal/get caller Context, exact Loader root, independently imported official callback and same-profile PluginPackages.packageOf ownership. Managed Responses retain account proof. Canonical DSH 0.2.2-rc.5 additionally requires native adapter/package/catalog/settings proof, purpose auto-review and a non-loop request; use public prepareCall and recheck identity/configuration before one dispatch. Qualify actual native Config/Settings-normalized profiles: only empty chatTemplateKwargs/chatTemplateArgs maps and boolean supportsStrictMode are accepted compatibility leaves at provider/model/modelOverrides levels; unknown keys, malformed/nonempty template values and custom credential/endpoint/headers remain unqualified. Never rewrite stored settings to remove schema defaults; verify native reviewer and search behavior on unchanged source and published artifacts (#483). Preserve concurrent ordinary Chat, receiver, frozen inputs, account/cancel and fail-closed verdicts. Unknown identity/routes, aliases, descendants and other protocols/providers stay native with bounded diagnostics; missing optional reviewer package never blocks startup. No private registries, duplicate reviewer, prompt/model/error matching, retry or permission changes. No thinking-derived temperature claim. Independent legacy responsesOmitTemperature remains default false and only explicit true affects all managed Responses; no automatic settings migration.",
-      "read": ["src/auto-review-sampling.ts", "docs/auto-review-sampling.md", "src/copilot-stream-liveness.ts", "src/responses-request-compression.ts", "src/request-body-evidence.ts", "src/request-body-timeout.ts", "src/account-model-catalog.ts", "src/preview-provider.ts", "src/preview-route.ts", "src/config.ts", "src/index.ts", "docs/copilot-compaction.md", "docs/model-compatibility-acceptance.md", "package.json", "deployment-baseline.json", "src/compatibility.ts", "src/tool-schema-compat.ts", "src/remote-codec.ts", "src/remote.ts", "src/dual-model-host.ts", "src/dual-model-remote.ts", "src/search-routing-remote.ts", "docs/dual-model.md", "docs/official-first-016-alpha2.md", "docs/official-first-020-rc1.md", "docs/official-first-020-rc2.md", "README.md", "README.zh.md", "CHANGELOG.md", "scripts/verify-deployment-baseline.mjs", "scripts/verify-desktop-package-graph.mjs", "scripts/verify-tarball.mjs", "scripts/verify-upstream-baseline.mjs", "scripts/verify-controlled-core.mjs", "scripts/verify-reasoning-presentation.mjs", "scripts/verify-tagged-core.mjs", "scripts/verify-published-core.mjs", ".github/workflows/ci.yml", ".github/workflows/release.yml"],
-      "tests": ["tests/auto-review-sampling.spec.ts", "tests/loader-composition.spec.ts", "tests/copilot-stream-liveness.spec.ts", "tests/copilot-stream-adapter.spec.ts", "tests/config.spec.ts", "tests/responses-request-compression.spec.ts", "tests/account-model-catalog.spec.ts", "tests/preview-provider.spec.ts", "tests/fixtures/auto-review-copilot-core.fixture.ts", "tests/compatibility.spec.ts", "tests/remote-codec.spec.ts", "tests/dual-model-projection.spec.ts", "tests/dual-model-host.spec.ts", "tests/fixtures/alpha2-contracts-core.fixture.ts", "tests/preview-route.spec.ts", "tests/tool-schema-compat.spec.ts", "tests/temporary-model-runtime.spec.ts", "tests/request-body-timeout.spec.ts", "tests/scripts/desktop-package-graph.test.mjs", "tests/scripts/tagged-core.test.mjs", "tests/scripts/published-core.test.mjs", "tests/published-core.spec.ts"],
+      "read": [
+        "src/auto-review-sampling.ts",
+        "docs/auto-review-sampling.md",
+        "src/copilot-stream-liveness.ts",
+        "src/responses-request-compression.ts",
+        "src/request-body-evidence.ts",
+        "src/request-body-timeout.ts",
+        "src/account-model-catalog.ts",
+        "src/preview-provider.ts",
+        "src/preview-route.ts",
+        "src/config.ts",
+        "src/index.ts",
+        "docs/copilot-compaction.md",
+        "docs/model-compatibility-acceptance.md",
+        "package.json",
+        "deployment-baseline.json",
+        "src/compatibility.ts",
+        "src/tool-schema-compat.ts",
+        "src/remote-codec.ts",
+        "src/remote.ts",
+        "src/dual-model-host.ts",
+        "src/dual-model-remote.ts",
+        "src/search-routing-remote.ts",
+        "docs/dual-model.md",
+        "docs/official-first-016-alpha2.md",
+        "docs/official-first-020-rc1.md",
+        "docs/official-first-020-rc2.md",
+        "README.md",
+        "README.zh.md",
+        "CHANGELOG.md",
+        "scripts/verify-deployment-baseline.mjs",
+        "scripts/verify-desktop-package-graph.mjs",
+        "scripts/verify-tarball.mjs",
+        "scripts/verify-upstream-baseline.mjs",
+        "scripts/verify-controlled-core.mjs",
+        "scripts/verify-reasoning-presentation.mjs",
+        "scripts/verify-tagged-core.mjs",
+        "scripts/verify-published-core.mjs",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml"
+      ],
+      "tests": [
+        "tests/auto-review-sampling.spec.ts",
+        "tests/loader-composition.spec.ts",
+        "tests/copilot-stream-liveness.spec.ts",
+        "tests/copilot-stream-adapter.spec.ts",
+        "tests/config.spec.ts",
+        "tests/responses-request-compression.spec.ts",
+        "tests/account-model-catalog.spec.ts",
+        "tests/preview-provider.spec.ts",
+        "tests/fixtures/auto-review-copilot-core.fixture.ts",
+        "tests/compatibility.spec.ts",
+        "tests/remote-codec.spec.ts",
+        "tests/dual-model-projection.spec.ts",
+        "tests/dual-model-host.spec.ts",
+        "tests/fixtures/alpha2-contracts-core.fixture.ts",
+        "tests/preview-route.spec.ts",
+        "tests/tool-schema-compat.spec.ts",
+        "tests/temporary-model-runtime.spec.ts",
+        "tests/request-body-timeout.spec.ts",
+        "tests/scripts/desktop-package-graph.test.mjs",
+        "tests/scripts/tagged-core.test.mjs",
+        "tests/scripts/published-core.test.mjs",
+        "tests/published-core.spec.ts"
+      ],
       "risk": "Compatibility remains plugin-only: inspect Core APIs read-only and test unchanged pinned source/published artifacts; never modify, patch or publish Core. The exact current target is official dsh-v0.2.2-rc.5 at 9c2670d3bce5275e0d1610272958121af87787bb; earlier exact baselines are historical. The exact plugin pi-ai 1.3.0 and framework/schema peers are pinned in package.json. Tagged-source and isolated published-artifact fixtures are required CI gates for each revision; a prior successful release does not qualify later changes. The official Windows nightly mirror's hash and signature are verified, but Desktop package-graph and live acceptance remain separate and unverified. No plugin activation, profile upgrade, live authorization, endpoint or model-call proof follows from synthetic tests. Retain official-first complete/partial/unverified decisions, gaps and retirement triggers; unverified parity is not absence. Preserve public stream identity, native transcript normalization and system/tool prefixes without trimming history. Native gateway fixtures require an explicit public owner Peer and interactive Client carrier; no synthetic principal is live authorization. Reviewer-only sampling must use proven native or managed ownership, not prompt/error/model detection, frozen-request mutation, retries or weakened native authorization. Public bundlePatchPaths must preserve ordered patches and reject unsafe composition. Strict Remote create factories retain the legacy schema bridge, never src-json. Native role descriptors remain v3 with cache stateVersion 2 refolding, not conversion; unknown/v1/v2 histories fail closed unchanged. Keep dsh-authorization and schemastery as shared peers, not private runtime dependencies; React remains a Client ModuleLoader external outside the Node peer graph. Audit a materialized hash-verified Desktop package graph before Desktop acceptance; source metadata cannot substitute. Do not delete/replace profile-local shadowing peers as compatibility work. Retain serialized agent/created, projected Session history and MCP/PTC/Workflow/Sandbox/Shell/image-offload/Team ownership. Preserve modelErrors, Anthropic system-before-probe, native final token admission, compaction transactions, Usage, diagnostics/gzip consent and byte/semantic liveness. Experimental plugin records are deferred, never emitted or adopted implicitly. Source/synthetic evidence is not live endpoint, publication or loaded-runtime proof. Existing public Host, Client and Remote seams remain the boundary."
     },
     "tooling": {
       "purpose": "Agent contract, documentation impact, deterministic environment choice, bounded guarded operations, authoritative CI evidence, acceptance consistency, verification, packaging and attribution",
       "documentationReview": {
         "implementation": "scripts/verify-documentation-impact.mjs",
-        "impact": ["user-facing", "unchanged"],
-        "requiredDocuments": ["README.md", "README.zh.md", "docs/*.md"],
+        "impact": [
+          "user-facing",
+          "unchanged"
+        ],
+        "requiredDocuments": [
+          "README.md",
+          "README.zh.md",
+          "docs/*.md"
+        ],
         "detailsRequired": true,
         "versionOnlyInsufficient": true,
-        "deliveryClasses": ["repository-only", "plugin-update", "explicit-plugin-artifact", "release-recovery"],
+        "deliveryClasses": [
+          "repository-only",
+          "plugin-update",
+          "explicit-plugin-artifact",
+          "release-recovery"
+        ],
         "rerunOnBodyEdit": true,
         "semanticReview": "agent-or-human-required"
       },
-      "read": ["agent-contract.json", "agent-execution-policy.json", "scripts/agent.mjs", "scripts/environment-guard.mjs", "scripts/acceptance.mjs", "scripts/local-delivery.mjs", "scripts/autonomy-evaluation.mjs", "scripts/verify-documentation-impact.mjs", "docs/agent-acceptance.md", "docs/agent-autonomy-evaluation.md", "docs/agent-legacy-reference.md", "docs/environment-evidence-guardrails.md", "tests/scripts/agent.test.mjs", "tests/scripts/acceptance.test.mjs", "tests/scripts/environment-guardrails.test.mjs", "tests/scripts/autonomy-evaluation.test.mjs", "scripts/verify-agent-contract.mjs", "scripts/verify-package.mjs", ".github/PULL_REQUEST_TEMPLATE.md", ".github/workflows/ci.yml"],
-      "tests": ["tests/scripts/agent.test.mjs", "tests/scripts/environment-guardrails.test.mjs", "tests/scripts/autonomy-evaluation.test.mjs"],
+      "read": [
+        "agent-contract.json",
+        "agent-execution-policy.json",
+        "scripts/agent.mjs",
+        "scripts/environment-guard.mjs",
+        "scripts/acceptance.mjs",
+        "scripts/local-delivery.mjs",
+        "scripts/autonomy-evaluation.mjs",
+        "scripts/verify-documentation-impact.mjs",
+        "docs/agent-acceptance.md",
+        "docs/agent-autonomy-evaluation.md",
+        "docs/agent-legacy-reference.md",
+        "docs/environment-evidence-guardrails.md",
+        "tests/scripts/agent.test.mjs",
+        "tests/scripts/acceptance.test.mjs",
+        "tests/scripts/environment-guardrails.test.mjs",
+        "tests/scripts/autonomy-evaluation.test.mjs",
+        "scripts/verify-agent-contract.mjs",
+        "scripts/verify-package.mjs",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/workflows/ci.yml"
+      ],
+      "tests": [
+        "tests/scripts/agent.test.mjs",
+        "tests/scripts/environment-guardrails.test.mjs",
+        "tests/scripts/autonomy-evaluation.test.mjs"
+      ],
       "risk": "The entry point cannot prevent direct shell bypass; only routed operations are enforced. Local dependency-network work is rejected before execution and never auto-retried or redirected. Budgets persist per task/operation in the Git worktree metadata and do not reset on success or continuation. CI evidence must come from authenticated gh Actions API results for the configured repository, exact clean HEAD, exact CI workflow, and every required verification job; skipped release is optional, not a substitute for required work. Documentation impact checks enforce a reviewable declaration and changed files, not semantic relevance or accuracy; agent or human semantic review remains required. This adds no human-only approval gate; preserve actual GitHub review requirements and explicit authorization boundaries. Synthetic autonomy traces validate the analyzer only, never actual agent execution, independence or policy enforcement. Preserve completed, failed, blocked and not-run outcomes; absent elapsed time, cost and intervention evidence stays unknown. Local reports, self-declared JSON, idle sessions, and CI-green do not prove business/field acceptance or roadmap completion."
     },
     "release": {
       "purpose": "Version alignment and default immutable GitHub plus npm dual distribution",
-      "read": ["package.json", "deployment-baseline.json", ".github/workflows/ci.yml", ".github/workflows/release.yml", "scripts/release-policy.mjs", "scripts/select-core-release.mjs", "scripts/publish-release.mjs", "scripts/prepare-release-artifact.mjs", "scripts/publish-npm.mjs", "scripts/verify-package.mjs", "docs/npm-distribution.md"],
-      "tests": ["tests/client-bundle.spec.ts", "tests/scripts/release-policy.test.mjs", "tests/scripts/publish-release.test.mjs", "tests/scripts/npm-distribution.test.mjs"],
+      "read": [
+        "package.json",
+        "deployment-baseline.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+        "scripts/release-policy.mjs",
+        "scripts/select-core-release.mjs",
+        "scripts/publish-release.mjs",
+        "scripts/prepare-release-artifact.mjs",
+        "scripts/publish-npm.mjs",
+        "scripts/verify-package.mjs",
+        "docs/npm-distribution.md"
+      ],
+      "tests": [
+        "tests/client-bundle.spec.ts",
+        "tests/scripts/release-policy.test.mjs",
+        "tests/scripts/publish-release.test.mjs",
+        "tests/scripts/npm-distribution.test.mjs"
+      ],
       "risk": "Refs #43: supersedes Release-only distribution. Both channels require the same original tgz; recover assets before packing and never replace immutable versions/tags. Each exact Core starts an independent 0.1.0-alpha.1.dsh.<Core> line; same-Core iterations increase without changing published history. Validate suffix, exact engines/peers, deployment baseline and releaseLines. Preserve published rc.2/alpha.4 anchors and pending candidate semantics. Global SemVer maxima and npm latest/alpha are not compatibility selectors; the read-only exact-Core selector verifies mapped GitHub Release assets and exact npm engines.dsh before recommending a version, with no automatic updater integration or old-Core maintenance promise. Only a verified cross-Core transition may reset numbering or move the shared alpha pointer to a numerically lower version. Same-Core downgrades and unknown mapping/package identity fail closed. npm failures fail delivery; reconcile exact SRI without another writer after uncertain publication. The existing bootstrap is complete and normal publication remains OIDC-only through the configured Trusted Publisher. Release-infrastructure-only changes reconcile existing tagged bytes without an empty bump; runtime, packaged scripts and metadata require a new version within the same Core line or a validated initial new line. No registry-policy bypass, profile installation or interrupting restart is implied."
     }
   }

@@ -5,6 +5,18 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.5.dsh.0.2.2.rc.5 (prepared)
+
+- Streamline the plugin settings page by hiding retired managed-route (`github-copilot-preview`) and internal cache duration fields in `Config` (preserving schema validation, defaults, and existing stored settings) and moving the **Copilot search model** control into **Models → GitHub Copilot → Manage** (#527).
+
+## 0.1.0-alpha.4.dsh.0.2.2.rc.5 (prepared)
+
+- Remove retired production-unreachable modules (`src/deepseek-search-fallback.ts`, `src/search-tool-routing.ts`, `src/auto-model-host.ts`, `src/auto-model-intent.ts`) and align tests, fixtures, deployment baseline, agent contract, and CI (#524).
+
+## 0.1.0-alpha.3.dsh.0.2.2.rc.5 (prepared)
+
+- Extract Models/Settings account UI components and multi-surface coordinator from `src/client.ts` into `src/client-account-ui.ts` without changing Client exports or runtime behavior (#520).
+
 ## 0.1.0-alpha.2.dsh.0.2.2.rc.5 (prepared)
 
 - Remove verified zero-reference orphan modules (`src/content-file.ts`, `src/responses-reasoning.ts`) and their tests (#516).

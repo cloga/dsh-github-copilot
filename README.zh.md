@@ -64,15 +64,15 @@ node scripts/select-core-release.mjs 0.2.2-rc.5
 精确兼容版本发布且通过验证后，在空目录下载原始制品并校验：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 例如安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
 ```
 
 请明确选择目标 profile，然后：
@@ -138,8 +138,8 @@ API 变更会在同一次 Settings CAS 中写入并分别读回。原生校验�
 如果所选后端报告无法认证，DSH 可能不会在当前模型步骤提供 `web_search`。
 后端选择错误仍由原生服务报告；插件不会静默切换后端。
 搜索只使用 canonical OAuth 账号，以及原生配置目录与当前账号元数据共同支持的模型。
-在 **插件 → dsh-github-copilot → 详情 → Copilot search model** 中可选择“Automatic”（默认）
-或指定一个符合条件的模型。打开或重新加载此控件会获取账号模型元数据，可能刷新原生 OAuth；
+在 **Models → GitHub Copilot → Manage → Copilot search model** 中可选择“Automatic”（默认）
+或指定一个符合条件的模型；已退役的托管路由及底层缓存参数不再平铺展示在插件详情表单中（保留已存配置，不删不改），插件详情页仅保留指向 Models 的精简指引。打开或重新加载此控件会获取账号模型元数据，可能刷新原生 OAuth；
 元数据本身不证明支持搜索。如果指定模型不再符合条件，搜索会明确失败，不会自动换模型。
 每次先发送一个固定能力探测，证明可用后才发送一次用户查询；两者均可能产生费用。
 自定义端点、凭据或传输覆盖，以及无法确认的模型，保持不可用。没有自动换模型重试、
