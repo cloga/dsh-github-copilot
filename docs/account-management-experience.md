@@ -68,6 +68,16 @@ Earlier releases placed the separate **New Session continuation default** in
 Models; it is no longer shown. Full account management belongs in Models; show a
 "Manage accounts and models" entry only with a working public navigation
 callback. Do not show a disabled link or unavailable-navigation paragraph.
+
+## Plugin settings and search model location (#527)
+
+Retired managed-route (`github-copilot-preview`) configuration fields and
+low-level account-discovery cache duration fields are hidden in `Config` so the
+plugin details page does not surface inactive settings; existing stored values,
+defaults, and schema validation remain intact. The **Copilot search model**
+selector lives inside **Models → GitHub Copilot → Manage** alongside account
+management and model preferences, and the plugin details page shows a concise
+pointer to that section.
 Opening and closing Settings must not discard the composer draft or change the
 selected Session. Direct navigation and automatic expansion depend on published
 navigation APIs; absent support leaves navigation to ordinary Settings, never
