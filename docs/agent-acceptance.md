@@ -490,6 +490,11 @@ supplier behavior.
 
 The existing `pnpm verify` runs the acceptance tooling regressions through
 `test:scripts` and the policy/template checks through `verify:agent`.
+`agent-contract.json` (`acceptance.postInstallVerification`) maintains the
+authoritative post-install Desktop capability matrix, and
+`scripts/verify-agent-contract.mjs` fails CI if any new runtime registration in
+`src/index.ts` is missing from that registry or from
+`.github/skills/dsh-desktop-e2e/SKILL.md`.
 The PR template's **current** Core target must match `package.json`'s
 `engines.dsh`; historical documents and fixtures are not rewritten.
 
