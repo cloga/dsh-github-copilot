@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.1.0-alpha.6.dsh.0.2.2.rc.5"
+    "version": "0.1.0-alpha.7.dsh.0.2.2.rc.5"
   },
   "releaseLines": [
     {
@@ -38,7 +38,7 @@
     },
     {
       "core": "0.2.2-rc.5",
-      "version": "0.1.0-alpha.6.dsh.0.2.2.rc.5",
+      "version": "0.1.0-alpha.7.dsh.0.2.2.rc.5",
       "status": "pending"
     }
   ],
