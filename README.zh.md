@@ -38,6 +38,6 @@ dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/release
 
 ## 说明与文档
 
-- **卸载说明**：卸载仅移除插件 UI、请求头／协议桥接钩子和 `github-copilot-hosted` 搜索，不会删除原生 OAuth 登录、设置或对话历史。卸载前请先将 Web 搜索切离 `github-copilot-hosted`；留在单协议原生路由下的异协议或仅含 ID 模型在卸载后可能需要重新同步。
+- **卸载与预检说明**：卸载仅移除插件 UI、请求头／协议桥接钩子和 `github-copilot-hosted` 搜索，不会删除原生 OAuth 登录、设置或对话历史。卸载前请先将 Web 搜索切离 `github-copilot-hosted`；留在单协议原生路由下的异协议或仅含 ID 模型在卸载后可能需要重新同步。安装不会自动运行旧 Web 配置预检（可手动运行只读 `scripts/check-search-composition.mjs` 检查）。
 - **详细文档**：[账号接入](./docs/copilot-accounts.md) · [模型兼容](./docs/model-compatibility-acceptance.md) · [额度与用量](./docs/copilot-usage.md) · [自动审核兼容](./docs/auto-review-sampling.md) · [分发与安装](./docs/npm-distribution.md) · [贡献指南](./CONTRIBUTING.md) · [Agent 指南](./AGENTS.md)
 - **开发规范**：严格遵循 plugin-only 边界；提交需附带准确标记实际辅助工具的 `Assisted-by` trailer。

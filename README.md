@@ -38,6 +38,6 @@ dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/release
 
 ## Notes & Documentation
 
-- **Uninstalling**: Removing the plugin unregisters its UI, header/protocol hooks, and `github-copilot-hosted` search without deleting native OAuth credentials, settings, or history. Switch Web search off `github-copilot-hosted` before removal; mixed-protocol or ID-only models left under a single native route `api` may need re-syncing after unload.
+- **Uninstalling & preflight**: Removing the plugin unregisters its UI, header/protocol hooks, and `github-copilot-hosted` search without deleting native OAuth credentials, settings, or history. Switch Web search off `github-copilot-hosted` before removal; mixed-protocol or ID-only models left under a single native route `api` may need re-syncing after unload. Installation does not automatically run this preflight (`scripts/check-search-composition.mjs` checks for conflicting legacy Web settings).
 - **Documentation**: [Accounts](./docs/copilot-accounts.md) · [Model compatibility](./docs/model-compatibility-acceptance.md) · [Credits & usage](./docs/copilot-usage.md) · [Auto Review](./docs/auto-review-sampling.md) · [Distribution](./docs/npm-distribution.md) · [Contributing](./CONTRIBUTING.md) · [Agent guide](./AGENTS.md)
 - **Development**: Strictly plugin-only; commits must include an `Assisted-by` trailer naming the actual assisting tool.
