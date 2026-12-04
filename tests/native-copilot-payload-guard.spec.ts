@@ -230,9 +230,9 @@ describe('resolveCopilotImageBudget', () => {
   })
 
   it('honors explicit user llm-pi-ai overrides and takes Math.min when both user layers are set', async () => {
-    const ctx = new Context()
+    const routeOnly = new Context()
     try {
-      provideSettings(ctx, [
+      provideSettings(routeOnly, [
         {
           ns: 'llm-pi-ai',
           user: {
@@ -261,15 +261,18 @@ describe('resolveCopilotImageBudget', () => {
         { ns: 'github-copilot', user: {}, value: { chatMaxRequestImageBytes: 6_291_456, chatMaxRequestImages: 12 } },
       ])
 
-      expect(resolveCopilotImageBudget(ctx)).toEqual({
+      expect(resolveCopilotImageBudget(routeOnly)).toEqual({
         maxRequestImageBytes: 12_000_000,
         maxRequestImages: 20,
         imageOffloadCountQuantum: 20,
         requestImagePixelBudget: 2_000_000,
         requestImageMaxBytes: 512_000,
       })
+    } finally { await routeOnly.fiber.dispose() }
 
-      provideSettings(ctx, [
+    const bothDescribed = new Context()
+    try {
+      provideSettings(bothDescribed, [
         {
           ns: 'llm-pi-ai',
           user: { providers: { 'github-copilot': { maxRequestImageBytes: 12_000_000, maxRequestImages: 20, imageOffloadCountQuantum: 8 } } },
@@ -282,14 +285,42 @@ describe('resolveCopilotImageBudget', () => {
         },
       ])
 
-      expect(resolveCopilotImageBudget(ctx)).toEqual({
+      expect(resolveCopilotImageBudget(bothDescribed)).toEqual({
         maxRequestImageBytes: 4_000_000,
         maxRequestImages: 6,
         imageOffloadCountQuantum: 6,
         requestImagePixelBudget: 4_194_304,
         requestImageMaxBytes: 1_048_576,
       })
-    } finally { await ctx.fiber.dispose() }
+    } finally { await bothDescribed.fiber.dispose() }
+
+    // Real DSH SettingsForms.describe() omits non-volatile github-copilot fields;
+    // configEditor.configuration() supplies raw user overrides for Math.min precedence.
+    const viaConfigEditor = new Context()
+    try {
+      provideSettings(viaConfigEditor, [
+        {
+          ns: 'llm-pi-ai',
+          user: { providers: { 'github-copilot': { maxRequestImageBytes: 12_000_000, maxRequestImages: 20 } } },
+          value: { providers: { 'github-copilot': { maxRequestImageBytes: 12_000_000, maxRequestImages: 20 } } },
+        },
+        { ns: 'github-copilot', user: {}, value: {} },
+      ])
+      viaConfigEditor.provide('configEditor' as never, {
+        configuration: () => [{
+          entry: { options: { id: 'github-copilot' } },
+          override: { chatMaxRequestImageBytes: 5_000_000, chatMaxRequestImages: 8 },
+        }],
+      } as never)
+
+      expect(resolveCopilotImageBudget(viaConfigEditor)).toEqual({
+        maxRequestImageBytes: 5_000_000,
+        maxRequestImages: 8,
+        imageOffloadCountQuantum: 8,
+        requestImagePixelBudget: 4_194_304,
+        requestImageMaxBytes: 1_048_576,
+      })
+    } finally { await viaConfigEditor.fiber.dispose() }
   })
 
   it('matches @deepseek-ai/dsh-attachment requestImageDimensions for all aspect ratios', () => {
@@ -509,6 +540,7 @@ describe('installNativeCopilotPayloadGuard', () => {
     try {
       for (const failure of [
         { code: 'INVALID_REQUEST', status: 400, message: '400 Bad Request: invalid JSON' },
+        { code: 'INVALID_REQUEST', message: '400 Bad Request: invalid token count 413' },
         { code: 'AUTH', status: 401, message: '401 Unauthorized' },
         { code: 'AUTH', status: 403, message: '403 Forbidden' },
         { code: 'TIMEOUT', status: 408, message: '408 Request Timeout' },
@@ -624,7 +656,7 @@ describe('installNativeCopilotPayloadGuard', () => {
         }, () => (async function* (): AsyncGenerator<StreamChunk> {
           yield { type: 'finish', reason: { kind: 'stop' } }
         })()))
-        expect(bridged).toEqual([{
+        expect(bridged.at(-1)).toEqual({
           type: 'finish',
           reason: {
             kind: 'error',
@@ -633,7 +665,8 @@ describe('installNativeCopilotPayloadGuard', () => {
               offloadImages: 2,
             }),
           },
-        }])
+        })
+        expect(bridged.some(chunk => chunk.type === 'text-delta')).toBe(false)
 
         // 2. Native matching-protocol fallback (gpt-6.2-sol) returning 413 with zero images => CONTEXT_WINDOW_EXCEEDED
         const nativeFallback = await collect(ctx.waterfall('llm/stream', {

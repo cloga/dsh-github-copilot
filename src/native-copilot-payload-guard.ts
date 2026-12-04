@@ -21,6 +21,7 @@ const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM = 10
 const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET = 4_194_304
 const DEFAULT_REQUEST_IMAGE_MAX_BYTES = 1_048_576
 
+const LEADING_HTTP_STATUS = /^[45]\d\d\b/
 const PAYLOAD_TOO_LARGE_PATTERN = /\b413\b|request entity too large|payload too large|request body too large|failed to buffer the request body:\s*length limit exceeded/i
 const PAYLOAD_TOO_LARGE_CODES = new Set(['INVALID_REQUEST', 'PI_AI_ERROR', 'HTTP_413'])
 
@@ -60,32 +61,74 @@ function copilotProviderProfile(document: unknown): Record<string, unknown> | un
   return isRecord(profile) ? profile : undefined
 }
 
+function hasCustomTransport(profile: Record<string, unknown> | undefined): boolean {
+  if (profile === undefined) return false
+  return ['apiKeyEnv', 'baseURL', 'headers'].some(key => {
+    const field = profile[key]
+    return field !== undefined && field !== '' && (!isRecord(field) || Object.keys(field).length > 0)
+  })
+}
+
+/**
+ * Read raw user overrides for a non-volatile plugin namespace from DSH's
+ * `configEditor` service, since `SettingsForms.describe()` projects only
+ * `.volatile()` fields into `entry.user`.
+ */
+function readConfigEditorOverride(ctx: Context, namespace: string): Record<string, unknown> | undefined {
+  let editor: unknown
+  try {
+    editor = (ctx as { get(key: string): unknown }).get('configEditor')
+  } catch {
+    return undefined
+  }
+  if (!isRecord(editor) || typeof editor.configuration !== 'function') return undefined
+  try {
+    const rows: unknown = (editor.configuration as () => unknown)()
+    if (!Array.isArray(rows)) return undefined
+    for (const row of rows) {
+      if (!isRecord(row) || !isRecord(row.entry)) continue
+      const options = isRecord(row.entry.options) ? row.entry.options : undefined
+      if (options?.id === namespace && isRecord(row.override)) {
+        return row.override
+      }
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
 function readNamespaceProfiles(ctx: Context): {
   readonly llmUser?: Record<string, unknown>
   readonly llmEffective?: Record<string, unknown>
   readonly copilotUser?: Record<string, unknown>
   readonly copilotEffective?: Record<string, unknown>
 } {
+  const editorOverride = readConfigEditorOverride(ctx, GITHUB_COPILOT_SETTINGS_NAMESPACE)
   let settings: unknown
   try {
     settings = ctx.get('settings')
   } catch {
-    return {}
+    return editorOverride === undefined ? {} : { copilotUser: editorOverride }
   }
-  if (!isRecord(settings)) return {}
+  if (!isRecord(settings)) return editorOverride === undefined ? {} : { copilotUser: editorOverride }
   if (typeof (settings as Partial<SettingsFormsLike>).describe === 'function') {
     try {
       const entries = (settings as SettingsFormsLike).describe({ redactSecrets: true })
       const llmEntry = entries.find(entry => entry.ns === LLM_PI_AI_SETTINGS_NAMESPACE)
       const copilotEntry = entries.find(entry => entry.ns === GITHUB_COPILOT_SETTINGS_NAMESPACE)
+      const describedUser = isRecord(copilotEntry?.user) ? copilotEntry.user : undefined
+      const copilotUser = editorOverride === undefined
+        ? describedUser
+        : { ...(describedUser ?? {}), ...editorOverride }
       return {
         llmUser: copilotProviderProfile(llmEntry?.user),
         llmEffective: copilotProviderProfile(llmEntry?.value),
-        copilotUser: isRecord(copilotEntry?.user) ? copilotEntry.user : undefined,
+        copilotUser,
         copilotEffective: isRecord(copilotEntry?.value) ? copilotEntry.value : undefined,
       }
     } catch {
-      return {}
+      return editorOverride === undefined ? {} : { copilotUser: editorOverride }
     }
   }
   if (typeof (settings as Partial<LegacySettingsLike>).get === 'function') {
@@ -94,13 +137,14 @@ function readNamespaceProfiles(ctx: Context): {
       const copilotValue = (settings as LegacySettingsLike).get(GITHUB_COPILOT_SETTINGS_NAMESPACE)
       return {
         llmEffective: copilotProviderProfile(llmValue),
+        ...(editorOverride === undefined ? {} : { copilotUser: editorOverride }),
         copilotEffective: isRecord(copilotValue) ? copilotValue : undefined,
       }
     } catch {
-      return {}
+      return editorOverride === undefined ? {} : { copilotUser: editorOverride }
     }
   }
-  return {}
+  return editorOverride === undefined ? {} : { copilotUser: editorOverride }
 }
 
 /**
@@ -217,7 +261,10 @@ async function isKnownTextOnlyModel(
   const descriptor = snapshot !== undefined && snapshot.isCurrent()
     ? snapshot.models.find(model => model.id === modelId)
     : undefined
-  const protocolBridged = descriptor !== undefined && routeApi !== undefined && descriptor.api !== routeApi
+  const protocolBridged = descriptor !== undefined
+    && routeApi !== undefined
+    && !hasCustomTransport(llmEffective)
+    && descriptor.api !== routeApi
   if (protocolBridged) {
     return descriptor.evidence.visionSupportKnown === true && !descriptor.input.includes('image')
   }
@@ -250,6 +297,8 @@ export function isVerifiedPayloadTooLargeFailure(failure: LlmFailure): boolean {
   if (failure.code === 'ABORTED') return false
   if (failure.status === 413) return true
   if (failure.status !== undefined && failure.status !== 413) return false
+  const leadingStatus = LEADING_HTTP_STATUS.exec(failure.message.trimStart())?.[0]
+  if (leadingStatus !== undefined && leadingStatus !== '413') return false
   return PAYLOAD_TOO_LARGE_CODES.has(failure.code) && PAYLOAD_TOO_LARGE_PATTERN.test(failure.message)
 }
 
