@@ -1,8 +1,9 @@
 import { access, readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { repositoryRoot } from './agent.mjs'
 import { validateIterationReview } from './iteration-review.mjs'
+
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 export function verifyCurrentCoreTemplate(template, release) {
   const targets = [...template.matchAll(/All Windows\/Linux exact current DSH (\S+) tagged-source/g)]
@@ -190,6 +191,20 @@ export async function verifyAgentContract(root = repositoryRoot) {
     && agentGuide.includes('Tool consent, refusal and interruption controls take precedence.')
     && /Do not repeat\s+the same question or unchanged waiting message\./.test(agentGuide),
   'autonomous execution must retain scoped consent, bounded recovery, tool controls and truthful non-repeating handoffs')
+  const loop = contract.boundaries?.autonomousLoop
+  require(loop
+    && JSON.stringify(loop.phases) === JSON.stringify(['scope-and-self-plan', 'execute', 'deterministic-verify', 'bounded-self-repair', 'deliver'])
+    && Array.isArray(loop.decisionTiers?.act) && loop.decisionTiers.act.includes('self-plan') && loop.decisionTiers.act.includes('bounded-self-repair')
+    && Array.isArray(loop.decisionTiers?.decideAndState) && loop.decisionTiers.decideAndState.includes('routine-design')
+    && Array.isArray(loop.decisionTiers?.askOnceAt) && loop.decisionTiers.askOnceAt.includes('install into a user profile')
+    && Number.isInteger(loop.repairBudget?.maxLocalRepairRounds) && loop.repairBudget.maxLocalRepairRounds >= 1
+    && Number.isInteger(loop.repairBudget?.maxCiRepairRounds) && loop.repairBudget.maxCiRepairRounds >= 1
+    && loop.repairBudget?.loopBreakOnRepeatedFailure === true
+    && JSON.stringify(loop.preCompletionCheck) === JSON.stringify(['node', 'scripts/agent.mjs', 'check-ready', '--json'])
+    && loop.legacyReferenceDoc === 'docs/agent-legacy-reference.md'
+    && agentGuide.includes('### Autonomous engineering loop (#517)')
+    && agentGuide.includes('docs/agent-legacy-reference.md'),
+  'autonomous loop must define self-directed phases, decision tiers, bounded repair budgets, check-ready gate and legacy reference doc')
   require(agentGuide.includes('### Confirmed product scope (#455, #456)')
     && agentGuide.includes('When any later legacy detail in this guide conflicts with this confirmed scope'),
   'the confirmed product scope must be authoritative over historical guide details')
