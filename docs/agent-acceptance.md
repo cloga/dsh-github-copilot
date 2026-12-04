@@ -493,6 +493,18 @@ The existing `pnpm verify` runs the acceptance tooling regressions through
 The PR template's **current** Core target must match `package.json`'s
 `engines.dsh`; historical documents and fixtures are not rewritten.
 
+## Repeatable end-to-end workflow skill
+
+For repeatable cross-machine Desktop mirror, adaptation, local installation, and
+functional acceptance runs, use the repository-level skill
+[`.github/skills/dsh-desktop-e2e/SKILL.md`](../.github/skills/dsh-desktop-e2e/SKILL.md)
+(`dsh-desktop-e2e`). Keep machine-local schedules as thin triggers that invoke
+this skill and explicitly declare any local side-effect authorizations
+(`allowLocalDesktopUpgrade`, `allowLocalPluginInstallAndRestart`,
+`allowLiveModelVerification`, `maxRepairRounds`). Every side-effect flag
+defaults to `false` in the repository skill so cloning the repository never
+implicitly authorizes local profile writes, restarts, upgrades, or live calls.
+
 This is an opt-in task-evidence pilot, not a mandatory self-reported green badge
 on every PR. Required review, `release-ready` and the existing Release workflow
 remain authoritative. Repository-internal tooling does not itself request a
