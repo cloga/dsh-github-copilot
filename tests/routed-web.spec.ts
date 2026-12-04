@@ -14,7 +14,6 @@ import CopilotRoutedWeb from '../src/routed-web.ts'
 import type { CapturedSearchProvider } from '../src/routed-web.ts'
 import * as WebDelegate from '../src/web-delegate.ts'
 import { routeSessionSearch } from '../src/search-routing.ts'
-import { routeSearchTools } from '../src/search-tool-routing.ts'
 import { currentSearchInitiator, currentSearchSelection } from '../src/current-provider.ts'
 
 const cleanup: Array<() => Promise<void> | void> = []
@@ -86,10 +85,21 @@ async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?
             const primary = captureSearchProvider('alternate-provider')
             const final = captureSearchProvider('configured-provider')
             const signals = [signal, primary?.signal, final?.signal].filter((item): item is AbortSignal => item !== undefined)
-            return routeSearchTools(request, AbortSignal.any(signals), {
-              primary, fallback: final,
-              canContinue: () => primary?.current() !== false && final?.current() !== false,
-            })
+            const combined = AbortSignal.any(signals)
+            const canContinue = () => !combined.aborted && primary?.current() !== false && final?.current() !== false
+            if (!canContinue()) throw new WebError('captured search provider invalidated', 'WEB_PROVIDER_UNAVAILABLE')
+            if (primary !== undefined) {
+              try {
+                const result = await primary.search(request, combined)
+                if (!canContinue()) throw new WebError('captured search provider invalidated', 'WEB_PROVIDER_UNAVAILABLE')
+                return result
+              } catch (error) {
+                if (!canContinue()) throw new WebError('captured search provider invalidated', 'WEB_PROVIDER_UNAVAILABLE')
+                if (final === undefined) throw error
+              }
+            }
+            if (final === undefined) throw new WebError('no search provider available', 'WEB_PROVIDER_UNAVAILABLE')
+            return final.search(request, combined)
           }
           if (selectedProvider !== undefined) {
             if (selectProvider === undefined) throw new Error('missing exact-provider dispatcher')

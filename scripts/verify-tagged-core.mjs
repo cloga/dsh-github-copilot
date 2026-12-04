@@ -22,7 +22,7 @@ export const TAGGED_CORE_RELEASES = Object.freeze({
   '0.2.2-rc.5': '9c2670d3bce5275e0d1610272958121af87787bb',
 })
 const tests = ['tests/preview-route.spec.ts', 'tests/published-core.spec.ts', 'tests/single-route.spec.ts',
-  'tests/search-routing.spec.ts', 'tests/routed-web.spec.ts', 'tests/deepseek-search-fallback.spec.ts']
+  'tests/search-routing.spec.ts', 'tests/routed-web.spec.ts']
 function runtimeTests(release) {
   if (release === '0.2.2-rc.5') return [...runtimeTests('0.2.2-rc.3'), 'tests/native-copilot-search.spec.ts']
   if (release === '0.2.2-rc.3') return [...runtimeTests('0.2.1-rc.3'),

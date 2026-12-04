@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,12 +52,23 @@ export async function planTask(task, root = repositoryRoot) {
       '--environment', 'github-actions-evidence', '--operation', 'ci-evidence',
       '--head', 'FULL_40_CHARACTER_COMMIT'],
   ]
+  const nodeTests = area.tests.filter(path => path.endsWith('.mjs'))
+  const vitestTests = area.tests.filter(path => path.endsWith('.spec.ts'))
+  const fixtures = area.tests.filter(path => path.startsWith('tests/fixtures/'))
+  const focusedTests = {
+    nodeTests,
+    vitestTests,
+    fixtures,
+    nodeTestCommand: nodeTests.length > 0 ? { argv: ['node', '--test', ...nodeTests], executed: false } : null,
+  }
   return {
     schemaVersion: 1,
     kind: 'task-plan',
     task,
     ...area,
     cwd: 'repository root',
+    focusedTests,
+    autonomousLoop: description.boundaries?.autonomousLoop ?? null,
     preflightChecks: area.iterationReview ? [{
       argv: ['node', 'scripts/iteration-review.mjs', '--report', area.iterationReview.report],
       executed: false,
@@ -68,6 +80,76 @@ export async function planTask(task, root = repositoryRoot) {
     executionPolicy: description.executionPolicy,
     delivery: 'Classify consumer impact before package/version edits. Repository-only engineering completes at reviewed merge and green required CI, without a plugin version or local upgrade. Never expand the package whitelist to manufacture a release obligation. Issue -> feature branch -> focused tests -> complete gate -> reviewed merge without a separate approval prompt; important plugin updates continue to verified Release and npm integrity without a second release prompt, unless user scope excludes it. Engineering artifact distribution needs an explicit plugin-artifact request, not a generic publish/status question. Preserve existing shipped-file release gates. Report repository delivery, plugin publication, installation and loaded runtime separately. Check existing scoped authorization before asking about profile installation or interrupting restart; obey tool consent and report an unchanged blocker only once.',
     boundaries: description.boundaries,
+  }
+}
+
+/** Read-only, dependency-free pre-completion check before opening a PR or handing off. */
+export async function checkReady(root = repositoryRoot, nodeVersion = process.versions.node) {
+  const checks = []
+  const [major, minor] = nodeVersion.split('.').map(Number)
+  const nodeOk = major > 22 || (major === 22 && minor >= 19)
+  checks.push({
+    id: 'node-runtime',
+    status: nodeOk ? 'pass' : 'fail',
+    detail: nodeVersion,
+    next: nodeOk ? null : 'Use Node 24 LTS (runtime requires >=22.19.0).',
+  })
+  try {
+    const { verifyAgentContract } = await import('./verify-agent-contract.mjs')
+    const contractResult = await verifyAgentContract(root)
+    checks.push({
+      id: 'agent-contract',
+      status: 'pass',
+      detail: `verified ${contractResult.taskCount} tasks`,
+      next: null,
+    })
+  } catch (error) {
+    checks.push({
+      id: 'agent-contract',
+      status: 'fail',
+      detail: error instanceof Error ? error.message : String(error),
+      next: 'Fix agent-contract.json, AGENTS.md, or verifier drift and re-run check-ready.',
+    })
+  }
+  const runGit = (...gitArgs) => execFileSync('git', ['-C', root, ...gitArgs], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  try {
+    const branch = runGit('rev-parse', '--abbrev-ref', 'HEAD')
+    const isProtectedDefault = branch === 'main' || branch === 'master'
+    checks.push({
+      id: 'branch-safety',
+      status: isProtectedDefault ? 'fail' : branch === 'HEAD' ? 'warning' : 'pass',
+      detail: branch,
+      next: isProtectedDefault ? 'Switch to or create a feature branch; never commit directly to main.' : null,
+    })
+    const statusLines = runGit('status', '--short').split(/\r?\n/).filter(Boolean)
+    checks.push({
+      id: 'working-tree',
+      status: statusLines.length === 0 ? 'pass' : 'warning',
+      detail: statusLines.length === 0 ? 'clean' : `${statusLines.length} uncommitted path(s)`,
+      next: statusLines.length === 0 ? null : 'Review and commit intentional changes; preserve unrelated files.',
+    })
+  } catch {
+    checks.push({
+      id: 'git-context',
+      status: 'warning',
+      detail: 'unavailable',
+      next: 'Run inside a Git checkout to verify branch safety and working-tree cleanliness.',
+    })
+  }
+  const ok = checks.every(check => check.status !== 'fail')
+  const readyForPr = checks.every(check => check.status === 'pass')
+  return {
+    schemaVersion: 1,
+    kind: 'pre-completion-readiness',
+    ok,
+    readyForPr,
+    checks,
+    notChecked: ['GitHub CI status', 'Vitest/TypeScript build', 'live DSH profile or loaded plugin'],
+    next: !ok
+      ? 'Resolve failed readiness checks before opening a PR or claiming completion.'
+      : readyForPr
+        ? 'Run guarded scripts-test and ci-evidence (or pnpm verify when available) before handoff.'
+        : 'Review warnings (e.g. uncommitted changes), then run guarded scripts-test and ci-evidence.',
   }
 }
 
@@ -134,9 +216,10 @@ export async function main(args = process.argv.slice(2)) {
     if (extra !== undefined) throw new Error('Too many arguments.')
     if (command === 'describe' && value === undefined) result = await describeRepository()
     else if (command === 'doctor' && value === undefined) result = await doctor()
+    else if (command === 'check-ready' && value === undefined) result = await checkReady()
     else if (command === 'plan' && value !== undefined) result = await planTask(value)
     else if (command === 'attribution' && value !== undefined) result = { schemaVersion: 1, trailer: attribution(value) }
-    else throw new Error('Usage: node scripts/agent.mjs describe|doctor|plan <task>|attribution "Actual Tool"|accept --contract FILE --report FILE [--json]|local-delivery --state FILE [--json]|guard --task TASK_ID --environment local-auxiliary|github-actions-evidence --operation NAME [--head SHA]')
+    else throw new Error('Usage: node scripts/agent.mjs describe|doctor|check-ready|plan <task>|attribution "Actual Tool"|accept --contract FILE --report FILE [--json]|local-delivery --state FILE [--json]|guard --task TASK_ID --environment local-auxiliary|github-actions-evidence --operation NAME [--head SHA]')
     if (json || command !== 'attribution') console.log(JSON.stringify(result, null, 2))
     else console.log(result.trailer)
     return result.ok === false ? 1 : 0

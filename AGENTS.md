@@ -84,6 +84,27 @@ This policy is exposed by `agent.mjs describe/plan` and checked for drift, not
 enforced by a runtime permission engine. It grants no new live-profile access and
 does not bypass tool approvals, plugin-only ownership, required reviews or CI.
 
+### Autonomous engineering loop (#517)
+
+**Default to self-directed execution: set goals, plan, implement, verify and repair
+within bounded budgets before asking the user.**
+
+| Tier | Scope | Required behavior |
+|---|---|---|
+| **Act autonomously** | Goal decomposition, self-authored plan and acceptance criteria, tracking issue creation/reuse, feature-branch commits, code/test/doc edits, focused and full verification, bounded self-repair, PR creation/updates, CI monitoring/fixes, and merge/release when delivery is requested and gates pass | Proceed end-to-end without asking for intermediate confirmation. |
+| **Decide & state** | Routine implementation choices, helper/test layout, naming, copy wording, and non-destructive fallbacks within scope | Choose the cleanest idiomatic option, state the assumption in the PR or summary, and keep moving. |
+| **Ask once at hard boundaries** | Live user-profile installation/modification, OAuth/sign-out, disruptive restart of active sessions, worktree checkout, Core source edits, or irreversible product-direction ambiguity | State the exact boundary, impact and options once; continue any independent authorized work instead of looping. |
+
+Follow this five-stage loop for repository engineering tasks:
+
+1. **Scope & Self-Plan**: Run `node scripts/agent.mjs plan <task> --json`, classify delivery (`repository-only` vs `plugin-update`), and record concrete objective, non-goals and testable acceptance criteria in session task state.
+2. **Execute Incrementally**: Implement the smallest complete vertical slice with regression tests first or alongside the change.
+3. **Deterministic Verify**: Run the task's `focusedTests` / `scripts-test`, `node scripts/verify-agent-contract.mjs`, and the pre-completion gate `node scripts/agent.mjs check-ready --json` before opening a PR or handing off.
+4. **Bounded Self-Repair**: On a local or CI failure, diagnose the first concrete error, fix the root cause and re-verify (default budget: **3 local repair rounds**, **2 CI repair rounds**). If the same failure repeats twice without new root-cause evidence, stop thrashing and escalate once with exact logs and options.
+5. **Deliver**: Commit with truthful `Assisted-by` attribution, push, open/update the PR with `Documentation impact` and `Release delivery`, confirm required CI passes, and merge/release per policy without redundant prompts.
+
+Historical and retired compatibility notes (retired model roles `#158`, legacy V3 migration `#99`/`#101`, retired plugin Auto routing/history/intent and parent-follow) are stored in [docs/agent-legacy-reference.md](./docs/agent-legacy-reference.md) for progressive disclosure; read them only when touching those legacy compatibility files.
+
 ## Product and architecture
 
 ### Confirmed product scope (#455, #456)
@@ -340,9 +361,7 @@ Use hidden volatile `sessionAccounts` with path-level SettingsForms CAS, readbac
 
 ## Retired model-role compatibility boundary (#158)
 
-`src/dual-model-host.ts`, `dual-model-types.ts` and `dual-model-remote.ts` retain compatibility for existing histories; see `docs/dual-model.md`. Do not restore the removed Client card or either Settings entry. `view` reports read-only retirement without discovery; `save` rejects; `create` can only recover a matching already-created request, never create a new root. The three strict Remote wire contracts and ten authorization/model-preference/migration descriptors retain their identities. Restore existing captured policy through the namespaced projection without deleting settings, converting history or changing routes/defaults. Unknown recovery evidence remains uncertain, not permission to create with another UUID. Existing dedicated tool restrictions remain workflow controls, not a sandbox against shell code. Ordinary Session/subagent behavior stays Core-owned; the pending native parent-model rules are separate work, not a new dependency or a shipped capability of this plugin.
-
-Alpha.25 admits native `subagent/descriptor` v3, already v3 in the retained rc.1 baseline; the old v1 assumption was a plugin/test bug. Projection cache `stateVersion: 2` forces refolding, not history conversion. Unknown/v1/v2 or invalid child descriptors fail closed unmodified; review the original child's work and explicitly create a new child if needed, never relabel or fabricate a descriptor. Strict Remote codecs provide alpha.2 `create()` factories and retain the legacy `schema` bridge to the same strict parser, with no `src-json` downgrade.
+Retired compatibility notes for existing dedicated histories (`src/dual-model-*`, `docs/dual-model.md`) live in [docs/agent-legacy-reference.md](./docs/agent-legacy-reference.md). Do not restore the removed Client card or Settings entries.
 
 ## File map
 
@@ -444,31 +463,9 @@ evidence is content-free and ephemeral, never a new persistent population.
 - Host, Client, and Remote package entries must stay independently buildable and exported.
 - The package must self-provide authorization when Core omits it, reuse an existing service without duplicate registration, and never activate the integration body before authorization is available.
 
-## Session and migration ownership (V3, alpha.8, #99)
+## Historical migration and legacy route reference (#99, #101)
 
-The following legacy managed-route/search design is historical. The plugin
-router and managed Auto are retired, and removing the canonical native route is
-not the current direction. Do not execute the old migration proposal; use the
-confirmed scope above and the [current README](./README.md).
-
-- One global Host account supplies many models; selected/history-backed Sessions retain independent model context. Auto-mode native search derives from the captured initiating Session's effective request-header/config or explicit `GenerateOptions`, never another Session or future global default C. Fixed/fallback Copilot search uses the explicit provider-owned `searchModel` override when nonempty, otherwise bounded automatic account-owned Responses selection; it never borrows the Chat model, another Session's selection or the global chat default. `Agent.options` is the activation seed, not selected Session-model evidence; `installModelSelection` overrides request/assembly; Core records the effective `Session.requestHeader().config` before tools. Without proven request context, traditional search is unavailable. A newly selected pending model must not reuse the old request header as current prompt guidance. Per-owner plan caches prevent different-model A/B reuse/cancellation; metadata remains shared.
-- The ordinary Web search card selects only the primary and fallback providers and saves both routing leaves in one CAS mutation in the existing `github-copilot` namespace at `['searchRouting', 'searchProvider']` and `['searchRouting', 'defaultSearchProvider']`. It must not depend on Copilot model discovery, account credentials or a model selection to save routing. Capture traced Settings/routing Remote faces once per UI registration so parent renders do not reset drafts. Preserve a legacy nonempty `searchModel` override; display it read-only and reset it only through an explicit, separate narrow CAS setting `searchModel: ''`, never as a routing-save side effect. Because routing and `searchModel` share the `github-copilot` namespace and revision, successful mutation of either updates the other's expected revision to avoid false CAS conflicts while preserving unsaved drafts. Saving settings does not prove hosted-search capability.
-- Cold Chat picker and `/model` `listModels()` ensure the shared managed source without Settings first. Actual cold managed search non-forcing ensures metadata before deriving facts; existing 24h maximum TTL, cooldown, credential, allowlist and capability/probe gates remain.
-- Without `agents.currentInitiator`, traditional hosted search is unavailable with a named diagnostic; explicit marked `GenerateOptions` can still bind guarded inline requests, uncached if necessary. Credential notification during initial lazy discovery cannot distinguish own rotation from external account change via public status: fail closed with `WEB_PROVIDER_UNAVAILABLE` before probe/wire; a later user/driver request may retry, never automatically.
-- The new native Copilot draft warning says Save adds another real group, not a second account. Public additive APIs cannot veto Add or disable Save; this is warning-only, not enforced single-route registration. Core Edit/Delete remain.
-- Public `session.selectModel` also saves the future global default. Choose only approved Sessions/default; preserve other selected/history-backed Sessions, but do not promise unselected empty Sessions cannot inherit that default.
-- Code does not automatically migrate settings, credentials or history; only a user-confirmed account switch updates the canonical credential as described above. After plugin release, approved Ops migration may compare-and-swap only the reviewed user-native `llm-pi-ai.providers.github-copilot` path after ruling out base/journal conflicts, then read back settings and registry. No hidden groups, bulk rewrites or credential copying outside the explicit switch. Search allowlist updates to the managed ID require a separate reviewed Ops edit; never silently broaden old lists.
-
-## Live migration readiness (alpha.9, #101)
-
-Historical readiness evidence only: it is not an authorization or current plan
-to remove the native provider or migrate settings.
-
-- Use no-argument `githubCopilot.migrationStatus()` for fresh live-Agent evidence; generic `session/list` may be stale and plugin inventory alone has no loaded-version evidence. `src/migration-status.ts` reads public leaves synchronously and reports loaded build `plugin.name/version`, `protocolVersion: 1`, `observedAt`, capability flags and completeness flags. Missing/unknown/incomplete is not safe absence.
-- Capabilities are `agentsList`, `sessionProjections`, `settingsCas`, `providerRegistry`, `defaultSelection`; `complete.sessions/defaultSelection/routes` describes evidence completeness, not migration approval. Effective selection uses pending projection, request-header config, then default only for genuinely empty Sessions with known projection state. Running `activeRequestSelection` is the latest recorded header, not proven in-flight LLM work. Native effective configuration and native/managed registration are separate flags.
-- This read invokes no auth status/model discovery, credentials or network and mutates no settings/Sessions. No normal UI/global current-model/search card is added. Nine ordinary authorization/model-preference Remotes retain their codec; the tenth migration Remote uses a separate strict `GitHubCopilotMigrationStatus` codec.
-- `historyScope: live-agents-only` excludes cold stored histories. Require operator acknowledgement that older conversations may need a new explicit selection later. Loaded version/structural capability self-reports are not full Desktop/Core byte attestation or an atomic cross-namespace guarantee; recheck immediately before CAS.
-- The earlier planned `cloga/dsh-windows-ops` command `tools/migrate-copilot-managed-route.ps1` is superseded: production no longer registers the managed model route, so provider-profile removal is not required. Never claim that this historical command or a live migration was published/installed/completed without evidence.
+Legacy V3 managed-route/search migration notes (`#99`) and live migration readiness notes (`#101`) are preserved in [docs/agent-legacy-reference.md](./docs/agent-legacy-reference.md). Do not execute the superseded migration proposal; follow `### Confirmed product scope (#455, #456)` above.
 
 ## Supported DSH seams
 
@@ -765,57 +762,15 @@ projection evidence remains a named diagnostic and never fabricated health.
 
 Completed-turn Usage diagnostics (#259) are read-only plugin conversation data and an additive assistant-actions explanation. Official rc.2 hides its total if any attempt lacks complete accounting; the plugin's finish-only pre-dispatch pressure block can trigger this rule even after recovery. Never fabricate zero usage or replace it with successful-step partial totals. Identify local interception only from its exact recorded finish-only diagnostic, keep other missing samples and paged evidence uncertain, and suppress the explanation whenever native `tokenUsage` exists. Preserve native accounting, history, pressure and recovery; see `docs/copilot-usage.md`.
 
-Auto task routing (#258) uses current `model_picker_category` facts, never model
-names, effort or context capacity as a quality category. Hard eligibility/input
-fit precede task/preference policy; unknown category and uncertain task evidence
-remain explicit. High-cost-v4 retains every eligible fitting model across
-categories with positive weight. Task/preference sets the favored target, not
-hard category exclusion. Per-model category factors are target 1, second 0.25,
-third 0.05, unknown 0.02 in the existing order, then multiplied by cost/recency.
-These are uncalibrated trial factors, not fixed category probability quotas;
-candidate populations affect shares. Ordinary weight 1 receives finite
-previous-model multiplier 1.5; marked base 0.2 decays to 0.02 only for the previous
-model. One-turn recency resets after a different model, not a hidden streak
-counter or task-failure inference. Preserve v1/v2/v3 historical codecs/cohorts and
-their original explanation. Fit is not task
-success; non-target draws are intentional opportunity, not absence/failure of
-target candidates. Never infer incapability or add task-failure escalation.
-Capture actual reasons once
-per turn without durable decision events or changing Usage.
-`autoSemanticAssessment` is default-on by explicit user rollout request (#267),
-only for locally unknown demand; preserve explicit false opt-out. One bounded concrete
-native-adapter request, no tools/Auto recursion/new retry, explicit failures and
-omitted-context conservatism. Extra supplier charges are separate from Chat
-Usage. Default rollout is not labeled-corpus calibration; require that evaluation
-before claiming calibrated performance. Synthetic tests do not prove GitHub-private
-routing equivalence. See `docs/auto-task-routing.md`.
-
-The turn selection Host endpoint must use `TurnSelectionController`, extending
-public `TypertRemoteService` with `@Remote get`. A plain `ctx.provide` object
-cannot supply the native gateway binding or source method discovery. Test both
-actual Client and Host gateways; a synthetic RPC success cannot prove Host
-reachability. Preserve native Agent lookup and bounded store ownership (#254).
+Auto routing, parent-model-follow, Auto history compatibility (`#204`/`#310`), and Auto intent continuity (`#293`) are retired legacy code; see [docs/agent-legacy-reference.md](./docs/agent-legacy-reference.md) only when maintaining those compatibility files.
 
 Automatic pressure and Auto recovery availability resolve the initiating Agent's bound preset through public `agentPresets.composedPreset()` / `serviceFor(agent, 'compaction')`. A bound preset without an engine must not borrow global recovery. Only non-preset Agents use their own `agent.ctx.get('compaction')`; never scan Core's private registry or cache an engine across preset replacement. Native transactions, cancellation and retry policy remain unchanged. The selected recovery subclass uses initiating-Agent account proof and public initiator scoping for automatic/manual summaries. Multi-call results stay unmarked; omit aggregate usage after a failed initial call. No automatic profile migration or full preset replacement.
 
 Continuing-step pressure prevention uses public `agent/pre-step` before `step/start`, only with a committed managed header, no selection notice, and known `modelSelection.pending: null`. Capacity lookup is not request estimation. Use the native surface meter and one currently bound native transaction; preserve final converted hard admission and stream-pressure fallback. First-step/pending/unknown evidence delegates. Native compaction failures propagate before attempt admission. Never claim all missing turn Usage is repaired, filter native samples, invent zero usage or rewrite historical totals. Native turn-tail accounting groups events by recorded turn, not compaction replacement sequence range.
 
-Selection footer Remote calls carry an explicit viewed Session ID and turn.
-Do not add an automatic Client `scope` projection: rc.2 prefers the scoped
-variant and removes the ID argument, breaking the footer's two-argument call.
-Retain native Host agent lookup/access checks and strict codecs. Failed reads
-must remain distinct from successfully read missing evidence; Retry reads the
-same turn only and never replays inference. See #249.
-
-Historical parent-model following used the profile-wide `github-copilot.followParentModel` switch and a plugin-detail control (#234). That routing and control are retired; DSH owns current parent/child behavior. Preserve legacy `parentModelFollow` data without reactivating the plugin policy, mutating descriptors/history/defaults or silently migrating settings. See `docs/parent-model-follow.md` and `docs/automatic-model-routing.md` for historical evidence.
-
 Model preferences must survive the Client's owned-field projection before strict decoding. `excludedModelIds` is a hidden volatile Config leaf, read via `readInlineConfig`; exercise native SettingsForms CAS, fiber preservation and restart persistence, not only map-backed settings mocks. Missing preference settings leave model rows read-only with named diagnostics and status-only Retry. Unknown exclusion state is not an empty exclusion set. Discovery diagnostics stay in a separate Manage disclosure. Selected models are excludable without scanning Sessions/defaults; the legacy `lockedModelIds` wire leaf stays empty. Check exclusion at new-turn admission through public `agent/request`, preserving only the same Session/turn/model and exact native request signal for subsequent steps/retries. Clear admission on `turn/end`. Direct/unbound requests and new turns remain excluded; never rewrite selections/history or switch models silently. Account/token/metadata/cancellation guards remain independent and revocable.
 
 Capture the traced `remote.githubCopilot` namespace once per account UI registration, shared by provider/footer/section renders. Native namespace property reads create fresh proxy identities; rereading during parent renders resets the mounted account controller and can block exclusion changes on redundant status/discovery work. Actual registration teardown and credential/connection invalidation retain their existing safety semantics.
-
-Auto history compatibility (alpha.54, #204): official rc.2 `Session.append()` has no public ignorable-envelope option. Do not emit optional `github-copilot/auto-model-decision` events or borrow another event type; retain native real-model provenance and durable Auto selection without new durable decision recording. The assistant-actions selection footer reads bounded Host-lifetime decisions through native agent-scoped lookup and compatible historical events. Explicit captured fixed selection alone proves Manual; missing evidence is unknown, never reconstructed from today's picker. User-approved #310 permits model evidence only inside the existing selection dialog when native Usage lacks complete routes: successful same-turn assistant/message sources are Recorded models; public request/header snapshots inside a recorded same-turn open step are Requested model, never dispatch/execution/billing proof. Preserve multiple routes and incomplete failed-attempt attribution. Missing/invalid/paged evidence is unknown, read failures remain separate and Retry rereads the same Session/turn. Do not add a Model details/footer button, change native Usage/context metering or modify parent DOM; complete native routes avoid redundant model presentation. No closing message means no assistant-actions anchor. The independent bounded public Session projection refolds existing native events only, never emits events or inherits adjacent headers. `scripts/repair-auto-model-history.mjs` is explicit source-checkout maintenance, not a runtime hook: strict pinned official v4 validation, check-only by default, optional detached repaired copy plus byte-exact backup. It never replaces live history. Applying a copy requires separately approved stopped writers and a fresh source-hash check. See `docs/automatic-model-routing.md`.
-
-Auto intent continuity (#293) uses the strict `githubCopilotAutoModelIntent` public Session projection of existing owner-explicit `model/selection` events. Execution headers cannot erase intent; fixed/other-provider choices replace it for future turns. Ignore copied fork/child prefixes, retain native pending and parent-follow precedence, and diagnose missing/invalid evidence. Freeze admitted Auto route configuration across late choices without writing history, settings or historical reasons. Projection disposal must remove only its own registration.
 
 1. Identify the owning seam using `agent-contract.json`; do not duplicate an upstream owner.
 2. Add or update focused tests before changing deployment claims.

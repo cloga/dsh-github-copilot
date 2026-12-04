@@ -21,57 +21,6 @@ import { migrationStatus } from '../../src/migration-status.ts'
 import { SessionAccountsHost } from '../../src/session-accounts-host.ts'
 import { installSessionContinuation } from '../../src/session-continuation-host.ts'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { scopeTarget } from '@deepseek-ai/dsh-scope'
-import { installAutoModelRouting } from '../../src/auto-model-host.ts'
-import type { AccountModelDescriptor } from '../../src/account-model-catalog.ts'
-import { normalizeHighCostModelIds } from '../../src/auto-allocation.ts'
-import { readSettingsNamespace } from '../../src/settings-reader.ts'
-import { GITHUB_COPILOT_AUTO_MODEL_ID, GITHUB_COPILOT_PREVIEW_PROVIDER_ID } from '../../src/copilot-identity.ts'
-
-async function verifySavedAutoPreferences(profile: Context, config: ResolvedInlineConfig, previousHighCost = false): Promise<void> {
-  const ctx = new Context()
-  ctx.provide('tokenMeter', { estimateMessage: () => 10, measure: () => ({ totalTokens: 10 }) })
-  const agent = { ctx, session: { id: 'synthetic-auto', append: vi.fn(), requestHeader: () => previousHighCost
-    ? { config: { provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: 'synthetic-costly-fast' } } : undefined } } as unknown as Agent
-  const models: AccountModelDescriptor[] = ['synthetic-costly-fast', 'synthetic-peer'].map(id => ({
-    id, name: id, api: 'openai-responses', category: 'powerful',
-    contextWindow: 128000, maxTokens: 8192, input: ['text'],
-    reasoning: { advertisedEfforts: [], unmappedEfforts: [] },
-    evidence: { endpoints: ['/responses'], unsupportedEndpointCount: 0, selectedEndpoint: '/responses',
-      apiSource: 'advertised-native', policySource: 'server-enabled', contextWindowSource: 'max_context_window_tokens' },
-  }))
-  const highCost = vi.fn(() => {
-    const source = readSettingsNamespace(profile, 'github-copilot')
-    if (typeof source !== 'object' || source === null) throw new Error('fixture settings unavailable')
-    const current = { ...readInlineConfig(config), ...source }
-    return normalizeHighCostModelIds(current.highCostModelIds)
-  })
-  const dispose = installAutoModelRouting(ctx, { loadModels: async () => models, highCostModelIds: highCost })
-  const scope = scopeTarget(agent, agent)
-  const signal = new AbortController().signal
-  const messages = [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Investigate this bug.' }] })]
-  try {
-    await ctx.serial(scope, 'agent/created', { agent, source: 'startup' })
-    await ctx.waterfall(scope, 'agent/pre-step', { agent, turn: 1, step: 1, signal, messages },
-      async () => ({ kind: 'enter' as const, messages }))
-    await ctx.waterfall(scope, 'agent/request', { agent, turn: 1, step: 1, signal },
-      async () => ({ provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: GITHUB_COPILOT_AUTO_MODEL_ID }))
-    const captured = ctx.githubCopilotTurnSelection.get(agent, 1)
-    expect(captured.mode === 'auto' && captured.explanation?.allocation?.candidates)
-      .toEqual([
-        expect.objectContaining({ modelId: 'synthetic-costly-fast', highCost: true,
-          previous: previousHighCost, weight: previousHighCost ? 0.02 : 0.2,
-          expectedShare: previousHighCost ? 1 / 51 : 1 / 6 }),
-        expect.objectContaining({ modelId: 'synthetic-peer', highCost: false, weight: 1,
-          expectedShare: previousHighCost ? 50 / 51 : 5 / 6 }),
-      ])
-    expect(captured.mode === 'auto' && captured.explanation?.allocation)
-      .toMatchObject({ policyVersion: 'high-cost-v4' })
-    expect(highCost).toHaveBeenCalledTimes(1)
-    expect(agent.session.append).not.toHaveBeenCalled()
-  } finally { dispose(); await ctx.fiber.dispose() }
-}
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -180,8 +129,6 @@ it('persists independent accounts and SettingsForms CAS across restart with nati
     expect(await preferences.setModelHighCost('synthetic-costly-fast', true))
       .toMatchObject({ state: 'ready', highCostModelIds: ['synthetic-costly-fast'] })
     expect(readInlineConfig(configs.at(-1)!).highCostModelIds).toEqual(['synthetic-costly-fast'])
-    await verifySavedAutoPreferences(ctx, configs.at(-1)!)
-    await verifySavedAutoPreferences(ctx, configs.at(-1)!, true)
     expect([...ctx.loader.entries()].find(entry => entry.options.id === 'github-copilot')!.fiber).toBe(selectorFiber)
     const viewedSession = { session: { id: 'synthetic-session-override' } }
     const defaults = await ctx.githubCopilotSessionContinuation.defaults()
@@ -237,8 +184,6 @@ it('persists independent accounts and SettingsForms CAS across restart with nati
     expect(readInlineConfig(configs.at(-1)!)).toMatchObject({
       autoSemanticAssessmentTimeoutMs: 45000, autoSemanticAssessmentModel: 'synthetic-peer',
     })
-    await verifySavedAutoPreferences(ctx, configs.at(-1)!)
-    await verifySavedAutoPreferences(ctx, configs.at(-1)!, true)
     expect(readInlineConfig(configs.at(-1)!).requestDiagnosticsEnabled).toBe(true)
     expect(readInlineConfig(configs.at(-1)!).nativeDiagnosticsEnabled).toBe(true)
     expect((await ctx.githubCopilotSessionContinuation.get(viewedSession as Agent)).enabled).toBe(true)
