@@ -498,9 +498,13 @@ The PR template's **current** Core target must match `package.json`'s
 For repeatable cross-machine Desktop mirror, adaptation, local installation, and
 functional acceptance runs, use the repository-level skill
 [`.github/skills/dsh-desktop-e2e/SKILL.md`](../.github/skills/dsh-desktop-e2e/SKILL.md)
-(`dsh-desktop-e2e`). Keep machine-local schedules as thin triggers that invoke
-this skill and explicitly declare any local side-effect authorizations
-(`allowLocalDesktopUpgrade`, `allowLocalPluginInstallAndRestart`,
+(`dsh-desktop-e2e`). For one-click installation or upgrade of the latest
+verified Desktop mirror and its exact matching `dsh-github-copilot` plugin into
+the local Windows `desktop` profile, use
+[`.github/skills/dsh-desktop-install/SKILL.md`](../.github/skills/dsh-desktop-install/SKILL.md)
+(`dsh-desktop-install`). Keep machine-local schedules as thin triggers that
+invoke `dsh-desktop-e2e` and explicitly declare any local side-effect
+authorizations (`allowLocalDesktopUpgrade`, `allowLocalPluginInstallAndRestart`,
 `allowLiveModelVerification`, `maxRepairRounds`). Every side-effect flag
 defaults to `false` in the repository skill so cloning the repository never
 implicitly authorizes local profile writes, restarts, upgrades, or live calls.
