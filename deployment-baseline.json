@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.1.0-alpha.2.dsh.0.2.2.rc.5"
+    "version": "0.1.0-alpha.3.dsh.0.2.2.rc.5"
   },
   "releaseLines": [
     { "core": "0.2.0-rc.2", "version": "0.4.2-alpha.15", "status": "published" },
@@ -16,7 +16,7 @@
     { "core": "0.2.1-alpha.5", "version": "0.1.0-alpha.2.dsh.0.2.1.alpha.5", "status": "published" },
     { "core": "0.2.1-rc.3", "version": "0.1.0-alpha.5.dsh.0.2.1.rc.3", "status": "published" },
     { "core": "0.2.2-rc.3", "version": "0.1.0-alpha.22.dsh.0.2.2.rc.3", "status": "published" },
-    { "core": "0.2.2-rc.5", "version": "0.1.0-alpha.2.dsh.0.2.2.rc.5", "status": "pending" }
+    { "core": "0.2.2-rc.5", "version": "0.1.0-alpha.3.dsh.0.2.2.rc.5", "status": "pending" }
   ],
   "evidence": {
     "kind": "source-and-synthetic-test-inventory",
@@ -1230,10 +1230,10 @@
       "required": true,
       "sourceMarkers": [
         {"file": "src/client.ts", "marker": "settings.models.provider-card"},
-        {"file": "src/client.ts", "marker": "copyAuthorizationCode"},
-        {"file": "src/client.ts", "marker": "data-dsh-github-copilot-device-code"},
+        {"file": "src/client-account-ui.ts", "marker": "copyAuthorizationCode"},
+        {"file": "src/client-account-ui.ts", "marker": "data-dsh-github-copilot-device-code"},
         {"file": "src/external-link.ts", "marker": "externalLinkTarget"},
-        {"file": "src/client.ts", "marker": "data-dsh-github-copilot-verification-url"},
+        {"file": "src/client-account-ui.ts", "marker": "data-dsh-github-copilot-verification-url"},
         {"file": "src/authorization-controller.ts", "marker": "GitHubCopilotAuthorizationController"},
         {"file": "src/authorization-controller.ts", "marker": "INTERACTION_NOTICE_OBSERVED"}
       ],
@@ -1539,8 +1539,8 @@
       "id": "compact-account-row-and-auth-disclosure",
       "required": true,
       "sourceMarkers": [
-        {"file": "src/client.ts", "marker": "GitHubCopilotCompactAccount"},
-        {"file": "src/client.ts", "marker": "data-dsh-github-copilot-auto-authorization"},
+        {"file": "src/client-account-ui.ts", "marker": "GitHubCopilotCompactAccount"},
+        {"file": "src/client-account-ui.ts", "marker": "data-dsh-github-copilot-auto-authorization"},
         {"file": "src/compact-account.ts", "marker": "createCompactAccount"}
       ],
       "tests": [
