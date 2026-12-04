@@ -124,13 +124,21 @@ Start Stage 3 only after Stage 2 dual-channel publication is verified and
 
 Start Stage 4 only after Stage 3 confirms the exact plugin version is loaded.
 
-1. **Read-only UI and health checks** (always run in Stage 4):
+1. **Read-only UI, health, and plugin model-loading checks** (always run in Stage 4):
    - Loaded plugin version matches target; zero startup or peer-conflict errors.
-   - Models card displays GitHub Copilot account status and discovered models.
+   - Plugin Models provider card loads cleanly: displays GitHub Copilot signed-in
+     status, discovered account model catalog, and model preferences without
+     errors.
+   - Chat window model picker lists the configured `github-copilot` models
+     accurately.
    - Copilot account quota (Usage/Credits) renders cleanly and remains distinct
      from DSH native token Usage.
-2. **Live model capability checks** (run when `allowLiveModelVerification` is
-   `true`, inside a fresh temporary test session with bounded, minimal calls):
+2. **Live model capability and switching checks** (run when
+   `allowLiveModelVerification` is `true`, inside a fresh temporary test session
+   with bounded, minimal calls):
+   - Chat window model switching: switch to another configured `github-copilot`
+     model in the Chat model selector, confirm the switch takes effect with a
+     minimal reply, and restore the prior selection if needed.
    - Native `github-copilot` ordinary text reply.
    - Thinking / reasoning support (when advertised by the selected model).
    - Tool calling.
