@@ -98,6 +98,14 @@ function readConfigEditorOverride(ctx: Context, namespace: string): Record<strin
   return undefined
 }
 
+function isSettingsForms(value: unknown): value is SettingsFormsLike {
+  return isRecord(value) && typeof value.describe === 'function'
+}
+
+function isLegacySettings(value: unknown): value is LegacySettingsLike {
+  return isRecord(value) && typeof value.get === 'function'
+}
+
 function readNamespaceProfiles(ctx: Context): {
   readonly llmUser?: Record<string, unknown>
   readonly llmEffective?: Record<string, unknown>
@@ -111,10 +119,9 @@ function readNamespaceProfiles(ctx: Context): {
   } catch {
     return editorOverride === undefined ? {} : { copilotUser: editorOverride }
   }
-  if (!isRecord(settings)) return editorOverride === undefined ? {} : { copilotUser: editorOverride }
-  if (typeof (settings as Partial<SettingsFormsLike>).describe === 'function') {
+  if (isSettingsForms(settings)) {
     try {
-      const entries = (settings as SettingsFormsLike).describe({ redactSecrets: true })
+      const entries = settings.describe({ redactSecrets: true })
       const llmEntry = entries.find(entry => entry.ns === LLM_PI_AI_SETTINGS_NAMESPACE)
       const copilotEntry = entries.find(entry => entry.ns === GITHUB_COPILOT_SETTINGS_NAMESPACE)
       const describedUser = isRecord(copilotEntry?.user) ? copilotEntry.user : undefined
@@ -131,10 +138,10 @@ function readNamespaceProfiles(ctx: Context): {
       return editorOverride === undefined ? {} : { copilotUser: editorOverride }
     }
   }
-  if (typeof (settings as Partial<LegacySettingsLike>).get === 'function') {
+  if (isLegacySettings(settings)) {
     try {
-      const llmValue = (settings as LegacySettingsLike).get(LLM_PI_AI_SETTINGS_NAMESPACE)
-      const copilotValue = (settings as LegacySettingsLike).get(GITHUB_COPILOT_SETTINGS_NAMESPACE)
+      const llmValue = settings.get(LLM_PI_AI_SETTINGS_NAMESPACE)
+      const copilotValue = settings.get(GITHUB_COPILOT_SETTINGS_NAMESPACE)
       return {
         llmEffective: copilotProviderProfile(llmValue),
         ...(editorOverride === undefined ? {} : { copilotUser: editorOverride }),
