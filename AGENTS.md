@@ -103,6 +103,30 @@ Follow this five-stage loop for repository engineering tasks:
 4. **Bounded Self-Repair**: On a local or CI failure, diagnose the first concrete error, fix the root cause and re-verify (default budget: **3 local repair rounds**, **2 CI repair rounds**). If the same failure repeats twice without new root-cause evidence, stop thrashing and escalate once with exact logs and options.
 5. **Deliver**: Commit with truthful `Assisted-by` attribution, push, open/update the PR with `Documentation impact` and `Release delivery`, confirm required CI passes, and merge/release per policy without redundant prompts.
 
+### Self-reflection harness (#534)
+
+Avoid self-grading inside the same context that generated the change, and never
+bloat `AGENTS.md` with recurring failure notes. Pair two lightweight reflection
+loops:
+
+1. **Inner loop — Isolated Critic review** ([independent-critic-review](.github/skills/independent-critic-review/SKILL.md)):
+   After deterministic checks pass (`check-ready`, focused tests, contract
+   verification) and before opening a PR for non-trivial changes, run
+   `node scripts/agent.mjs reflect critic-packet --json` and pass ONLY the
+   acceptance criteria, diff packet and verification outputs (never worker
+   rationale) to a read-only Critic subagent (`code-review` / `rubber-duck`).
+   Require a `PASS` or `BLOCK` verdict; cap Critic repair loops at **2 rounds**.
+2. **Outer loop — Cross-session friction distillation** ([harness-reflection](.github/skills/harness-reflection/SKILL.md)):
+   Record real friction (`user-correction`, `ci-failure`, `local-failure`,
+   `critic-block`, `repeated-retry`, `contract-drift`) only in an external
+   session-owned JSONL ledger outside the checkout via
+   `node scripts/agent.mjs reflect record` (secrets/tokens rejected), then run
+   `node scripts/agent.mjs reflect summarize` periodically to promote fixes in
+   strict priority order: **deterministic check/test > on-demand `.github/skills/` > user memory > discard**.
+   Keep `AGENTS.md` within its mechanical **102,400-byte** anti-bloat ceiling,
+   prune stale rules during reflection, and deliver every promoted harness change
+   through a small reviewed `repository-only` PR.
+
 Historical and retired compatibility notes (retired model roles `#158`, legacy V3 migration `#99`/`#101`, retired plugin Auto routing/history/intent and parent-follow) are stored in [docs/agent-legacy-reference.md](./docs/agent-legacy-reference.md) for progressive disclosure; read them only when touching those legacy compatibility files.
 
 ## Product and architecture

@@ -302,6 +302,61 @@
       ],
       "legacyReferenceDoc": "docs/agent-legacy-reference.md"
     },
+    "reflectionHarness": {
+      "innerLoopCritic": {
+        "isolatedReadOnlyContext": true,
+        "inputs": [
+          "acceptance-criteria",
+          "git-diff",
+          "verification-output"
+        ],
+        "excludeWorkerRationale": true,
+        "maxCriticRepairRounds": 2,
+        "verdictValues": [
+          "PASS",
+          "BLOCK"
+        ],
+        "packetCommand": [
+          "node",
+          "scripts/agent.mjs",
+          "reflect",
+          "critic-packet",
+          "--json"
+        ],
+        "skill": ".github/skills/independent-critic-review/SKILL.md"
+      },
+      "outerLoopReflection": {
+        "ledgerLocation": "external-outside-checkout",
+        "promotionOrder": [
+          "deterministic-check",
+          "on-demand-skill",
+          "user-memory",
+          "discard"
+        ],
+        "neverSilentMainEdit": true,
+        "skillsDir": ".github/skills",
+        "skill": ".github/skills/harness-reflection/SKILL.md",
+        "commands": [
+          [
+            "node",
+            "scripts/agent.mjs",
+            "reflect",
+            "record"
+          ],
+          [
+            "node",
+            "scripts/agent.mjs",
+            "reflect",
+            "summarize"
+          ]
+        ]
+      },
+      "antiBloat": {
+        "agentGuideMaxBytes": 102400,
+        "preferCodeChecksOverPromptRules": true,
+        "pruneStaleRulesDuringReflection": true
+      }
+    },
     "releaseDelivery": {
       "mode": "important-update-follow-through",
       "importantChanges": [
@@ -1010,6 +1065,7 @@
         "agent-contract.json",
         "agent-execution-policy.json",
         "scripts/agent.mjs",
+        "scripts/reflect.mjs",
         "scripts/environment-guard.mjs",
         "scripts/acceptance.mjs",
         "scripts/local-delivery.mjs",
@@ -1019,7 +1075,10 @@
         "docs/agent-autonomy-evaluation.md",
         "docs/agent-legacy-reference.md",
         "docs/environment-evidence-guardrails.md",
+        ".github/skills/independent-critic-review/SKILL.md",
+        ".github/skills/harness-reflection/SKILL.md",
         "tests/scripts/agent.test.mjs",
+        "tests/scripts/reflect.test.mjs",
         "tests/scripts/acceptance.test.mjs",
         "tests/scripts/environment-guardrails.test.mjs",
         "tests/scripts/autonomy-evaluation.test.mjs",
@@ -1030,6 +1089,7 @@
       ],
       "tests": [
         "tests/scripts/agent.test.mjs",
+        "tests/scripts/reflect.test.mjs",
         "tests/scripts/environment-guardrails.test.mjs",
         "tests/scripts/autonomy-evaluation.test.mjs"
       ],

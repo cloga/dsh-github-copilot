@@ -8,6 +8,7 @@ import { attribution, checkReady, describeRepository, doctor, planTask, reposito
 import {
   extractRuntimeRegistrations, verifyAgentContract, verifyCurrentCoreDocument,
   verifyCurrentTaskStatus, verifyDocumentationReview, verifyPostInstallVerification,
+  verifyReflectionSkillFrontmatter,
 } from '../../scripts/verify-agent-contract.mjs'
 import { assessDeliveryImpact, assessDocumentationImpact } from '../../scripts/verify-documentation-impact.mjs'
 import { assessLocalDelivery, readLocalDelivery } from '../../scripts/local-delivery.mjs'
@@ -960,4 +961,54 @@ test('postInstallVerification rejects unregistered runtime capabilities and miss
     /capability "native-model-sync" is missing from \.github\/skills\/dsh-desktop-e2e\/SKILL\.md/,
   )
 })
+
+test('reflection harness contract enforces critic isolation, external ledger, promotion funnel, and AGENTS.md byte budget', async () => {
+  const plan = await planTask('tooling')
+  assert.equal(plan.reflectionHarness.innerLoopCritic.isolatedReadOnlyContext, true)
+  assert.equal(plan.reflectionHarness.innerLoopCritic.excludeWorkerRationale, true)
+  assert.equal(plan.reflectionHarness.outerLoopReflection.ledgerLocation, 'external-outside-checkout')
+  assert.deepEqual(plan.reflectionHarness.outerLoopReflection.promotionOrder, [
+    'deterministic-check', 'on-demand-skill', 'user-memory', 'discard',
+  ])
+  assert.equal(plan.reflectionHarness.antiBloat.agentGuideMaxBytes, 102400)
+
+  const readiness = await checkReady(repositoryRoot, '24.21.0')
+  assert.ok(readiness.checks.some(check => check.id === 'guide-bloat' && check.status === 'pass'))
+
+  const root = await mkdtemp(join(tmpdir(), 'copilot-reflection-contract-'))
+  try {
+    const original = JSON.parse(await readFile(join(repositoryRoot, 'agent-contract.json'), 'utf8'))
+    const guide = await readFile(join(repositoryRoot, 'AGENTS.md'), 'utf8')
+    await writeFile(join(root, 'package.json'), await readFile(join(repositoryRoot, 'package.json')))
+    await writeFile(join(root, 'AGENTS.md'), guide)
+    for (const skillRel of [
+      '.github/skills/independent-critic-review/SKILL.md',
+      '.github/skills/harness-reflection/SKILL.md',
+    ]) {
+      await mkdir(dirname(join(root, skillRel)), { recursive: true })
+      await writeFile(join(root, skillRel), await readFile(join(repositoryRoot, skillRel)))
+    }
+    for (const mutate of [
+      contract => { delete contract.boundaries.reflectionHarness },
+      contract => { contract.boundaries.reflectionHarness.innerLoopCritic.excludeWorkerRationale = false },
+      contract => { contract.boundaries.reflectionHarness.outerLoopReflection.ledgerLocation = 'inside-checkout' },
+      contract => { contract.boundaries.reflectionHarness.antiBloat.agentGuideMaxBytes = 999999 },
+    ]) {
+      const contract = structuredClone(original)
+      mutate(contract)
+      await writeFile(join(root, 'agent-contract.json'), JSON.stringify(contract))
+      await assert.rejects(verifyAgentContract(root), /self-reflection harness/)
+    }
+    await writeFile(join(root, 'agent-contract.json'), JSON.stringify(original))
+    await writeFile(join(root, 'AGENTS.md'), `${guide}\n${'x'.repeat(20_000)}`)
+    await assert.rejects(verifyAgentContract(root), /self-reflection harness/)
+    assert.throws(
+      () => verifyReflectionSkillFrontmatter('.github/skills/harness-reflection/SKILL.md', '# Missing frontmatter\n'),
+      /valid YAML frontmatter/,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 
