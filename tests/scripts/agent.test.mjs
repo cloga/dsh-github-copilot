@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { attribution, describeRepository, doctor, planTask, repositoryRoot } from '../../scripts/agent.mjs'
+import { attribution, checkReady, describeRepository, doctor, planTask, repositoryRoot } from '../../scripts/agent.mjs'
 import { verifyAgentContract, verifyCurrentCoreDocument, verifyCurrentTaskStatus, verifyDocumentationReview } from '../../scripts/verify-agent-contract.mjs'
 import { assessDeliveryImpact, assessDocumentationImpact } from '../../scripts/verify-documentation-impact.mjs'
 import { assessLocalDelivery, readLocalDelivery } from '../../scripts/local-delivery.mjs'
@@ -777,6 +777,84 @@ test('attribution names the actual tool without inventing a co-author email', ()
     assert.throws(() => attribution(value))
   }
 })
+
+test('task plans expose focused test partitions and the autonomous engineering loop', async () => {
+  const toolingPlan = await planTask('tooling')
+  assert.ok(toolingPlan.focusedTests.nodeTests.includes('tests/scripts/agent.test.mjs'))
+  assert.deepEqual(toolingPlan.focusedTests.nodeTestCommand, {
+    argv: ['node', '--test', ...toolingPlan.focusedTests.nodeTests],
+    executed: false,
+  })
+  assert.equal(toolingPlan.autonomousLoop.repairBudget.maxLocalRepairRounds, 3)
+  assert.equal(toolingPlan.autonomousLoop.repairBudget.maxCiRepairRounds, 2)
+  assert.equal(toolingPlan.autonomousLoop.repairBudget.loopBreakOnRepeatedFailure, true)
+  assert.deepEqual(toolingPlan.autonomousLoop.preCompletionCheck, ['node', 'scripts/agent.mjs', 'check-ready', '--json'])
+  const modelsPlan = await planTask('models')
+  assert.ok(modelsPlan.focusedTests.vitestTests.includes('tests/native-model-sync.spec.ts'))
+  assert.ok(modelsPlan.focusedTests.fixtures.includes('tests/fixtures/native-model-sync-core.fixture.ts'))
+})
+
+test('autonomous loop contract rejects weakened repair budgets or missing guide section', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copilot-autonomous-loop-'))
+  try {
+    const original = JSON.parse(await readFile(join(repositoryRoot, 'agent-contract.json'), 'utf8'))
+    const guide = await readFile(join(repositoryRoot, 'AGENTS.md'), 'utf8')
+    await writeFile(join(root, 'package.json'), await readFile(join(repositoryRoot, 'package.json')))
+    await writeFile(join(root, 'AGENTS.md'), guide)
+    for (const mutate of [
+      contract => { delete contract.boundaries.autonomousLoop },
+      contract => { contract.boundaries.autonomousLoop.repairBudget.maxLocalRepairRounds = 0 },
+      contract => { contract.boundaries.autonomousLoop.repairBudget.loopBreakOnRepeatedFailure = false },
+      contract => { contract.boundaries.autonomousLoop.preCompletionCheck = ['echo', 'skip'] },
+    ]) {
+      const contract = structuredClone(original)
+      mutate(contract)
+      await writeFile(join(root, 'agent-contract.json'), JSON.stringify(contract))
+      await assert.rejects(verifyAgentContract(root), /autonomous loop/)
+    }
+    await writeFile(join(root, 'agent-contract.json'), JSON.stringify(original))
+    await writeFile(join(root, 'AGENTS.md'), guide.replace('### Autonomous engineering loop (#517)', '### Removed'))
+    await assert.rejects(verifyAgentContract(root), /autonomous loop/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('check-ready verifies contract, node runtime, branch safety and working tree state', async () => {
+  const cli = spawnSync(process.execPath, [join(repositoryRoot, 'scripts', 'agent.mjs'), 'check-ready', '--json'], {
+    cwd: repositoryRoot, encoding: 'utf8',
+  })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.equal(JSON.parse(cli.stdout).kind, 'pre-completion-readiness')
+  const live = await checkReady(repositoryRoot, '24.21.0')
+  assert.equal(live.kind, 'pre-completion-readiness')
+  assert.equal(live.checks.find(c => c.id === 'node-runtime')?.status, 'pass')
+  assert.equal(live.checks.find(c => c.id === 'agent-contract')?.status, 'pass')
+  const unsupportedNode = await checkReady(repositoryRoot, '20.18.3')
+  assert.equal(unsupportedNode.ok, false)
+  assert.equal(unsupportedNode.checks.find(c => c.id === 'node-runtime')?.status, 'fail')
+
+  const root = await mkdtemp(join(tmpdir(), 'copilot-check-ready-'))
+  const git = (...args) => {
+    const res = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' })
+    assert.equal(res.status, 0, res.stderr)
+    return res.stdout.trim()
+  }
+  try {
+    git('init', '-q', '-b', 'main')
+    await writeFile(join(root, 'README.md'), 'hello\n')
+    git('add', '.')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'init')
+    const onMain = await checkReady(root, '24.21.0')
+    assert.equal(onMain.ok, false)
+    assert.equal(onMain.checks.find(c => c.id === 'branch-safety')?.status, 'fail')
+    git('checkout', '-qb', 'feat-check-ready')
+    await writeFile(join(root, 'README.md'), 'dirty\n')
+    const dirtyFeature = await checkReady(root, '24.21.0')
+    assert.equal(dirtyFeature.checks.find(c => c.id === 'branch-safety')?.status, 'pass')
+    assert.equal(dirtyFeature.checks.find(c => c.id === 'working-tree')?.status, 'warning')
+    assert.equal(dirtyFeature.readyForPr, false)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
 
 test('doctor fails missing dependencies but reports build and runtime evidence honestly', async () => {
   const root = await mkdtemp(join(tmpdir(), 'copilot-doctor-'))
