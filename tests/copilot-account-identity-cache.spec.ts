@@ -87,4 +87,45 @@ describe('account identity display cache', () => {
     expect(f.fetch).toHaveBeenCalledTimes(2)
     f.host.dispose()
   })
+  it('preserves native credential mismatch recovery and canonical identity across ensureIdentity and refreshIdentity', async () => {
+    const f = fixture()
+    const canonicalGrant = { kind: 'grant', payload: {
+      type: 'oauth', refresh: 'synthetic-canonical-different', access: 'synthetic-access', expires: Date.now() + 3_600_000,
+    } }
+    f.records.set(nativeKey, canonicalGrant)
+    f.fetch.mockImplementation(async (_url, init) => {
+      const auth = new Headers(init?.headers).get('Authorization') ?? ''
+      if (auth.endsWith(A)) return Response.json({ login: 'alice', id: 1 })
+      if (auth.endsWith(B)) return Response.json({ login: 'bob', id: 2 })
+      return Response.json({ login: 'native-user', id: 3 })
+    })
+    const ensured = await f.host.ensureIdentity()
+    expect(ensured).toMatchObject({
+      state: 'error',
+      activeAccountId: A,
+      switchable: true,
+      diagnostic: 'COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH',
+    })
+    expect(ensured.accounts.find(row => row.id === A)?.identity?.login).toBe('alice')
+    expect(ensured.accounts.find(row => row.id === 'canonical')?.identity?.login).toBe('native-user')
+
+    const refreshed = await f.host.refreshIdentity()
+    expect(refreshed).toMatchObject({
+      state: 'error',
+      activeAccountId: A,
+      switchable: true,
+      diagnostic: 'COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH',
+    })
+    expect(refreshed.accounts.find(row => row.id === A)?.identity?.login).toBe('alice')
+    expect(refreshed.accounts.find(row => row.id === 'canonical')?.identity?.login).toBe('native-user')
+    f.host.dispose()
+  })
+  it('filters duplicate canonical row from refreshIdentity when selected account matches native credential', async () => {
+    const f = fixture()
+    const refreshed = await f.host.refreshIdentity()
+    expect(refreshed).toMatchObject({ state: 'ready', activeAccountId: A, switchable: true })
+    expect(refreshed.accounts.some(row => row.id === 'canonical')).toBe(false)
+    expect(refreshed.accounts.find(row => row.id === A)?.identity?.login).toBe('alice')
+    f.host.dispose()
+  })
 })

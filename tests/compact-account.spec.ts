@@ -562,6 +562,9 @@ describe('bounded discovery after this account starts sign-in', () => {
   it.each([
     ['COPILOT_AUTHORIZATION_BEGIN_FAILED', 'COPILOT_AUTHORIZATION_BEGIN_FAILED'],
     ['COPILOT_ROUTE_REPAIR_FAILED', 'COPILOT_ROUTE_REPAIR_FAILED'],
+    ['COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH', 'COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH'],
+    ['COPILOT_ACCOUNTS_SELECTED_MISSING', 'COPILOT_ACCOUNTS_SELECTED_MISSING'],
+    ['COPILOT_ACCOUNTS_SELECTOR_INVALID', 'COPILOT_ACCOUNTS_SELECTOR_INVALID'],
     ['provider response body with token=private', 'COPILOT_AUTHORIZATION_FAILED'],
     [{ message: 'private response', code: 'PRIVATE', cause: { message: 'nested private' } }, 'COPILOT_AUTHORIZATION_FAILED'],
   ])('preserves only allowlisted authorization diagnostic %s', async (input, expected) => {
@@ -781,6 +784,17 @@ describe('compact account rendering',()=>{
     expect(api.ensureModels).not.toHaveBeenCalled()
     expect(api.discoverModels).toHaveBeenCalledTimes(2)
   })
+  it('renders actionable mismatch guidance instead of a generic sign-in failure when credentials diverge', async () => {
+    const api = remote({ ...signedIn, phase: 'error', error: 'COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH' })
+    const ui = uiHarness(api)
+    ui.render(); await flush()
+    const tree = ui.render()
+    expect(text(tree)).toContain('does not match the native provider credential')
+    expect(text(tree)).not.toContain('GitHub sign-in failed. Try again.')
+    expect(elements(tree).find(el => el.props['data-dsh-github-copilot-account-error'])?.props['data-dsh-github-copilot-account-error'])
+      .toBe('COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH')
+  })
+
   it('hides a stale timestamp when no account is currently configured', async () => {
     const api = remote({ ...signedOut, accountModels: { ...discovered.accountModels!, discoveredAt: 1_700_000_000_000 } })
     const ui = uiHarness(api); ui.render(); await flush()

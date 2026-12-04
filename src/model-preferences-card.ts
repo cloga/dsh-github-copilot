@@ -110,6 +110,7 @@ export function GitHubCopilotModelPreferencesPanel(props: {
     'status' | 'setModelExcluded' | 'prepareNativeModelSync' | 'applyNativeModelSync'>
   readonly models: GitHubCopilotAuthorizationView['accountModels']
   readonly preferences: GitHubCopilotAuthorizationView['modelPreferences']
+  readonly accountEpoch?: number
 }): ReactElement {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'enabled' | 'excluded' | 'available' | 'unavailable'>('all')
@@ -168,7 +169,7 @@ export function GitHubCopilotModelPreferencesPanel(props: {
   const modelKey = JSON.stringify(models)
   const incomingModelKey = JSON.stringify(props.models)
   const localPreferenceKey = JSON.stringify(preferences)
-  const syncInputKey = JSON.stringify([props.models, models, props.preferences, preferences])
+  const syncInputKey = JSON.stringify([props.models, models, props.preferences, preferences, props.accountEpoch ?? 0])
   const syncInputs = useRef(syncInputKey)
   const previewInputs = useRef<string>()
   syncInputs.current = syncInputKey

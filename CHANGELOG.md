@@ -5,6 +5,10 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.8.dsh.0.2.2.rc.5 (prepared)
+
+- Preserve `COPILOT_ACCOUNTS_NATIVE_CREDENTIAL_MISMATCH` and canonical row deduplication across `ensureIdentity()` and `refreshIdentity()` so **Manage → Account management** retains its mismatch alert and **Apply selected account to native** recovery control instead of silently hiding recovery, show accurate account-mismatch guidance instead of `"GitHub sign-in failed. Try again."` in the compact Models header, and automatically re-check **Sync models** readiness after switching or applying an account (#540).
+
 ## 0.1.0-alpha.7.dsh.0.2.2.rc.5 (prepared)
 
 - Publish the already-merged `#532` mixed-protocol single-provider support and `#527` settings streamlining via the automated `release.yml` tagger after an immutable tag message mismatch prevented `v0.1.0-alpha.6.dsh.0.2.2.rc.5` from publishing (#532).
