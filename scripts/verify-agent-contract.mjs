@@ -2,11 +2,12 @@ import { access, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateIterationReview } from './iteration-review.mjs'
+import { hasValidSkillFrontmatter } from './reflect.mjs'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 export function verifyReflectionSkillFrontmatter(skillPath, skillText) {
-  if (typeof skillText !== 'string' || !/^---\r?\n[\s\S]*?\bname:\s*\S+[\s\S]*?\bdescription:\s*\S+[\s\S]*?\r?\n---/.test(skillText)) {
+  if (!hasValidSkillFrontmatter(skillText)) {
     throw new Error(`Agent contract: self-reflection harness skill ${skillPath} must have valid YAML frontmatter`)
   }
 }

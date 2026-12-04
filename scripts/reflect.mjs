@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isImportantFile } from './release-policy.mjs'
 
@@ -58,7 +58,61 @@ function assertSafeText(value, field, maxLen, { required = true } = {}) {
 
 function isPathInsideRoot(targetPath, root) {
   const rel = relative(resolve(root), resolve(targetPath))
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+export function hasValidSkillFrontmatter(text) {
+  if (typeof text !== 'string') return false
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
+  if (!match) return false
+  const block = match[1]
+  return /^name:\s*\S+/m.test(block) && /^description:\s*\S+/m.test(block)
+}
+
+function truncateUtf8Bytes(text, maxBytes) {
+  const buf = Buffer.from(text, 'utf8')
+  if (buf.length <= maxBytes) return { excerpt: text, truncated: false }
+  let end = maxBytes
+  // Step backward past UTF-8 continuation bytes (10xxxxxx) to find the last codepoint start.
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1
+  if (end < maxBytes) {
+    // Check whether the lead byte at `end` starts a multi-byte sequence that overflows maxBytes.
+    const lead = buf[end]
+    let seqLen = 1
+    if ((lead & 0xe0) === 0xc0) seqLen = 2
+    else if ((lead & 0xf0) === 0xe0) seqLen = 3
+    else if ((lead & 0xf8) === 0xf0) seqLen = 4
+    if (end + seqLen <= maxBytes) end += seqLen
+  } else if (end > 0) {
+    // buf[maxBytes] starts a new character, so buf[0..maxBytes) ends on a complete codepoint.
+    const prev = end - 1
+    let start = prev
+    while (start > 0 && (buf[start] & 0xc0) === 0x80) start -= 1
+    const lead = buf[start]
+    let seqLen = 1
+    if ((lead & 0xe0) === 0xc0) seqLen = 2
+    else if ((lead & 0xf0) === 0xe0) seqLen = 3
+    else if ((lead & 0xf8) === 0xf0) seqLen = 4
+    if (start + seqLen > maxBytes) end = start
+  }
+  return { excerpt: buf.subarray(0, end).toString('utf8'), truncated: true }
+}
+
+function parsePorcelainStatusPaths(rawStatus) {
+  const tokens = rawStatus.split('\0')
+  const paths = []
+  for (let i = 0; i < tokens.length; i += 1) {
+    const entry = tokens[i]
+    if (!entry) continue
+    const x = entry[0]
+    const y = entry[1]
+    paths.push(entry.slice(3))
+    if (x === 'R' || x === 'C' || y === 'R' || y === 'C') {
+      i += 1
+      if (tokens[i]) paths.push(tokens[i])
+    }
+  }
+  return paths
 }
 
 function assertExternalLedgerPath(ledgerPath, root) {
@@ -92,40 +146,32 @@ export async function buildCriticPacket({
   if (!Number.isInteger(maxDiffBytes) || maxDiffBytes < 1024 || maxDiffBytes > 262_144) {
     throw new Error('Reflection: maxDiffBytes must be an integer between 1024 and 262144.')
   }
-  if (typeof baseRef !== 'string' || !/^[A-Za-z0-9._/@^~-]+$/.test(baseRef)) {
+  if (typeof baseRef !== 'string' || !/^(?!-)(?!.*\.\.)[A-Za-z0-9._/@^~-]+$/.test(baseRef)) {
     throw new Error('Reflection: invalid baseRef.')
   }
   const branch = runGit(root, ['rev-parse', '--abbrev-ref', 'HEAD']).trim()
   const head = runGit(root, ['rev-parse', 'HEAD']).trim()
-  let resolvedBase = baseRef
   try {
-    runGit(root, ['rev-parse', '--verify', `${baseRef}^{commit}`])
+    runGit(root, ['rev-parse', '--verify', '--end-of-options', `${baseRef}^{commit}`])
   } catch {
-    resolvedBase = 'HEAD'
+    throw new Error(`Reflection: baseRef ${JSON.stringify(baseRef)} could not be resolved to a commit.`)
   }
+  const resolvedBase = baseRef
   const changedFilesRaw = resolvedBase === 'HEAD'
-    ? runGit(root, ['status', '--porcelain=v1', '-z'])
-      .split('\0')
-      .filter(Boolean)
-      .map(line => line.slice(3))
-    : runGit(root, ['diff', '--name-only', '-z', `${resolvedBase}...HEAD`])
+    ? parsePorcelainStatusPaths(runGit(root, ['status', '--porcelain=v1', '-z']))
+    : runGit(root, ['diff', '--name-only', '-z', '--end-of-options', `${resolvedBase}...HEAD`])
       .split('\0')
       .filter(Boolean)
   const changedFiles = [...new Set(changedFilesRaw.map(file => file.replaceAll('\\', '/')))]
   const importantFiles = changedFiles.filter(file => isImportantFile(file))
   const diffStat = resolvedBase === 'HEAD'
-    ? runGit(root, ['diff', '--stat']).trim()
-    : runGit(root, ['diff', '--stat', `${resolvedBase}...HEAD`]).trim()
+    ? runGit(root, ['diff', '--stat', 'HEAD']).trim()
+    : runGit(root, ['diff', '--stat', '--end-of-options', `${resolvedBase}...HEAD`]).trim()
   const rawDiff = resolvedBase === 'HEAD'
-    ? runGit(root, ['diff', '--unified=3'])
-    : runGit(root, ['diff', '--unified=3', `${resolvedBase}...HEAD`])
+    ? runGit(root, ['diff', '--unified=3', 'HEAD'])
+    : runGit(root, ['diff', '--unified=3', '--end-of-options', `${resolvedBase}...HEAD`])
   const diffBytes = Buffer.byteLength(rawDiff, 'utf8')
-  let diffExcerpt = rawDiff
-  let diffTruncated = false
-  if (diffBytes > maxDiffBytes) {
-    diffExcerpt = Buffer.from(rawDiff, 'utf8').subarray(0, maxDiffBytes).toString('utf8')
-    diffTruncated = true
-  }
+  const { excerpt: diffExcerpt, truncated: diffTruncated } = truncateUtf8Bytes(rawDiff, maxDiffBytes)
   return {
     schemaVersion: 1,
     kind: 'isolated-critic-packet',
@@ -280,7 +326,7 @@ export async function inspectSkillsAndGuideHealth(root = repositoryRoot, agentGu
       try {
         const fileStat = await stat(skillFile)
         const text = await readFile(skillFile, 'utf8')
-        const hasFrontmatter = /^---\r?\n[\s\S]*?\bname:\s*\S+[\s\S]*?\bdescription:\s*\S+[\s\S]*?\r?\n---/.test(text)
+        const hasFrontmatter = hasValidSkillFrontmatter(text)
         skills.push({
           name: entry.name,
           path: `.github/skills/${entry.name}/SKILL.md`,
@@ -409,12 +455,31 @@ export async function summarizeFriction({
   }
 }
 
-function parseFlags(args) {
+const ALLOWED_FLAGS = Object.freeze({
+  'critic-packet': new Set(['base', 'max-diff-bytes']),
+  record: new Set(['ledger', 'category', 'task', 'summary', 'root-cause', 'resolution', 'evidence']),
+  summarize: new Set(['ledger', 'window-days']),
+})
+
+function parseStrictNonNegativeInt(raw, flagName) {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
+    throw new Error(`Reflection: --${flagName} must be a non-negative integer.`)
+  }
+  return Number(raw)
+}
+
+function parseFlags(args, allowed) {
   const flags = {}
   for (let i = 0; i < args.length; i += 1) {
     const token = args[i]
     if (!token.startsWith('--')) throw new Error(`Reflection: unexpected positional argument ${JSON.stringify(token)}.`)
     const key = token.slice(2)
+    if (!allowed.has(key)) {
+      throw new Error(`Reflection: unknown flag --${key}. Allowed: ${[...allowed].map(k => `--${k}`).join(', ')}`)
+    }
+    if (Object.hasOwn(flags, key)) {
+      throw new Error(`Reflection: duplicate flag --${key}.`)
+    }
     const value = args[i + 1]
     if (value === undefined || value.startsWith('--')) {
       throw new Error(`Reflection: flag --${key} requires a value.`)
@@ -430,13 +495,18 @@ export async function reflectMain(args, root = repositoryRoot) {
   const rest = args.filter(arg => arg !== '--json')
   const [subcommand, ...flagArgs] = rest
   try {
-    const flags = parseFlags(flagArgs)
+    if (!Object.hasOwn(ALLOWED_FLAGS, subcommand)) {
+      throw new Error('Usage: node scripts/agent.mjs reflect critic-packet [--base REF] [--max-diff-bytes N] [--json] | record --ledger FILE --category CAT --summary TEXT [--task TASK] [--root-cause CAUSE] [--resolution TEXT] [--evidence REF] [--json] | summarize --ledger FILE [--window-days N] [--json]')
+    }
+    const flags = parseFlags(flagArgs, ALLOWED_FLAGS[subcommand])
     let result
     if (subcommand === 'critic-packet') {
       result = await buildCriticPacket({
         root,
         baseRef: flags.base ?? 'origin/main',
-        maxDiffBytes: flags['max-diff-bytes'] ? Number(flags['max-diff-bytes']) : DEFAULT_MAX_DIFF_BYTES,
+        maxDiffBytes: flags['max-diff-bytes'] !== undefined
+          ? parseStrictNonNegativeInt(flags['max-diff-bytes'], 'max-diff-bytes')
+          : DEFAULT_MAX_DIFF_BYTES,
       })
     } else if (subcommand === 'record') {
       result = await recordFriction({
@@ -449,14 +519,14 @@ export async function reflectMain(args, root = repositoryRoot) {
         resolution: flags.resolution ?? null,
         evidence: flags.evidence ?? null,
       })
-    } else if (subcommand === 'summarize') {
+    } else {
       result = await summarizeFriction({
         root,
         ledgerPath: flags.ledger,
-        windowDays: flags['window-days'] !== undefined ? Number(flags['window-days']) : 7,
+        windowDays: flags['window-days'] !== undefined
+          ? parseStrictNonNegativeInt(flags['window-days'], 'window-days')
+          : 7,
       })
-    } else {
-      throw new Error('Usage: node scripts/agent.mjs reflect critic-packet [--base REF] [--max-diff-bytes N] [--json] | record --ledger FILE --category CAT --summary TEXT [--task TASK] [--root-cause CAUSE] [--resolution TEXT] [--evidence REF] [--json] | summarize --ledger FILE [--window-days N] [--json]')
     }
     console.log(JSON.stringify(result, null, 2))
     return 0

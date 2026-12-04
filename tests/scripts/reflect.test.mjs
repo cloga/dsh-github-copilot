@@ -7,6 +7,7 @@ import test from 'node:test'
 import { repositoryRoot } from '../../scripts/agent.mjs'
 import {
   buildCriticPacket,
+  hasValidSkillFrontmatter,
   inspectSkillsAndGuideHealth,
   recommendPromotion,
   recordFriction,
@@ -41,6 +42,33 @@ test('buildCriticPacket extracts isolated diff, important files, and truncation 
     assert.equal(packet.criticContract.isolatedReadOnlyContext, true)
     assert.equal(packet.criticContract.excludeWorkerRationale, true)
     assert.deepEqual(packet.criticContract.verdictValues, ['PASS', 'BLOCK'])
+
+    // Multi-byte UTF-8 truncation must stay <= maxDiffBytes and never emit replacement chars.
+    await writeFile(join(root, 'README.md'), `${'中'.repeat(1000)}\n`)
+    git('add', 'README.md')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'utf8')
+    const utf8Packet = await buildCriticPacket({ root, baseRef: 'main', maxDiffBytes: 1025 })
+    assert.equal(utf8Packet.diffTruncated, true)
+    assert.ok(Buffer.byteLength(utf8Packet.diffExcerpt, 'utf8') <= 1025)
+    assert.ok(!utf8Packet.diffExcerpt.includes('\uFFFD'))
+
+    // HEAD mode includes staged changes and preserves both rename paths cleanly.
+    await writeFile(join(root, 'src', 'staged.ts'), 'export const staged = true\n')
+    git('add', 'src/staged.ts')
+    git('mv', 'src/index.ts', 'src/moved.ts')
+    const headPacket = await buildCriticPacket({ root, baseRef: 'HEAD' })
+    assert.ok(headPacket.changedFiles.includes('src/staged.ts'))
+    assert.ok(headPacket.changedFiles.includes('src/moved.ts'))
+    assert.ok(headPacket.changedFiles.includes('src/index.ts'))
+    assert.ok(headPacket.importantFiles.includes('src/staged.ts'))
+    assert.ok(headPacket.importantFiles.includes('src/index.ts'))
+    assert.ok(headPacket.diffBytes > 0)
+    assert.match(headPacket.diffStat, /staged\.ts/)
+
+    // Invalid / flag-like / unresolvable baseRef must throw instead of silently falling back to HEAD.
+    await assert.rejects(buildCriticPacket({ root, baseRef: '--no-index' }), /invalid baseRef/)
+    await assert.rejects(buildCriticPacket({ root, baseRef: 'main..HEAD' }), /invalid baseRef/)
+    await assert.rejects(buildCriticPacket({ root, baseRef: 'origin/nonexistent' }), /could not be resolved/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -55,6 +83,15 @@ test('recordFriction enforces external ledger location, secret redaction, and st
         ledgerPath: join(repositoryRoot, 'tmp-friction.jsonl'),
         category: 'ci-failure',
         summary: 'Must not write inside checkout',
+      }),
+      /outside the repository checkout/,
+    )
+    await assert.rejects(
+      recordFriction({
+        root: repositoryRoot,
+        ledgerPath: join(repositoryRoot, '..ledger.jsonl'),
+        category: 'ci-failure',
+        summary: 'Dot-dot prefix file inside checkout must also be rejected',
       }),
       /outside the repository checkout/,
     )
@@ -221,6 +258,23 @@ test('agent.mjs reflect CLI supports critic-packet, record, summarize and reject
     ], { cwd: repositoryRoot, encoding: 'utf8', timeout: 10_000 })
     assert.equal(bad.status, 2)
     assert.equal(JSON.parse(bad.stdout).ok, false)
+
+    const unknownFlag = spawnSync(process.execPath, [
+      'scripts/agent.mjs', 'reflect', 'record',
+      '--ledger', ledgerPath, '--category', 'ci-failure', '--rootCause', 'harness-gap', '--summary', 'typo', '--json',
+    ], { cwd: repositoryRoot, encoding: 'utf8', timeout: 10_000 })
+    assert.equal(unknownFlag.status, 2)
+    assert.match(JSON.parse(unknownFlag.stdout).error, /unknown flag --rootCause/)
+
+    const emptyWindow = spawnSync(process.execPath, [
+      'scripts/agent.mjs', 'reflect', 'summarize',
+      '--ledger', ledgerPath, '--window-days', '', '--json',
+    ], { cwd: repositoryRoot, encoding: 'utf8', timeout: 10_000 })
+    assert.equal(emptyWindow.status, 2)
+    assert.match(JSON.parse(emptyWindow.stdout).error, /--window-days must be a non-negative integer/)
+
+    assert.equal(hasValidSkillFrontmatter('---\ndescription: Reversed order\nname: ok-skill\n---\nBody\n'), true)
+    assert.equal(hasValidSkillFrontmatter('---\nname: missing-desc\n---\nBody has description: fake\n---\n'), false)
   } finally {
     await rm(externalDir, { recursive: true, force: true })
   }
