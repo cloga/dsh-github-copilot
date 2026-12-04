@@ -85,7 +85,10 @@ describe('planNativeModelSync', () => {
 
     it('preserves a supported configured route API with protocol dispatch disclosure and blocks unsupported route APIs', () => {
       const input = {
-        accountModels: [accountModel('known'), { ...accountModel('gemini-4-neon'), api: 'openai-completions' }],
+        accountModels: [
+          accountModel('known'),
+          { ...accountModel('gemini-4-neon'), api: 'openai-completions' as const },
+        ],
         models: [{ id: 'known' }, { id: 'gemini-4-neon' }],
         nativeCatalog: [{ id: 'known', api: 'openai-responses' }],
       }

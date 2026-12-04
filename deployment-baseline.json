@@ -1811,11 +1811,11 @@
         },
         {
           "file": "tests/native-model-sync.spec.ts",
-          "name": "blocks missing IDs when account protocols are mixed or existing native APIs conflict"
+          "name": "selects a deterministic primary route API and discloses protocol-dispatched models when protocols are mixed"
         },
         {
           "file": "tests/native-model-sync.spec.ts",
-          "name": "preserves a matching configured route API and blocks a conflicting one"
+          "name": "preserves a supported configured route API with protocol dispatch disclosure and blocks unsupported route APIs"
         },
         {
           "file": "tests/native-model-sync.spec.ts",
@@ -1859,7 +1859,11 @@
         },
         {
           "file": "tests/authorization-controller.spec.ts",
-          "name": "blocks route API updates for mixed or conflicting protocols without changing settings"
+          "name": "allows mixed-protocol sync with protocol dispatch disclosure and blocks unsupported route APIs"
+        },
+        {
+          "file": "tests/native-copilot-protocol-dispatch.spec.ts",
+          "name": "dispatches mismatched-protocol models (openai-completions & anthropic-messages) via published PiAiAdapter"
         },
         {
           "file": "tests/authorization-controller.spec.ts",
