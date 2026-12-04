@@ -498,7 +498,7 @@ describe('GitHubCopilotAuthorizationController', () => {
       ] } },
     })
   })
-  it('blocks route API updates for mixed or conflicting protocols without changing settings', async () => {
+  it('allows mixed-protocol sync with protocol dispatch disclosure and blocks unsupported route APIs', async () => {
     nativeSyncCatalog.models = [{ id: 'known-model', api: 'openai-responses' }]
     const mixed = runtime({
       configured: true,
@@ -506,13 +506,26 @@ describe('GitHubCopilotAuthorizationController', () => {
       providerProfile: {},
     })
     await expect(mixed.controller.prepareNativeModelSync()).resolves.toMatchObject({
-      state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_UNPROVEN',
+      state: 'ready',
+      routeApiChange: 'openai-responses',
+      protocolDispatchedIds: ['future-model'],
     })
     expect(mixed.mutate).not.toHaveBeenCalled()
 
+    const preserved = runtime({
+      configured: true,
+      nativeSyncModels: [syncModel('known-model'), syncMessagesModel('future-model')],
+      providerProfile: { api: 'openai-responses' },
+    })
+    await expect(preserved.controller.prepareNativeModelSync()).resolves.toMatchObject({
+      state: 'ready',
+      protocolDispatchedIds: ['future-model'],
+    })
+    expect(preserved.mutate).not.toHaveBeenCalled()
+
     const conflict = runtime({
       configured: true, nativeSyncModels: [syncModel('known-model'), syncModel('future-model')],
-      providerProfile: { api: 'anthropic-messages' },
+      providerProfile: { api: 'unsupported-wire' },
     })
     await expect(conflict.controller.prepareNativeModelSync()).resolves.toMatchObject({
       state: 'blocked', code: 'NATIVE_MODEL_SYNC_ROUTE_API_CONFLICT',

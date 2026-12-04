@@ -5,6 +5,10 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.6.dsh.0.2.2.rc.5 (prepared)
+
+- Support mixed-protocol GitHub Copilot models (such as `gemini-4-neon` on `openai-completions` or Claude on `anthropic-messages`) under the single native `github-copilot` provider when a route-wide `api` is configured: `Sync models` now allows mixed-protocol enabled sets with explicit protocol-bridge disclosure (`protocolDispatchedIds`), and `installNativeCopilotProtocolDispatch` dispatches mismatched-protocol calls via the public `llm/stream` waterfall through the published `PiAiAdapter` and canonical OAuth grant (#532).
+
 ## 0.1.0-alpha.5.dsh.0.2.2.rc.5 (prepared)
 
 - Streamline the plugin settings page by hiding retired managed-route (`github-copilot-preview`) and internal cache duration fields in `Config` (preserving schema validation, defaults, and existing stored settings) and moving the **Copilot search model** control into **Models → GitHub Copilot → Manage** (#527).

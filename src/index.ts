@@ -18,6 +18,7 @@ import GitHubCopilotAuthorizationController from './authorization-controller.ts'
 import previewPlugin from './preview-route.ts'
 import { installAutoReviewSampling } from './auto-review-sampling.ts'
 import { installNativeCopilotHeaders } from './native-copilot-headers.ts'
+import { installNativeCopilotProtocolDispatch } from './native-copilot-protocol-dispatch.ts'
 import { createNativeCopilotSearch, NativeCopilotSearchController } from './native-copilot-search.ts'
 export {
   COPILOT_HOSTED_SEARCH_PROVIDER_ID,
@@ -74,6 +75,7 @@ export type {
 export function apply(ctx: Context, config: LiveInlineConfig): void {
   ctx.effect(() => installAutoReviewSampling(ctx))
   ctx.effect(() => installNativeCopilotHeaders(ctx))
+  ctx.effect(() => installNativeCopilotProtocolDispatch(ctx))
   ctx.inject(['web', 'llm', 'settings', 'credentials', 'loader', 'pluginPackages'], scope => {
     const provider = createNativeCopilotSearch(scope)
     new NativeCopilotSearchController(scope, provider)

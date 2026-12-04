@@ -64,15 +64,15 @@ node scripts/select-core-release.mjs 0.2.2-rc.5
 精确兼容版本发布且通过验证后，在空目录下载原始制品并校验：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.6.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 例如安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.6.dsh.0.2.2.rc.5.tgz
 ```
 
 请明确选择目标 profile，然后：
@@ -100,11 +100,16 @@ dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/release
 交由原生解析，不再复制或认证账号元数据中的能力。
 账号输入上限、图像格式或推理元数据的差异不再成为排除模型的条件。
 原生目录未收录的 ID 只做提示，不会跳过；如果原生无法解析某个模型的协议，
-原生设置校验可能拒绝整次更新。如果启用 ID 不在原生目录且尚未配置 route API，
-只有所有启用账号模型都具有相同且已验证的协议、并且目录中匹配的原生模型协议一致时，
-预览才会建议设置 provider 级 API。预览会说明它影响整条路由，而非仅影响缺失 ID。
-已有 route API 不会被覆盖；协议混合、证据缺失或冲突时会阻止同步。模型列表及获准的
-API 变更会在同一次 Settings CAS 中写入并分别读回。原生校验仍是最终依据；失败或结果
+原生设置校验可能拒绝整次更新。如果启用 ID 不在原生目录且尚未配置 route API，预览会基于已验证账号协议建议设置
+provider 级 API（多协议混用时按启用数量最多的已验证协议确定）。已有的受支持
+route API 不会被覆盖；不支持的 route API 或缺少账号元数据时仍会阻止同步。
+当启用模型包含与原生 route API 不同的协议时（例如在 `api: openai-responses` 路由下
+同时启用走 `openai-completions` 的 `gemini-4-neon`），预览会明确列出这些模型 ID；
+在插件加载期间，插件通过公开的 `llm/stream` waterfall 钩子复用已发布的 `PiAiAdapter`
+与同一份原生 Copilot OAuth 凭据，按每个模型的已验证协议分派请求，界面仍保持唯一的
+`github-copilot` provider。与路由协议一致的模型继续直接走原生路径。卸载或停用插件后，
+该底层协议桥接会随之移除，留在单协议原生路由下的异协议模型将无法正常调用，需重新同步或调整。
+模型列表及获准的 API 变更会在同一次 Settings CAS 中写入并分别读回。原生校验仍是最终依据；失败或结果
 不确定时不会报告成功，请检查已保存设置后再重试。
 **同步会用原生定义替换已有的模型自定义参数，包括单次请求输出默认值。**
 确认前请检查更新和移除项。其他路线级设置保持不变。这只是模型列表选择，不代表供应商

@@ -77,15 +77,15 @@ After the exact compatible release is available and verified, download its
 original asset and checksum in an empty directory:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.6.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 For the `web` profile, install the same Release asset:
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.5.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.5.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.6.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.6.dsh.0.2.2.rc.5.tgz
 ```
 
 Choose the intended profile explicitly. Then:
@@ -120,12 +120,20 @@ image support and reasoning controls are resolved by the native adapter,
 not copied or certified from account metadata. Differences
 in account input limits, image formats or reasoning metadata no longer exclude
 a model from this submission. IDs absent from the native catalog are advisory,
-not skipped. If an enabled ID is absent and no route API is configured, the
-preview may propose a provider-wide API only when all enabled account models
-share the same verified protocol and every matching native catalog entry agrees.
-The preview explains that this API applies to the whole route, not just missing
-IDs. Existing route APIs are never overwritten; mixed, incomplete or conflicting
-evidence blocks the sync. The model list and an authorized API change are written
+not skipped. If an enabled ID is absent and no route API is configured, the preview proposes
+a verified provider-wide API (using the dominant verified protocol when enabled
+models span multiple protocols). Existing supported route APIs are never
+overwritten; unsupported route APIs or missing account metadata block the sync.
+When enabled models include protocols that differ from the native route API
+(for example, `gemini-4-neon` on `openai-completions` alongside
+`openai-responses` models), the preview lists those IDs explicitly and—while the
+plugin is loaded—dispatches their `llm/stream` calls through the published
+`PiAiAdapter` and canonical Copilot OAuth grant using each model's verified
+Copilot protocol, keeping a single `github-copilot` provider in the UI. Models
+whose protocol matches the native route API continue through native `llm-pi-ai`
+unchanged. Unloading or uninstalling the plugin removes this protocol bridge, so
+mismatched-protocol entries left under a single native route API will fail until
+re-synced or updated. The model list and an authorized API change are written
 together with Settings CAS and read back. Native validation remains authoritative;
 a rejected or uncertain write is not reported as successful. Check the saved
 settings before trying again.

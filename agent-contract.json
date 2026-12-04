@@ -84,7 +84,7 @@
         },
         {
           "id": "native-model-sync",
-          "title": "Native model sync preview, apply/readback, and route-API conflict diagnostics",
+          "title": "Native model sync preview, apply/readback, and mixed-protocol disclosure",
           "stage": "4.1",
           "registrations": ["GitHubCopilotAuthorizationController"],
           "owningFiles": [
@@ -92,7 +92,15 @@
             "src/authorization-controller.ts",
             "src/model-preferences-card.ts"
           ],
-          "check": "Sync models preview opens cleanly; non-conflicting enabled sets sync/read back accurately, and mixed-protocol sets against a route-wide api surface an actionable conflict diagnostic without mutating settings."
+          "check": "Sync models preview opens cleanly; enabled sets (including mixed-protocol models such as gemini-4-neon alongside openai-responses models) disclose any protocol-bridged IDs and sync/read back accurately, while unsupported route APIs block without mutating settings."
+        },
+        {
+          "id": "native-protocol-dispatch",
+          "title": "Native single-route mixed-protocol dispatch (#532)",
+          "stage": "4.2",
+          "registrations": ["installNativeCopilotProtocolDispatch"],
+          "owningFiles": ["src/native-copilot-protocol-dispatch.ts"],
+          "check": "An enabled model whose verified Copilot wire protocol differs from providers.github-copilot.api (for example gemini-4-neon on openai-completions under an openai-responses route) replies cleanly under the single native github-copilot provider while matching-protocol models remain native."
         },
         {
           "id": "chat-model-loading-and-switching",

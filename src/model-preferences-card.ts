@@ -385,7 +385,18 @@ export function GitHubCopilotModelPreferencesPanel(props: {
       syncPreview.routeApiChange === undefined ? null : createElement('p', {
         role: 'note', 'data-dsh-github-copilot-native-model-sync-route-api': true,
         style: { ...nativeCaptionStyle, margin: 0 },
-      }, `Set the provider-wide API from unset to ${syncPreview.routeApiChange}. This applies to every synced model; account metadata and matching native catalog entries agree.`),
+      }, syncPreview.protocolDispatchedIds?.length
+        ? `Set the provider-wide API from unset to ${syncPreview.routeApiChange}. Models with another verified protocol will be dispatched by this plugin while loaded.`
+        : `Set the provider-wide API from unset to ${syncPreview.routeApiChange}. This applies to every synced model; account metadata and matching native catalog entries agree.`),
+      !syncPreview.protocolDispatchedIds?.length ? null : createElement('div', {
+        role: 'note', 'data-dsh-github-copilot-native-model-sync-protocol-dispatch': true,
+        style: { ...nativeCaptionStyle, margin: 0 },
+      },
+      createElement('strong', null, 'Models dispatched via plugin protocol bridge'),
+      createElement('p', { style: { margin: '4px 0' } },
+        'These models use a different verified Copilot wire protocol than the native route API. They are served through this plugin while loaded and will not work on the native route if this plugin is unloaded or uninstalled.'),
+      createElement('ul', null, ...syncPreview.protocolDispatchedIds.map(id =>
+        createElement('li', { key: id }, createElement('code', null, id))))),
       createElement('p', { style: { ...nativeCaptionStyle, margin: 0 } },
         `${syncPreview.syncableCount} of ${syncPreview.enabledCount} enabled model IDs will be submitted; `
         + `${syncPreview.addedIds.length} added, ${syncPreview.updatedIds.length} updated, `

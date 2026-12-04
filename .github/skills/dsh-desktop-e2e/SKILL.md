@@ -140,10 +140,10 @@ acceptance.
      native replies display `Account` attribution.
    - `model-discovery-and-preferences`: Account model catalog loads cleanly in
      Models Manage with accurate enabled/excluded preference counts.
-   - `native-model-sync`: `Sync models` preview opens cleanly; non-conflicting
-     enabled sets sync and read back accurately, while mixed-protocol enabled
-     sets against a route-wide `api` surface an actionable conflict diagnostic
-     without mutating settings.
+   - `native-model-sync`: `Sync models` preview opens cleanly; enabled sets
+     (including mixed-protocol models such as `gemini-4-neon` alongside
+     `openai-responses` models) disclose protocol-bridged IDs and sync/read back
+     accurately, while unsupported route APIs block without mutating settings.
    - `copilot-credits-and-usage-separation`: Copilot account quota (`Credits`)
      renders cleanly and remains distinct from DSH native token Usage.
    - `context-evidence-quiet-normal`: Ordinary completed turns stay quiet on
@@ -156,6 +156,11 @@ acceptance.
      with a minimal reply, and the prior selection is restored if needed.
    - `native-request-headers`: Synced ID-only models (including IDs outside
      pi-ai's static catalog) succeed with zero `#512` missing-header errors.
+   - `native-protocol-dispatch`: Synced models whose verified Copilot wire
+     protocol differs from `providers.github-copilot.api` (e.g., `gemini-4-neon`
+     on `openai-completions` under an `openai-responses` route) succeed under
+     the single native `github-copilot` provider without breaking
+     matching-protocol models.
    - `native-chat-and-thinking`: Native `github-copilot` ordinary text reply and
      Thinking / reasoning output (when advertised by the selected model).
    - `tool-calling`: Bounded tool execution on native `github-copilot` without
