@@ -159,7 +159,7 @@ export async function buildCriticPacket({
   const resolvedBase = baseRef
   const changedFilesRaw = resolvedBase === 'HEAD'
     ? parsePorcelainStatusPaths(runGit(root, ['status', '--porcelain=v1', '-z']))
-    : runGit(root, ['diff', '--name-only', '-z', '--end-of-options', `${resolvedBase}...HEAD`])
+    : runGit(root, ['diff', '--name-only', '-z', '--no-renames', '--end-of-options', `${resolvedBase}...HEAD`])
       .split('\0')
       .filter(Boolean)
   const changedFiles = [...new Set(changedFilesRaw.map(file => file.replaceAll('\\', '/')))]

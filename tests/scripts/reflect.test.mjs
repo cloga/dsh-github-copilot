@@ -69,6 +69,16 @@ test('buildCriticPacket extracts isolated diff, important files, and truncation 
     await assert.rejects(buildCriticPacket({ root, baseRef: '--no-index' }), /invalid baseRef/)
     await assert.rejects(buildCriticPacket({ root, baseRef: 'main..HEAD' }), /invalid baseRef/)
     await assert.rejects(buildCriticPacket({ root, baseRef: 'origin/nonexistent' }), /could not be resolved/)
+
+    // Committed rename out of src/ must still classify the original src/ path as important in branch-diff mode.
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'rename-and-stage')
+    git('mv', 'src/moved.ts', 'moved.md')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'move-out-of-src')
+    const movedOutPacket = await buildCriticPacket({ root, baseRef: 'HEAD~1' })
+    assert.ok(movedOutPacket.changedFiles.includes('src/moved.ts'))
+    assert.ok(movedOutPacket.changedFiles.includes('moved.md'))
+    assert.ok(movedOutPacket.importantFiles.includes('src/moved.ts'))
+    assert.equal(movedOutPacket.deliveryClassificationHint, 'plugin-update-or-release-check')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
