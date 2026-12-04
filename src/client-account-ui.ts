@@ -592,7 +592,7 @@ export function GitHubCopilotPreviewFooter(props: GitHubCopilotPreviewFooterProp
 }
 
 type AccountSurfaceKind = 'provider' | 'footer' | 'settings'
-interface AccountSurfaceSeat { readonly kind: AccountSurfaceKind; active: boolean }
+export interface AccountSurfaceSeat { readonly kind: AccountSurfaceKind; active: boolean }
 type AccountController = ReturnType<typeof createCompactAccount>
 type AccountSurfaceOwner = { readonly token: symbol; readonly account: AccountController }
 interface AccountSurfaceLease { readonly seat: AccountSurfaceSeat; readonly remote: GitHubCopilotPreviewFooterProps['remote'] }

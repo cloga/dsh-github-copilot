@@ -9,6 +9,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { createElement, useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import type { ProviderCardExtrasOwnerProps, SettingsSectionOwnerProps } from './dsh-supported-types.ts'
+import { nativeCaptionStyle } from './native-settings-style.ts'
+import {
+  GITHUB_COPILOT_PROVIDER_ID,
+  GITHUB_COPILOT_PREVIEW_PROVIDER_ID,
+} from './copilot-identity.ts'
 import githubCopilotRemote from './remote.ts'
 import {
   activeAuthorizationNotice,
@@ -42,6 +47,7 @@ import {
   isGitHubCopilotAccountRow,
   isLocaleReader,
 } from './client-account-ui.ts'
+import type { AccountSurfaceSeat } from './client-account-ui.ts'
 export {
   createAccountSurfaces,
   GitHubCopilotAccountModelsPanel,
