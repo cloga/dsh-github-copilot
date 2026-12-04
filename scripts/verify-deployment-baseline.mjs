@@ -387,10 +387,9 @@ assert(!/github-copilot-(?:original-web|web-delegate|routed-web)/u.test(overlay)
 const metadata = manifest.capabilities?.find(capability => capability.id === 'account-driven-provider-metadata')
 const autoIntent = manifest.capabilities?.find(capability => capability.id === 'managed-copilot-auto-intent-continuity')
 assert(autoIntent?.required === true
-  && autoIntent.activation === 'historical-projection-compatibility-only'
-  && autoIntent.sourceMarkers.some(item => item.file === 'src/auto-model-intent.ts')
-  && autoIntent.tests.some(item => item.file === 'tests/auto-model-intent.spec.ts'),
-  'retired Auto intent must retain historical projection compatibility evidence')
+  && autoIntent.activation === 'retired-removed'
+  && autoIntent.sourceMarkers.some(item => item.file === 'docs/automatic-model-routing.md'),
+  'retired Auto intent must record explicit removal while retaining historical documentation')
 assert(!/installAutoModelRouting|installParentModelFollow/u.test(hostEntry)
   && !(await read('src/preview-route.ts')).includes('installAutoModelRouting')
   && !clientEntry.includes('installAutoModelPresentation'),
@@ -518,7 +517,7 @@ assert(alpha016Core?.tag === 'dsh-v0.1.6-alpha.1'
   && alpha016Core.resolvedProfileDiagnostics === 'plugin-owned-empty-modelErrors'
   && JSON.stringify(alpha016Core.runtimeTests) === JSON.stringify([
     'tests/preview-route.spec.ts', 'tests/published-core.spec.ts', 'tests/single-route.spec.ts',
-    'tests/search-routing.spec.ts', 'tests/routed-web.spec.ts', 'tests/deepseek-search-fallback.spec.ts',
+    'tests/search-routing.spec.ts', 'tests/routed-web.spec.ts',
     'tests/tool-schema-compat.spec.ts', 'tests/fixtures/session-context-core.fixture.ts',
     'tests/fixtures/remote-core.fixture.ts',
   ]), '0.1.6-alpha.1 must declare exact lifecycle, MCP, PTC, sandbox, attachment, Team and source-runtime evidence')
@@ -662,7 +661,6 @@ const guardedSources = [
   'src/search-routing.ts',
   'src/routed-web.ts',
   'src/web-delegate.ts',
-  'src/deepseek-search-fallback.ts',
   'src/search-backend.ts',
   'scripts/check-search-composition.mjs',
   'package.json',
