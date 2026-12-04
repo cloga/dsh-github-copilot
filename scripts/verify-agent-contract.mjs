@@ -248,7 +248,7 @@ export async function verifyAgentContract(root = repositoryRoot) {
     && contract.tasks.accounts?.loginEnvironmentBoundary?.includes('GHES and Enterprise quota remain unsupported')
     && agentGuide.includes('Login environments (#424)'),
   'login environments must preserve native OAuth, strict tenant hosts and explicit unsupported boundaries')
-  require(contract.tasks.autointent?.read?.includes('src/auto-model-intent.ts')
+  require(contract.tasks.autointent?.read?.includes('docs/automatic-model-routing.md')
     && contract.tasks.autointent?.tests?.includes('tests/fixtures/session-context-core.fixture.ts')
     && contract.tasks.autointent?.risk?.includes('No Core projection replacement'),
   'Auto intent continuity must preserve public projection ownership and exact-source regression evidence')

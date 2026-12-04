@@ -904,7 +904,7 @@ test('agent contract references actual files and verification gates', async () =
   assert.ok(continuation.read.includes('docs/account-management-experience.md'))
   assert.ok(continuation.tests.includes('tests/session-continuation-ui.spec.ts'))
   const autointent = await planTask('autointent')
-  assert.ok(autointent.read.includes('src/auto-model-intent.ts'))
+  assert.ok(autointent.read.includes('docs/automatic-model-routing.md'))
   assert.ok(autointent.tests.includes('tests/fixtures/session-context-core.fixture.ts'))
   assert.ok(autointent.risk.includes('No Core projection replacement'))
   const autorouting = await planTask('autorouting')
