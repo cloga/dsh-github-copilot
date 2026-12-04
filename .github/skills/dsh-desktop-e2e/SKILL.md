@@ -124,19 +124,51 @@ Start Stage 3 only after Stage 2 dual-channel publication is verified and
 
 Start Stage 4 only after Stage 3 confirms the exact plugin version is loaded.
 
-1. **Read-only UI and health checks** (always run in Stage 4):
-   - Loaded plugin version matches target; zero startup or peer-conflict errors.
-   - Models card displays GitHub Copilot account status and discovered models.
-   - Copilot account quota (Usage/Credits) renders cleanly and remains distinct
-     from DSH native token Usage.
-2. **Live model capability checks** (run when `allowLiveModelVerification` is
-   `true`, inside a fresh temporary test session with bounded, minimal calls):
-   - Native `github-copilot` ordinary text reply.
-   - Thinking / reasoning support (when advertised by the selected model).
-   - Tool calling.
-   - Native subagent model selection and child invocation.
-   - Applicable native hosted search or native model sync preview (without
-     mutating unrelated user settings or history).
+**Capability-driven verification rule**: Always read
+`agent-contract.json` (`acceptance.postInstallVerification.capabilities`) at the
+start of Stage 4 and execute every listed capability for the authorized stage.
+Repository CI (`scripts/verify-agent-contract.mjs`) enforces that every new
+runtime registration in `src/index.ts` is added to that registry and referenced
+here, so future plugin capabilities are automatically included in post-install
+acceptance.
+
+1. **Read-only UI, health, and plugin model-loading checks (`stage: "4.1"`, always run in Stage 4)**:
+   - `runtime-load-and-peers`: Loaded plugin version matches target; zero
+     startup or peer-conflict errors.
+   - `account-status-and-attribution`: Models provider card shows signed-in
+     status and account switch dropdown without unauthorized OAuth; completed
+     native replies display `Account` attribution.
+   - `model-discovery-and-preferences`: Account model catalog loads cleanly in
+     Models Manage with accurate enabled/excluded preference counts.
+   - `native-model-sync`: `Sync models` preview opens cleanly; non-conflicting
+     enabled sets sync and read back accurately, while mixed-protocol enabled
+     sets against a route-wide `api` surface an actionable conflict diagnostic
+     without mutating settings.
+   - `copilot-credits-and-usage-separation`: Copilot account quota (`Credits`)
+     renders cleanly and remains distinct from DSH native token Usage.
+   - `context-evidence-quiet-normal`: Ordinary completed turns stay quiet on
+     context-incident notices with no false-positive banners.
+2. **Live model capability and feature checks (`stage: "4.2"`, run when
+   `allowLiveModelVerification` is `true`, inside a fresh temporary test session
+   with bounded, minimal calls)**:
+   - `chat-model-loading-and-switching`: Chat model picker lists the configured
+     `github-copilot` models, switching to another configured model takes effect
+     with a minimal reply, and the prior selection is restored if needed.
+   - `native-request-headers`: Synced ID-only models (including IDs outside
+     pi-ai's static catalog) succeed with zero `#512` missing-header errors.
+   - `native-chat-and-thinking`: Native `github-copilot` ordinary text reply and
+     Thinking / reasoning output (when advertised by the selected model).
+   - `tool-calling`: Bounded tool execution on native `github-copilot` without
+     schema escalation errors.
+   - `native-subagent`: Native subagent model selection and bounded child
+     invocation.
+   - `auto-review-sampling`: When Auto Review is active on a `github-copilot`
+     Responses model, reviewer evaluation succeeds without unsupported
+     `temperature` errors while ordinary Chat stays unchanged (never mutate
+     unrelated permission settings).
+   - `hosted-search`: `Copilot search model` renders and saves cleanly via CAS;
+     when `github-copilot-hosted` is configured, a bounded hosted search query
+     returns grounded results (never mutate unrelated search provider settings).
 3. **Stepwise diagnosis and bounded self-repair loop**:
    - On any Stage 3 or Stage 4 failure, collect sanitized diagnostics (logs, UI
      state, peer resolution, exact failing behavior) and diagnose root cause

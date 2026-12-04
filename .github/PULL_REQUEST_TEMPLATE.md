@@ -52,6 +52,7 @@ Documentation-only PRs may explain their impact without filling these fields. --
 - [ ] No second general adapter/catalog, credential store, gateway or sandbox owner.
 - [ ] Credential payloads stay Host-only; no real grant, device code or sensitive response appears in fixtures, logs, screenshots or this PR.
 - [ ] Both READMEs, Agent contract, baseline and tests match changed behavior.
+- [ ] Any new runtime capability registered in `src/index.ts` is added to `agent-contract.json` (`acceptance.postInstallVerification`) and `.github/skills/dsh-desktop-e2e/SKILL.md`.
 - [ ] Release metadata and URLs stay aligned if version changed.
 - [ ] Attribution names the actual tool (`Assisted-by: DeepSeek Harness (DSH)` for DSH); no copied vendor bot or fabricated Co-authored-by identity.
 
