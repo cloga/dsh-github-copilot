@@ -129,6 +129,52 @@ describe('GitHub Copilot credential adapter', () => {
       expect(observeCopilotNativeRefresh(ctx, 'unrelated')).toBeUndefined()
     },
   )
+  it('allows distinct plugin listeners to observe one certified refresh while still rejecting duplicate notifications per listener', async () => {
+    const ctx = new Context()
+    const key = GITHUB_COPILOT_CREDENTIAL_KEY
+    const next: Credential = { type: 'oauth', refresh: 'synthetic', access: 'rotated', expires: Date.now() + 60_000 }
+    const listenerA = Symbol('listener-a')
+    const listenerB = Symbol('listener-b')
+    let observedA: Promise<boolean> | undefined
+    let observedB: Promise<boolean> | undefined
+    let duplicateA: Promise<boolean> | undefined
+    const service = {
+      readRecord: async () => undefined, listRecords: async () => [], deleteRecord: async () => undefined,
+      modifyRecord: async (_key: string, mutate: (value: undefined) => Promise<unknown>) => {
+        const record = await mutate(undefined)
+        observedA = observeCopilotNativeRefresh(ctx, key, undefined, listenerA)
+        observedB = observeCopilotNativeRefresh(ctx, key, undefined, listenerB)
+        return record
+      },
+    }
+    ctx.get = ((name: string) => name === 'credentials' ? service : undefined) as typeof ctx.get
+    await certifyCopilotNativeRefresh(next, next, async grant => ({
+      apiKey: grant.access, baseUrl: 'https://api.individual.githubcopilot.com',
+    }))
+    await createGitHubCopilotCredentialStore(ctx).modify('github-copilot', async () => next)
+    expect(await observedA).toBe(true)
+    expect(await observedB).toBe(true)
+
+    // Duplicate notification to the same listener still invalidates the write.
+    const dupService = {
+      ...service,
+      modifyRecord: async (_key: string, mutate: (value: undefined) => Promise<unknown>) => {
+        const record = await mutate(undefined)
+        observedA = observeCopilotNativeRefresh(ctx, key, undefined, listenerA)
+        duplicateA = observeCopilotNativeRefresh(ctx, key, undefined, listenerA)
+        observedB = observeCopilotNativeRefresh(ctx, key, undefined, listenerB)
+        return record
+      },
+    }
+    ctx.get = ((name: string) => name === 'credentials' ? dupService : undefined) as typeof ctx.get
+    await certifyCopilotNativeRefresh(next, next, async grant => ({
+      apiKey: grant.access, baseUrl: 'https://api.individual.githubcopilot.com',
+    }))
+    await createGitHubCopilotCredentialStore(ctx).modify('github-copilot', async () => next)
+    expect(await observedA).toBe(false)
+    expect(duplicateA).toBeUndefined()
+    expect(observedB).toBeUndefined()
+  })
   it.each(['account-changed', 'endpoint-changed', 'entitlements-changed', 'expired', 'auth-mismatch'] as const)(
     'reports only the fixed qualification reason without preserving rejected refreshes (%s)', async reason => {
       const ctx = new Context(), key = GITHUB_COPILOT_CREDENTIAL_KEY

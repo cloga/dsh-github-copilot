@@ -9,12 +9,14 @@ import type { GenerateOptions, LlmFailure, RequestMessage, StreamChunk } from '@
 import { Config as PiAiConfig, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { createModels, defaultProviderAuthContext } from '@earendil-works/pi-ai'
-import type { Provider } from '@earendil-works/pi-ai'
+import type { OAuthAuth, Provider } from '@earendil-works/pi-ai'
 import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
 import type { AccountModelApi, AccountModelDescriptor } from './account-model-catalog.ts'
 import { LLM_PI_AI_SETTINGS_NAMESPACE } from './authorization-controller.ts'
 import type { LiveInlineConfig } from './config.ts'
-import { createGitHubCopilotCredentialStore, trustedGitHubCopilotBaseUrl } from './copilot-auth.ts'
+import {
+  certifyCopilotNativeRefresh, createGitHubCopilotCredentialStore, observeCopilotNativeRefresh, trustedGitHubCopilotBaseUrl,
+} from './copilot-auth.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import { GITHUB_COPILOT_CREDENTIAL_KEY, GITHUB_COPILOT_PROVIDER_ID } from './copilot-identity.ts'
 import { abortable } from './http.ts'
@@ -145,8 +147,17 @@ export function installNativeCopilotProtocolDispatch(ctx: Context, config?: Live
   const revokeActive = () => {
     for (const controller of activeControllers) controller.abort()
   }
+  const refreshListener = Symbol('native-copilot-protocol-dispatch')
   const offCredential = ctx.on('credentials/record-updated', key => {
-    if (key === GITHUB_COPILOT_CREDENTIAL_KEY) revokeActive()
+    if (key !== GITHUB_COPILOT_CREDENTIAL_KEY) return
+    const refresh = observeCopilotNativeRefresh(ctx, key, undefined, refreshListener)
+    if (refresh === undefined) {
+      revokeActive()
+      return
+    }
+    void refresh.then(committed => {
+      if (!disposed && !committed) revokeActive()
+    })
   })
 
   const offStream = ctx.on('llm/stream', (options, next) => {
@@ -197,8 +208,22 @@ export function installNativeCopilotProtocolDispatch(ctx: Context, config?: Live
 
         const store = createGitHubCopilotCredentialStore(ctx)
         const native = githubCopilotProvider()
+        const oauth = native.auth.oauth
+        const certifiedOAuth: OAuthAuth | undefined = oauth === undefined ? undefined : {
+          ...oauth,
+          async refresh(credential, refreshSignal) {
+            const previous = normalizeGitHubCopilotOAuthCredential(credential)
+            const result = normalizeGitHubCopilotOAuthCredential(await oauth.refresh(credential, refreshSignal))
+            await certifyCopilotNativeRefresh(previous, result, oauth.toAuth, refreshSignal)
+            return result
+          },
+        }
+        const certifiedProvider: Provider = certifiedOAuth === undefined ? native : {
+          ...native,
+          auth: { ...native.auth, oauth: certifiedOAuth },
+        }
         const authModels = createModels({ credentials: store })
-        authModels.setProvider(native)
+        authModels.setProvider(certifiedProvider)
         const stored = await abortable(store.read(GITHUB_COPILOT_PROVIDER_ID), signal)
         if (stored?.type !== 'oauth') {
           throw new LlmError('COPILOT_PROTOCOL_DISPATCH_AUTH_UNAVAILABLE', 'AUTH')
@@ -212,7 +237,7 @@ export function installNativeCopilotProtocolDispatch(ctx: Context, config?: Live
         }
         const baseURL = trustedGitHubCopilotBaseUrl(auth.auth.baseUrl, grant)
 
-        const resolvedProfile = buildProtocolBridgeProfile(ctx, config, currentRoute.profile, descriptor, baseURL, native)
+        const resolvedProfile = buildProtocolBridgeProfile(ctx, config, currentRoute.profile, descriptor, baseURL, certifiedProvider)
         const adapter = new PiAiAdapter({
           profiles: () => new Map([[GITHUB_COPILOT_PROVIDER_ID, resolvedProfile]]),
           resolveApiKey: async () => undefined,
