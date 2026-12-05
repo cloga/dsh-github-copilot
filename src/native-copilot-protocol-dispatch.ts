@@ -9,7 +9,7 @@ import type { GenerateOptions, LlmFailure, RequestMessage, StreamChunk } from '@
 import { Config as PiAiConfig, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { createModels, defaultProviderAuthContext } from '@earendil-works/pi-ai'
-import type { Provider } from '@earendil-works/pi-ai'
+import type { OAuthAuth, Provider } from '@earendil-works/pi-ai'
 import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
 import type { AccountModelApi, AccountModelDescriptor } from './account-model-catalog.ts'
 import { LLM_PI_AI_SETTINGS_NAMESPACE } from './authorization-controller.ts'
@@ -209,20 +209,18 @@ export function installNativeCopilotProtocolDispatch(ctx: Context, config?: Live
         const store = createGitHubCopilotCredentialStore(ctx)
         const native = githubCopilotProvider()
         const oauth = native.auth.oauth
-        const certifiedProvider = oauth === undefined ? native : {
-          ...native,
-          auth: {
-            ...native.auth,
-            oauth: {
-              ...oauth,
-              async refresh(credential, refreshSignal) {
-                const previous = normalizeGitHubCopilotOAuthCredential(credential)
-                const result = normalizeGitHubCopilotOAuthCredential(await oauth.refresh(credential, refreshSignal))
-                await certifyCopilotNativeRefresh(previous, result, oauth.toAuth, refreshSignal)
-                return result
-              },
-            },
+        const certifiedOAuth: OAuthAuth | undefined = oauth === undefined ? undefined : {
+          ...oauth,
+          async refresh(credential, refreshSignal) {
+            const previous = normalizeGitHubCopilotOAuthCredential(credential)
+            const result = normalizeGitHubCopilotOAuthCredential(await oauth.refresh(credential, refreshSignal))
+            await certifyCopilotNativeRefresh(previous, result, oauth.toAuth, refreshSignal)
+            return result
           },
+        }
+        const certifiedProvider: Provider = certifiedOAuth === undefined ? native : {
+          ...native,
+          auth: { ...native.auth, oauth: certifiedOAuth },
         }
         const authModels = createModels({ credentials: store })
         authModels.setProvider(certifiedProvider)
