@@ -107,7 +107,7 @@ export function installTurnAccountHooks(ctx: Context, sessionAccounts: SessionAc
         yield chunk
       }
     })()
-  })
+  }, { prepend: true })
   ctx.effect(() => () => {
     for (const lease of accountTurns.values()) lease.release()
     accountTurns.clear()

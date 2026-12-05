@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.10.dsh.0.2.2.rc.5 (prepared)
+
+- Prepend the `llm/stream` turn-account observer in `src/turn-account-hooks.ts` so protocol-bridged `github-copilot` models (such as `gemini-4-neon` on `openai-completions` under an `openai-responses` route) record completed-turn `Account` attribution (`Account · @<login>`) instead of `Account · unknown` (#547).
+- Ship the streamlined, feature-focused `README.md` / `README.zh.md` on the DSH Desktop plugin details page (#539).
+
 ## 0.1.0-alpha.9.dsh.0.2.2.rc.5 (prepared)
 
 - Sync verified account model capabilities (`name`, `contextWindow`, headroom-safe `maxTokens` when `< contextWindow - 65536` disclosed in `outputTokenDefaults`, `input` when `visionSupportKnown` is true, and protocol-aware `reasoningEfforts`) for all enabled models without skipping any model or guessing unknown fields, so models absent from `pi-ai`'s static catalog no longer fall back to text-only `1M` / `128K` non-reasoning placeholders (#542).
