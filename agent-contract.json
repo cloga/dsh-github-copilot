@@ -42,8 +42,11 @@
     },
     "postInstallVerification": {
       "skill": ".github/skills/dsh-desktop-e2e/SKILL.md",
+      "installSkill": ".github/skills/dsh-desktop-install/SKILL.md",
       "runtimeEntrypoint": "src/index.ts",
       "enforcedBy": "scripts/verify-agent-contract.mjs",
+      "idleTurnCheckBeforeRestart": true,
+      "requireStage4FollowThrough": true,
       "retiredCompatRegistrations": [
         "GitHubCopilotDualModel",
         "previewPlugin"
@@ -1099,6 +1102,8 @@
         "docs/agent-autonomy-evaluation.md",
         "docs/agent-legacy-reference.md",
         "docs/environment-evidence-guardrails.md",
+        ".github/skills/dsh-desktop-e2e/SKILL.md",
+        ".github/skills/dsh-desktop-install/SKILL.md",
         ".github/skills/independent-critic-review/SKILL.md",
         ".github/skills/harness-reflection/SKILL.md",
         "tests/scripts/agent.test.mjs",

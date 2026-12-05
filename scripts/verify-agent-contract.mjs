@@ -87,14 +87,32 @@ export function extractRuntimeRegistrations(indexSource) {
   return [...registrations].sort()
 }
 
-export async function verifyPostInstallVerification(acceptance, indexSource, skillText, verifyFile) {
+export async function verifyPostInstallVerification(acceptance, indexSource, skillText, verifyFile, installSkillText) {
   const postInstall = acceptance?.postInstallVerification
   if (!postInstall || postInstall.skill !== '.github/skills/dsh-desktop-e2e/SKILL.md'
+    || postInstall.installSkill !== '.github/skills/dsh-desktop-install/SKILL.md'
     || postInstall.runtimeEntrypoint !== 'src/index.ts'
     || postInstall.enforcedBy !== 'scripts/verify-agent-contract.mjs'
+    || postInstall.idleTurnCheckBeforeRestart !== true
+    || postInstall.requireStage4FollowThrough !== true
     || !Array.isArray(postInstall.retiredCompatRegistrations)
     || !Array.isArray(postInstall.capabilities) || postInstall.capabilities.length === 0) {
     throw new Error('Agent contract: postInstallVerification registry is missing or incomplete')
+  }
+  for (const [label, path, text] of [
+    ['e2e skill', postInstall.skill, skillText],
+    ['install skill', postInstall.installSkill, installSkillText],
+  ]) {
+    if (typeof text !== 'string' || !hasValidSkillFrontmatter(text)) {
+      throw new Error(`Agent contract: postInstallVerification ${label} (${path}) must have valid YAML frontmatter`)
+    }
+    if (!text.includes('~/.dsh/sessions') || !text.includes('turn/start') || !text.includes('turn/end')
+      || !text.includes('openTurn')) {
+      throw new Error(`Agent contract: postInstallVerification ${label} (${path}) must document the pre-restart active-turn idle check`)
+    }
+    if (!text.includes('Stage 4') || !text.includes('acceptance.postInstallVerification.capabilities')) {
+      throw new Error(`Agent contract: postInstallVerification ${label} (${path}) must document Stage 4 follow-through`)
+    }
   }
   const seenIds = new Set()
   const coveredRegistrations = new Set(postInstall.retiredCompatRegistrations)
@@ -223,6 +241,12 @@ export async function verifyAgentContract(root = repositoryRoot) {
   const agentGuide = await readFile(resolve(root, 'AGENTS.md'), 'utf8')
   require(agentGuide.includes('### Classify delivery before packaging (#502)'),
     'delivery classification guidance is missing')
+  require(agentGuide.includes('Post-release / upgrade follow-through (#545)')
+    && agentGuide.includes('~/.dsh/sessions')
+    && agentGuide.includes('turn/start')
+    && agentGuide.includes('turn/end')
+    && agentGuide.includes('acceptance.postInstallVerification.capabilities'),
+  'post-release/upgrade follow-through guidance must require idle-turn check and Stage 4 verification')
   const workspace = contract.boundaries?.workspaceIsolation
   const workspaceRequirements = {
     default: 'app-managed-worktree-when-authorized',
@@ -438,6 +462,7 @@ export async function verifyAgentContract(root = repositoryRoot) {
   await file(acceptance.policy)
   await file(acceptance.implementation)
   await file(acceptance.postInstallVerification?.skill)
+  await file(acceptance.postInstallVerification?.installSkill)
   await file(acceptance.postInstallVerification?.runtimeEntrypoint)
   for (const skillPath of [reflection.innerLoopCritic.skill, reflection.outerLoopReflection.skill]) {
     await file(skillPath)
@@ -446,7 +471,8 @@ export async function verifyAgentContract(root = repositoryRoot) {
   }
   const indexSource = await readFile(resolve(root, acceptance.postInstallVerification.runtimeEntrypoint), 'utf8')
   const e2eSkillText = await readFile(resolve(root, acceptance.postInstallVerification.skill), 'utf8')
-  await verifyPostInstallVerification(acceptance, indexSource, e2eSkillText, file)
+  const installSkillText = await readFile(resolve(root, acceptance.postInstallVerification.installSkill), 'utf8')
+  await verifyPostInstallVerification(acceptance, indexSource, e2eSkillText, file, installSkillText)
   require(JSON.stringify(contract.localDelivery) === JSON.stringify({
     mode: 'reported-state-only',
     policy: 'docs/agent-acceptance.md',

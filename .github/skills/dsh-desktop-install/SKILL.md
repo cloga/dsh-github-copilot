@@ -18,10 +18,17 @@ usernames, or credentials.
 Installing Desktop, modifying the local `desktop` profile, and closing/restarting
 Desktop are side-effecting local actions:
 
-- When the user explicitly asks to "one-click install" or "install the latest
-  DSH Desktop and plugin", treat that request as authorization for the matching
-  Desktop installer, bundled `dsh.cmd` plugin installation into the `desktop`
-  profile, and Desktop restart/load verification, unless the user narrows scope.
+- When the user explicitly asks to "one-click install", "upgrade", or "install
+  the latest DSH Desktop and plugin" — or has granted standing post-release
+  verification preference without narrowing scope — treat that request as
+  authorization for the matching Desktop installer (when trailing), bundled
+  `dsh.cmd` plugin installation into the `desktop` profile, shared peer
+  verification, an **idle-checked Desktop restart**, runtime load verification,
+  and continuation into `dsh-desktop-e2e` Stage 4
+  (`agent-contract.json` `acceptance.postInstallVerification.capabilities`).
+- Never silently interrupt an active DSH turn (`openTurn`: a `turn/start` event
+  without a matching `turn/end` in `~/.dsh/sessions`); wait for it to finish or
+  ask once before stopping Desktop.
 - Never sign out, switch/mutate accounts, complete OAuth on the user's behalf,
   delete/rewrite user settings or conversation history, or patch Core/
   `node_modules`.
@@ -69,8 +76,11 @@ Skip this step if the locally installed Desktop version already equals
    - SHA-256 of the downloaded EXE matches the published `SHA256SUMS` entry.
    - Valid Authenticode signature (`Get-AuthenticodeSignature` status `Valid`).
    Never execute an installer that fails hash or signature verification.
-3. Safely close any running DSH Desktop processes (stopping by explicit PID,
-   never name-based kill commands that violate safety rules), run the verified
+3. Before stopping any running DSH Desktop process, perform the mandatory
+   pre-restart active-turn idle check from Step 5 (inspect `~/.dsh/sessions` for
+   any open turn; wait for idle or ask once before interrupting). Once idle (or
+   explicitly authorized), safely close Desktop by explicit PID (never
+   name-based kill commands that violate safety rules), run the verified
    installer, and confirm the installed Desktop version now equals
    `<coreVersion>` and bundled `dsh.cmd` is present.
 
@@ -97,24 +107,42 @@ Skip this step if the locally installed Desktop version already equals
      `@deepseek-ai/dsh-authorization`) shadowing Desktop's bundled peers.
    - Do not patch or edit Core or `node_modules` files.
 
-### 5. Restart Desktop and Verify Runtime Loading
+### 5. Pre-Restart Active-Turn Idle Check, Restart, Runtime Load Verification, and Stage 4 Follow-Through
 
-1. Safely close Desktop if it was running during plugin installation, then
-   launch Desktop via `computer-use` (`startApp` with the discovered target;
-   never shell window-manager workarounds).
-2. Rediscover the main window (`listWindows` / `getApp`) and inspect UI state:
+1. **Mandatory pre-restart active-turn idle check**: Before stopping any running
+   Desktop process, inspect `~/.dsh/sessions` (`session.v4.jsonl.zstd` or
+   session logs) for any session with an open turn (`openTurn`: a `turn/start`
+   event without a matching `turn/end`).
+   - If an active turn is running, wait for it to finish (or ask the user once
+     before interrupting) — **never** silently terminate an active turn.
+2. **Safe close, restart, and runtime load check**: Once all sessions are idle
+   (or explicit interruption consent is granted), safely close Desktop by
+   explicit PID if it was running during plugin installation, then launch
+   Desktop via `computer-use` (`startApp` with the discovered target; never
+   shell window-manager workarounds).
+3. Rediscover the main window (`listWindows` / `getApp`) and inspect UI state:
    - Plugins view shows `dsh-github-copilot` enabled and running at exact
      version `<pluginVersion>` with zero startup or peer-conflict errors.
    - Models provider card loads GitHub Copilot status and discovered models
      cleanly.
    - Chat window model picker lists the configured `github-copilot` models.
-3. Keep downloaded temporary files outside the Git repository checkout and clean
+4. **Continue into Stage 4 verification**: After Step 5 confirms the target
+   plugin version is loaded in the running Desktop runtime, continue into
+   `dsh-desktop-e2e` Stage 4 (`agent-contract.json`
+   `acceptance.postInstallVerification.capabilities`, executing read-only `4.1`
+   checks and bounded `4.2` live capability checks in a fresh temporary
+   session). **Never mark a local upgrade complete after disk installation
+   alone** when Desktop has not been restarted, confirmed loaded at
+   `<pluginVersion>`, and verified through Stage 4 (unless the user explicitly
+   narrowed scope to disk-only install).
+5. Keep downloaded temporary files outside the Git repository checkout and clean
    up only temporary files created by this installation run when no longer
    referenced.
 
 ## Reporting Contract
 
-Report each layer separately:
+Report each layer separately and never claim completion after disk installation
+alone:
 
 1. **Resolved versions**: target Desktop `<coreVersion>` (`desktop-v<coreVersion>`)
    and exact matching plugin `<pluginVersion>` (`v<pluginVersion>`).
@@ -123,5 +151,9 @@ Report each layer separately:
 3. **Plugin installation**: bundled `dsh.cmd` command result, source kind
    (`github-release-url` or `verified-github-cache` with SHA-256), and shared
    peer check result.
-4. **Runtime verification**: confirmed loaded plugin version in running Desktop,
-   Models card load status, and Chat model picker load status (or exact blocker).
+4. **Idle check and runtime verification**: `~/.dsh/sessions` active-turn idle
+   check result, confirmed loaded plugin version in running Desktop, Models card
+   load status, and Chat model picker load status (or exact blocker).
+5. **Stage 4 post-install verification**: results of `dsh-desktop-e2e` Stage 4
+   (`agent-contract.json` `acceptance.postInstallVerification.capabilities`,
+   `4.1` + authorized `4.2` checks) or exact blocker / user-narrowed scope.
