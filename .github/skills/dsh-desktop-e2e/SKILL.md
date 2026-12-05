@@ -30,6 +30,27 @@ explicitly authorized by the user or the user's machine-local trigger:**
 If a stage requires an authorization flag that is `false`, stop cleanly at that
 boundary, preserve state and evidence, and report the exact pending step.
 
+### Standing / Explicit Post-Release and Upgrade Follow-Through
+
+Default thin-trigger flags remain `false` for unattended invocations so cloning
+the repository never grants implicit local side effects. However, when the user
+has granted standing post-release verification preference or explicitly
+requested a local plugin upgrade/install (and has not narrowed scope, such as
+code-only, release-only, or disk-only), treat
+`allowLocalPluginInstallAndRestart` and `allowLiveModelVerification` as
+authorized for that exact target version:
+
+- **Do not stop halfway** after Stage 2 publication or after disk installation.
+- Run the mandatory **pre-restart active-turn idle check** (`openTurn`: inspect
+  `~/.dsh/sessions` — `session.v4.jsonl.zstd` or session logs — for any session
+  with a `turn/start` event lacking a matching `turn/end`; wait for active turns
+  to finish or ask once before interrupting).
+- Proceed automatically through **Stage 3** (bundled `dsh.cmd` install, shared
+  peer check, idle-safe Desktop restart, runtime load verification) and
+  **Stage 4** (read-only `4.1` + bounded `4.2` live capability matrix from
+  `agent-contract.json` `acceptance.postInstallVerification.capabilities` in a
+  fresh temporary session) before marking the task complete.
+
 ## Execution Order and Continuity
 
 Execute the four stages strictly in order. Never skip an incomplete prerequisite
@@ -90,16 +111,22 @@ Start Stage 2 only after Stage 1 is complete and verified for the target version
 Start Stage 3 only after Stage 2 dual-channel publication is verified and
 `allowLocalPluginInstallAndRestart` is `true`.
 
-1. **Concurrency and environment check**: Confirm no other active session is
-   currently operating on the same local Desktop or `desktop` profile. Inspect
-   the currently installed local Desktop version.
+1. **Concurrency, active-turn idle check, and environment check**: Confirm no
+   other active session is currently operating on the same local Desktop or
+   `desktop` profile, and inspect the currently installed local Desktop version.
+   Before stopping any running Desktop process in this stage, inspect
+   `~/.dsh/sessions` (`session.v4.jsonl.zstd` or session logs) for any session
+   with an open turn (`openTurn`: `turn/start` without a matching `turn/end`).
+   If an active turn is running, wait for it to finish (or ask once before
+   interrupting) — never silently terminate an active turn.
 2. **Optional local Desktop upgrade**: If local Desktop trails the mirrored
    target version:
    - If `allowLocalDesktopUpgrade` is `false`, pause and report the version gap.
-   - If `allowLocalDesktopUpgrade` is `true`, safely close Desktop (after
-     confirming no concurrent conflict), run the Stage 1 hash- and
-     signature-verified official installer, and re-verify the installed Desktop
-     version and bundled `dsh.cmd` path.
+   - If `allowLocalDesktopUpgrade` is `true`, confirm the active-turn idle check
+     above passes, safely close Desktop by explicit PID (after confirming no
+     concurrent conflict), run the Stage 1 hash- and signature-verified official
+     installer, and re-verify the installed Desktop version and bundled
+     `dsh.cmd` path.
 3. **Plugin installation and peer verification**:
    - Install into the `desktop` profile using Desktop's bundled `dsh.cmd` (never
      UI installation, global npm shims, or a local source/build directory).
@@ -109,13 +136,16 @@ Start Stage 3 only after Stage 2 dual-channel publication is verified and
    - Run preflight and shared peer checks (verify resolved
      `@deepseek-ai/dsh-authorization` and other shared peers match Desktop's
      bundled set with no stale profile-local shadowing).
-4. **Restart and runtime load check**:
-   - Safely close and restart (or start) Desktop.
+4. **Idle-checked restart and runtime load check**:
+   - Re-verify the active-turn idle check (`openTurn` in `~/.dsh/sessions`)
+     before closing a running Desktop instance, then safely close and restart
+     (or start) Desktop.
    - Rediscover the app and main window via `computer-use` (never reuse stale
      window handles; follow safe welcome-skip and rediscovery rules in
      `docs/agent-acceptance.md`).
    - Confirm the runtime-loaded plugin version matches the target version with
-     no startup errors.
+     no startup errors, then continue directly into Stage 4 rather than stopping
+     after disk installation or restart alone.
    - Record sanitized progress in a session-owned artifact file outside the Git
      checkout and validate it with
      `node scripts/agent.mjs local-delivery --state STATE_FILE --json`.
@@ -199,6 +229,9 @@ acceptance.
 
 No trigger flag may override these rules:
 
+- Never silently interrupt an active DSH turn (`openTurn`: `turn/start` without
+  a matching `turn/end` in `~/.dsh/sessions`); wait for active turns to finish
+  or ask once before stopping Desktop.
 - Never sign out, switch/mutate user accounts, or complete OAuth on the user's
   behalf.
 - Never delete or rewrite existing user conversation history or unrelated

@@ -934,15 +934,32 @@ test('agent contract references actual files and verification gates', async () =
   assert.ok(compaction.tests.includes('tests/manual-compaction-recovery.spec.ts'))
 })
 
-test('postInstallVerification rejects unregistered runtime capabilities and missing skill entries', async () => {
+test('postInstallVerification rejects unregistered runtime capabilities, missing idle-turn checks, and missing Stage 4 follow-through', async () => {
   const contract = JSON.parse(await readFile(join(repositoryRoot, 'agent-contract.json'), 'utf8'))
   const indexSource = await readFile(join(repositoryRoot, 'src/index.ts'), 'utf8')
   const skillText = await readFile(join(repositoryRoot, '.github/skills/dsh-desktop-e2e/SKILL.md'), 'utf8')
+  const installSkillText = await readFile(join(repositoryRoot, '.github/skills/dsh-desktop-install/SKILL.md'), 'utf8')
   const noopVerifyFile = async () => {}
 
+  assert.equal(contract.acceptance.postInstallVerification.idleTurnCheckBeforeRestart, true)
+  assert.equal(contract.acceptance.postInstallVerification.requireStage4FollowThrough, true)
+  assert.equal(contract.acceptance.postInstallVerification.installSkill, '.github/skills/dsh-desktop-install/SKILL.md')
   assert.ok(extractRuntimeRegistrations(indexSource).includes('installAutoReviewSampling'))
   assert.ok(extractRuntimeRegistrations(indexSource).includes('createNativeCopilotSearch'))
-  await verifyPostInstallVerification(contract.acceptance, indexSource, skillText, noopVerifyFile)
+  await verifyPostInstallVerification(contract.acceptance, indexSource, skillText, noopVerifyFile, installSkillText)
+
+  for (const mutate of [
+    acceptance => { acceptance.postInstallVerification.idleTurnCheckBeforeRestart = false },
+    acceptance => { acceptance.postInstallVerification.requireStage4FollowThrough = false },
+    acceptance => { delete acceptance.postInstallVerification.installSkill },
+  ]) {
+    const mutated = structuredClone(contract.acceptance)
+    mutate(mutated)
+    await assert.rejects(
+      verifyPostInstallVerification(mutated, indexSource, skillText, noopVerifyFile, installSkillText),
+      /postInstallVerification registry is missing or incomplete/,
+    )
+  }
 
   await assert.rejects(
     verifyPostInstallVerification(
@@ -950,6 +967,7 @@ test('postInstallVerification rejects unregistered runtime capabilities and miss
       `${indexSource}\nexport function extra(ctx) { installFutureCapability(ctx); ctx.plugin(FutureController) }\n`,
       skillText,
       noopVerifyFile,
+      installSkillText,
     ),
     /missing runtime registrations from src\/index\.ts: FutureController, installFutureCapability/,
   )
@@ -960,9 +978,35 @@ test('postInstallVerification rejects unregistered runtime capabilities and miss
       indexSource,
       skillText.replaceAll('native-model-sync', 'removed-entry'),
       noopVerifyFile,
+      installSkillText,
     ),
     /capability "native-model-sync" is missing from \.github\/skills\/dsh-desktop-e2e\/SKILL\.md/,
   )
+
+  for (const [e2eOverride, installOverride, pattern] of [
+    [skillText.replaceAll('openTurn', 'removed'), installSkillText, /e2e skill .* pre-restart active-turn idle check/],
+    [skillText, installSkillText.replaceAll('turn/start', 'removed'), /install skill .* pre-restart active-turn idle check/],
+    [skillText.replaceAll('acceptance.postInstallVerification.capabilities', 'removed'), installSkillText, /e2e skill .* Stage 4 follow-through/],
+    [skillText, installSkillText.replaceAll('Stage 4', 'removed'), /install skill .* Stage 4 follow-through/],
+    ['# Missing frontmatter\n', installSkillText, /e2e skill .* valid YAML frontmatter/],
+    [skillText, '# Missing frontmatter\n', /install skill .* valid YAML frontmatter/],
+  ]) {
+    await assert.rejects(
+      verifyPostInstallVerification(contract.acceptance, indexSource, e2eOverride, noopVerifyFile, installOverride),
+      pattern,
+    )
+  }
+
+  const root = await mkdtemp(join(tmpdir(), 'copilot-post-release-follow-through-'))
+  try {
+    const guide = await readFile(join(repositoryRoot, 'AGENTS.md'), 'utf8')
+    await writeFile(join(root, 'package.json'), await readFile(join(repositoryRoot, 'package.json')))
+    await writeFile(join(root, 'agent-contract.json'), await readFile(join(repositoryRoot, 'agent-contract.json')))
+    await writeFile(join(root, 'AGENTS.md'), guide.replace('Post-release / upgrade follow-through (#545)', 'Removed'))
+    await assert.rejects(verifyAgentContract(root), /post-release\/upgrade follow-through guidance/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('reflection harness contract enforces critic isolation, external ledger, promotion funnel, and AGENTS.md byte budget', async () => {
