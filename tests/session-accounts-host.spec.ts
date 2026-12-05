@@ -1,8 +1,10 @@
 import { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import { describe, expect, it, vi } from 'vitest'
 import { CopilotAccountsHost } from '../src/copilot-accounts-host.ts'
 import { GITHUB_COPILOT_CREDENTIAL_KEY } from '../src/copilot-identity.ts'
 import { captureNativeCopilot } from '../src/native-copilot-access.ts'
+import { SessionAccountController } from '../src/session-accounts-controller.ts'
 import { SessionAccountsHost } from '../src/session-accounts-host.ts'
 
 vi.mock('../src/native-copilot-access.ts', async (importOriginal) => ({
@@ -180,7 +182,7 @@ describe('Session account Host admission and CAS', () => {
     expect(f.owner.turns.evidence(agent.session, 1)).toBeUndefined()
     f.owner.dispose(); f.host.dispose()
   })
-  it.each(['turn end', 'disposal', 'abort'])('ignores native proof after %s', async settlement => {
+  it.each(['disposal', 'abort'])('ignores native proof after %s', async settlement => {
     const f = fixture(), agent = { session: { id: 'a' } }, controller = new AbortController(), signal = controller.signal
     let finish!: (value: boolean) => void
     const pending = new Promise<boolean>(resolve => { finish = resolve })
@@ -188,14 +190,123 @@ describe('Session account Host admission and CAS', () => {
     f.owner.admitNative(agent, 1, signal, A, 'native-model')
     f.owner.recordNativeRequest(signal, 'a', 'native-model')
     await vi.waitFor(() => expect(matches).toHaveBeenCalledOnce())
-    if (settlement === 'turn end') f.owner.end(agent.session, 1)
-    else if (settlement === 'disposal') f.owner.dispose()
+    if (settlement === 'disposal') f.owner.dispose()
     else controller.abort()
     finish(true)
     await pending
     await Promise.resolve()
     expect(f.owner.turns.evidence(agent.session, 1)).toBeUndefined()
     expect(f.owner.turns.current(agent.session)).toBeUndefined()
+    f.owner.dispose(); f.host.dispose()
+  })
+  it('ignores native proof after turn end when no stream chunk was delivered', async () => {
+    const f = fixture(), agent = { session: { id: 'a' } }, signal = new AbortController().signal
+    let finish!: (value: boolean) => void
+    const pending = new Promise<boolean>(resolve => { finish = resolve })
+    const matches = nativeProof(f, pending)
+    f.owner.admitNative(agent, 1, signal, A, 'native-model')
+    await vi.waitFor(() => expect(matches).toHaveBeenCalledOnce())
+    f.owner.end(agent.session, 1)
+    finish(true)
+    await pending
+    await Promise.resolve()
+    expect(f.owner.turns.evidence(agent.session, 1)).toBeUndefined()
+    expect(f.owner.turns.current(agent.session)).toBeUndefined()
+    f.owner.dispose(); f.host.dispose()
+  })
+  it('settles already-delivered native turn evidence across a fast turn/end race and awaits settlement in turn()', async () => {
+    const f = fixture(), agent = { session: { id: 'a' } }, signal = new AbortController().signal
+    const cached = vi.spyOn(f.host, 'cachedIdentity').mockReturnValue({ login: 'alice', userId: 1 })
+    let finish!: (value: boolean) => void
+    const pending = new Promise<boolean>(resolve => { finish = resolve })
+    const matches = nativeProof(f, pending)
+    f.owner.admitNative(agent, 1, signal, A, 'native-model')
+    f.owner.recordNativeRequest(signal, 'a', 'native-model')
+    await vi.waitFor(() => expect(matches).toHaveBeenCalledOnce())
+    // Simulate turn/end arriving before async qualifyNative resolves, while cached identity is wiped afterward.
+    const controller = new SessionAccountController(f.ctx, f.owner)
+    f.owner.end(agent.session, 1)
+    cached.mockReturnValue(undefined)
+    const rpcTurn = controller.turn(agent as unknown as Agent, 1)
+    finish(true)
+    expect(await rpcTurn).toMatchObject({
+      state: 'recorded', accountId: A, source: 'global', identity: { login: 'alice', userId: 1 },
+    })
+    expect(f.owner.turns.current(agent.session)).toBeUndefined()
+    // Next turn on the same session remains unaffected.
+    const nextSignal = new AbortController().signal
+    nativeProof(f, Promise.resolve(true))
+    f.owner.admitNative(agent, 2, nextSignal, A, 'native-model')
+    f.owner.recordNativeRequest(nextSignal, 'a', 'native-model')
+    await f.owner.awaitNativeEvidence(agent.session, 2)
+    expect(f.owner.turns.evidence(agent.session, 2)).toMatchObject({ accountId: A, source: 'global' })
+    f.owner.dispose(); f.host.dispose()
+  })
+  it('preserves native turn evidence across a same-account OAuth access-token refresh but invalidates account changes', async () => {
+    const f = fixture(), agent = { session: { id: 'a' } }, signal = new AbortController().signal
+    const cached = vi.spyOn(f.host, 'cachedIdentity').mockReturnValue({ login: 'alice', userId: 1 })
+    const initialExpires = Date.now() + 60_000
+    vi.mocked(captureNativeCopilot).mockResolvedValue({
+      namespace: 'llm-pi-ai',
+      models: new Map([['native-model', { id: 'native-model', api: 'openai-responses' }]]),
+      accountModelIds: new Set(['native-model']),
+      assertCurrent: () => {},
+    })
+    f.readRecord.mockResolvedValue({ kind: 'grant', payload: {
+      type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access-1', expires: initialExpires,
+    } })
+    vi.spyOn(f.host, 'nativeCredentialMatches').mockResolvedValue(true)
+    f.owner.admitNative(agent, 1, signal, A, 'native-model')
+    await f.owner.awaitNativeEvidence(agent.session, 1)
+    // Native pi-ai rotates short-lived access token with newer expiry for the exact same refresh token.
+    f.readRecord.mockResolvedValue({ kind: 'grant', payload: {
+      type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access-2', expires: initialExpires + 1_800_000,
+    } })
+    cached.mockReturnValue(undefined)
+    f.owner.credentialChanged(GITHUB_COPILOT_CREDENTIAL_KEY)
+    f.owner.recordNativeRequest(signal, 'a', 'native-model')
+    await f.owner.awaitNativeEvidence(agent.session, 1)
+    expect(f.owner.turns.evidence(agent.session, 1)).toMatchObject({
+      accountId: A, source: 'global', identity: { login: 'alice', userId: 1 },
+    })
+    f.owner.end(agent.session, 1)
+
+    // A second turn whose refresh token changes to another account must fail closed.
+    const signal2 = new AbortController().signal
+    f.readRecord.mockResolvedValue({ kind: 'grant', payload: {
+      type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access-2', expires: initialExpires + 1_800_000,
+    } })
+    f.owner.admitNative(agent, 2, signal2, A, 'native-model')
+    await f.owner.awaitNativeEvidence(agent.session, 2)
+    f.readRecord.mockResolvedValue({ kind: 'grant', payload: {
+      type: 'oauth', refresh: 'different-account-refresh', access: 'synthetic-access-3', expires: initialExpires + 3_600_000,
+    } })
+    f.owner.credentialChanged(GITHUB_COPILOT_CREDENTIAL_KEY)
+    f.owner.recordNativeRequest(signal2, 'a', 'native-model')
+    await f.owner.awaitNativeEvidence(agent.session, 2)
+    expect(f.owner.turns.evidence(agent.session, 2)).toBeUndefined()
+    f.owner.dispose(); f.host.dispose()
+  })
+  it('tracks multi-step model changes within the same native turn', async () => {
+    const f = fixture(), agent = { session: { id: 'a' } }, signal = new AbortController().signal
+    vi.mocked(captureNativeCopilot).mockResolvedValue({
+      namespace: 'llm-pi-ai',
+      models: new Map([
+        ['native-model-a', { id: 'native-model-a', api: 'openai-responses' }],
+        ['native-model-b', { id: 'native-model-b', api: 'openai-completions' }],
+      ]),
+      accountModelIds: new Set(['native-model-a', 'native-model-b']),
+      assertCurrent: () => {},
+    })
+    f.readRecord.mockResolvedValue({ kind: 'grant', payload: {
+      type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access', expires: Date.now() + 60_000,
+    } })
+    vi.spyOn(f.host, 'nativeCredentialMatches').mockResolvedValue(true)
+    f.owner.admitNative(agent, 1, signal, A, 'native-model-a')
+    await f.owner.awaitNativeEvidence(agent.session, 1)
+    f.owner.admitNative(agent, 1, signal, A, 'native-model-b')
+    f.owner.recordNativeRequest(signal, 'a', 'native-model-b')
+    expect(f.owner.turns.evidence(agent.session, 1)).toMatchObject({ accountId: A, source: 'global' })
     f.owner.dispose(); f.host.dispose()
   })
   it('retains admission identity across cache invalidation without querying or recording before delivery', () => {
