@@ -1,11 +1,12 @@
 import type { AttachmentId, ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { Context } from '@deepseek-ai/cordis'
-import { IMAGE_OFFLOAD_REQUIRED_CODE } from '@deepseek-ai/dsh-llm'
+import { IMAGE_OFFLOAD_REQUIRED_CODE, markAgentLoopRequest } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Model, Api } from '@earendil-works/pi-ai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccountModelDescriptor } from '../src/account-model-catalog.ts'
 import { GITHUB_COPILOT_CREDENTIAL_KEY } from '../src/copilot-identity.ts'
+import { installTurnAccountHooks } from '../src/turn-account-hooks.ts'
 
 const dispatchedModels: Model<Api>[] = []
 const catalogState = { available: true }
@@ -306,6 +307,39 @@ describe('native Copilot protocol dispatch', () => {
           }),
         },
       }])
+    } finally { harness.dispose(); await harness.ctx.fiber.dispose() }
+  })
+
+  it('records turn Account attribution for protocol-bridged models even when turn hooks mount after protocol dispatch', async () => {
+    const models = [descriptor('gemini-4-neon', 'openai-completions')]
+    const harness = createHarness({ routeProfile: { api: 'openai-responses' }, models })
+    const recordNativeRequest = vi.fn()
+    const fakeSessionAccounts = {
+      credentialChanged: vi.fn(),
+      end: vi.fn(),
+      remove: vi.fn(),
+      dispose: vi.fn(),
+      requestBinding: vi.fn(),
+      admit: vi.fn(),
+      admitNative: vi.fn(),
+      recordNativeRequest,
+      turns: { current: () => undefined },
+    }
+    installTurnAccountHooks(harness.ctx, fakeSessionAccounts as never)
+    const next = vi.fn(() => (async function* (): AsyncGenerator<StreamChunk> {
+      yield { type: 'text-delta', index: 0, text: 'wrong-route' }
+    })())
+    const controller = new AbortController()
+    const sessionId = 'session-gemini-attribution' as NonNullable<GenerateOptions['sessionId']>
+    try {
+      const request = markAgentLoopRequest({
+        ...makeOptions('github-copilot', 'gemini-4-neon', controller.signal),
+        sessionId,
+      })
+      const chunks = await collect(harness.ctx.waterfall('llm/stream', request, next))
+      expect(next).not.toHaveBeenCalled()
+      expect(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'dispatched:openai-completions:gemini-4-neon')).toBe(true)
+      expect(recordNativeRequest).toHaveBeenCalledExactlyOnceWith(controller.signal, sessionId, 'gemini-4-neon')
     } finally { harness.dispose(); await harness.ctx.fiber.dispose() }
   })
 })

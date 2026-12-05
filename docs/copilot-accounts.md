@@ -434,7 +434,11 @@ overrides. Native evidence additionally requires the public native adapter and
 configuration proof, a canonical OAuth grant, and a match with the selected
 account. A credential change before qualification and delivery, an unproven
 route, or an account mismatch leaves the evidence unknown. Qualification does
-not delay the model stream. Account-only model membership includes explicitly
+not delay the model stream. The `llm/stream` attribution observer prepends ahead
+of protocol-bridge dispatch so both native `llm-pi-ai` and protocol-bridged
+`github-copilot` turns (such as `gemini-4-neon` on `openai-completions` under
+an `openai-responses` route) record Account evidence on first real stream chunk
+delivery (#547). Account-only model membership includes explicitly
 configured native IDs even when the native catalog lacks their protocol; an
 empty configured list uses the proven native catalog. This does not qualify
 those IDs for reviewer or search protocols or prove model capability.
