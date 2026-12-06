@@ -32,6 +32,7 @@ const nativeRefreshResults = new WeakSet<object>()
 const nativeRefreshRejections = new WeakMap<object, CredentialChangeReason>()
 interface RefreshWrite {
   notifications: number
+  readonly listeners: Set<symbol>
   qualification: CredentialChangeReason
   reason: CredentialChangeReason
   settle(valid: boolean): void
@@ -68,18 +69,24 @@ export async function certifyCopilotNativeRefresh(
   } else reject(before.apiKey !== previous.access || after.apiKey !== result.access ? 'auth-mismatch' : 'endpoint-changed')
 }
 
-/** Consume exactly one notification from the serialized, certified write. */
+const DEFAULT_REFRESH_LISTENER = Symbol('default-refresh-listener')
+
+/** Consume exactly one notification per listener from the serialized, certified write. */
 export function observeCopilotNativeRefresh(ctx: Context, key: string,
-  diagnostic?: (phase: 'notification' | 'commit', reason: CredentialChangeReason) => void): Promise<boolean> | undefined {
+  diagnostic?: (phase: 'notification' | 'commit', reason: CredentialChangeReason) => void,
+  listener: symbol = DEFAULT_REFRESH_LISTENER): Promise<boolean> | undefined {
   const service = ctx.get('credentials')
   const write = service === undefined ? undefined : refreshWrites.get(credentialServiceIdentity(service))?.get(key)
   if (!write) { diagnostic?.('notification', 'unknown-source'); return undefined }
-  if (++write.notifications !== 1) {
+  if (write.listeners.has(listener) || write.reason === 'duplicate-notification') {
+    write.notifications++
     write.reason = 'duplicate-notification'
     write.settle(false)
     diagnostic?.('notification', write.reason)
     return undefined
   }
+  write.listeners.add(listener)
+  if (write.notifications === 0) write.notifications = 1
   diagnostic?.('notification', write.qualification)
   if (write.qualification !== 'qualified') return undefined
   if (diagnostic) void write.committed.then(() => diagnostic('commit', write.reason))
@@ -213,7 +220,7 @@ export function createGitHubCopilotCredentialStore(
               expected = record
               let settle!: (valid: boolean) => void
               const committed = new Promise<boolean>(resolve => { settle = resolve })
-              pending = { notifications: 0, settle, committed,
+              pending = { notifications: 0, listeners: new Set(), settle, committed,
                 qualification: qualified ? 'qualified' : rejected!, reason: 'write-failed' }
               if (writes.has(key)) {
                 const previous = writes.get(key)!

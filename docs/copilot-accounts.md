@@ -503,6 +503,20 @@ retry automatically or prove the cause of a previous transport failure.
 Add, cancel, switch, reauthorize and remove mutations retain their existing
 settlement and mutation fences; a read deadline never unlocks a pending mutation.
 
+### Native turn account evidence continuity (#549)
+
+Completed native and protocol-bridged `github-copilot` turns retain bounded
+Host-lifetime `Account` evidence when a real ordinary native stream chunk is
+delivered before `turn/end`. If a fast turn ends while its already-started
+qualification or verified same-account OAuth access-token refresh check is still
+settling, Host releases the active turn lease on schedule while allowing that
+bounded in-flight check to finish recording the delivered turn; `turn()` awaits
+that in-flight settlement before returning `unknown`. Unverified or non-delivered
+turns, aborts, disposals, route changes, and actual account/host/entitlement
+changes remain fail-closed (`unknown`). Admission captures already-cached
+account identity synchronously so a mid-turn token refresh cannot clear `@login`
+before delivery, and multi-step native turns track all admitted step models.
+
 ## Acceptance gates
 
 - Native public authorization and credentials services: independent writes,

@@ -14,7 +14,7 @@
 - **账号登录与多账号切换**：支持 GitHub.com 与 GitHub Enterprise Cloud（`tenant.ghe.com`），可在**设置 → 模型 → GitHub Copilot → Manage** 中保存并切换当前 profile 生效的 Copilot 账号。
 - **账号模型发现与一键同步**：自动发现当前账号可用模型、支持排除不需要的模型，并通过 **Sync models**（含已验证能力同步与 HTTP 413 载荷死锁恢复）预览并原子同步到原生 `github-copilot` 模型列表。
 - **单分组多协议兼容与请求头补齐**：自动为仅含 ID 的同步模型补齐缺失的 Copilot IDE 请求头，并在唯一 `github-copilot` 分组下按真实协议分派跨协议模型（如在 `openai-responses` 路由下同时运行走 `openai-completions` 的 `gemini-4-neon` 或走 `anthropic-messages` 的 Claude）。
-- **Copilot Credits 与轮次归属**：在聊天窗口独立展示 Copilot 账号额度（**Credits**，与 DSH 原生 token **Usage** 分离）及覆盖原生与协议桥接模型的单轮 `Account` 归属。
+- **Copilot Credits 与轮次归属**：在聊天窗口独立展示 Copilot 账号额度（**Credits**，与 DSH 原生 token **Usage** 分离）及覆盖原生、协议桥接、多步切模与 OAuth 续期场景的单轮 `Account` 归属。
 - **托管搜索（`github-copilot-hosted`）**：在原生 **Web** 设置中可选启用 Copilot 托管搜索，并在 **Models → GitHub Copilot → Manage → Copilot search model** 中选择搜索模型。
 - **原生子代理与 Auto Review**：支持原生子代理选择并实际调用账号可用的 Copilot 模型（父子代理关系、继承与调度遵循 DSH 原生行为）；满足资格条件的原生 Auto Review Responses 请求自动省略不支持的 `temperature`，不影响普通对话。
 
@@ -23,15 +23,15 @@
 1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.2-rc.5`）并下载校验适配 DSH `0.2.2-rc.5` 的发布包：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.10.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.10.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.10.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. 安装到目标 profile（Desktop 原生包管理器及内置 CLI 与独立 profile 维护不同，见 [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) 与 [独立 profile 维护](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)）：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.10.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.10.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
 ```
 
 3. 打开**设置 → 模型**，配置原生 **GitHub Copilot** 并登录，点击 **Manage → Model preferences → Sync models** 同步模型，即可在对话和原生子代理中直接使用。

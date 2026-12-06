@@ -56,8 +56,9 @@ export class SessionAccountController extends TypertRemoteService {
   @Remote
   refreshUsage(agent: Agent): Promise<CopilotUsageView> { return this.readUsage(agent, true) }
   @Remote
-  turn(agent: Agent, turn: number): TurnAccountView {
+  async turn(agent: Agent, turn: number): Promise<TurnAccountView> {
     if (!Number.isSafeInteger(turn) || turn < 0) throw new Error('COPILOT_SESSION_ACCOUNT_TURN_INVALID')
+    await this.owner.awaitNativeEvidence(agent.session, turn)
     const evidence = this.owner.turns.evidence(agent.session, turn)
     return evidence ? { state: 'recorded', ...evidence } : { state: 'unknown' }
   }

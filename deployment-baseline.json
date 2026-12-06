@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.1.0-alpha.10.dsh.0.2.2.rc.5"
+    "version": "0.1.0-alpha.11.dsh.0.2.2.rc.5"
   },
   "releaseLines": [
     {
@@ -38,7 +38,7 @@
     },
     {
       "core": "0.2.2-rc.5",
-      "version": "0.1.0-alpha.10.dsh.0.2.2.rc.5",
+      "version": "0.1.0-alpha.11.dsh.0.2.2.rc.5",
       "status": "pending"
     }
   ],
@@ -759,7 +759,7 @@
         },
         {
           "file": "src/session-accounts-host.ts",
-          "marker": "route.accountModelIds?.has(evidence.model)"
+          "marker": "route.accountModelIds?.has(model)"
         },
         {
           "file": "src/native-copilot-access.ts",
@@ -802,6 +802,18 @@
         {
           "file": "tests/session-accounts-host.spec.ts",
           "name": "records native evidence only after matching account proof and delivery"
+        },
+        {
+          "file": "tests/session-accounts-host.spec.ts",
+          "name": "settles already-delivered native turn evidence across a fast turn/end race and awaits settlement in turn()"
+        },
+        {
+          "file": "tests/session-accounts-host.spec.ts",
+          "name": "preserves native turn evidence across a same-account OAuth access-token refresh but invalidates account changes"
+        },
+        {
+          "file": "tests/session-accounts-host.spec.ts",
+          "name": "tracks multi-step model changes within the same native turn"
         },
         {
           "file": "tests/session-accounts-host.spec.ts",
