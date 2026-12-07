@@ -201,7 +201,7 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
     const unauthorized = (await call('native-child-unauthorized', 'low', 'fixture-unauthorized')).results[0]!.result
     expect(unauthorized.isError).toBe(true)
     expect(unauthorized.content.filter(block => block.type === 'text').map(block => block.text).join(''))
-      .toContain('is not allowed for this Session')
+      .toContain('is not allowed by the current subagent model selection setting')
     expect(requests).toHaveLength(4)
   } finally {
     release.resolve()

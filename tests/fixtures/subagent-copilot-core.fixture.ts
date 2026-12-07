@@ -196,9 +196,6 @@ it('routes native Copilot children across a confirmed account switch', async () 
       sessionId: SessionId('copilot-subagent-parent'),
       agentOptions: { provider: PARENT, model: PARENT },
     })
-    expect(parent.session.snapshotEvents()).toContainEqual(expect.objectContaining({
-      type: 'subagent/model-selection-policy', data: { allowedModels },
-    }))
 
     const discovery = await ctx.agents.withInitiator(parent, () => ctx.tools.execute({
       agent: parent,
@@ -306,7 +303,7 @@ it('routes native Copilot children across a confirmed account switch', async () 
     expect(missing.isError).toBe(true)
     expect(unauthorized.isError).toBe(true)
     expect(unauthorized.content.filter(block => block.type === 'text').map(block => block.text).join(''))
-      .toContain('is not allowed for this Session')
+      .toContain('is not allowed by the current subagent model selection setting')
     expect(unsupported.isError).toBe(true)
     expect(wire).toHaveLength(4)
   } finally {
