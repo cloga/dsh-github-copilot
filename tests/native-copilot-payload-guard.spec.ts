@@ -269,6 +269,7 @@ describe('resolveCopilotImageBudget', () => {
         requestImageBudgetCount: 20,
         requestImagePixelBudget: 2_000_000,
         requestImageMaxBytes: 512_000,
+        explicitRequestImageMaxBytes: 512_000,
       })
     } finally { await routeOnly.fiber.dispose() }
 
@@ -545,6 +546,7 @@ describe('installNativeCopilotPayloadGuard', () => {
       for (const failure of [
         { code: 'INVALID_REQUEST', status: 400, message: '400 Bad Request: invalid JSON' },
         { code: 'INVALID_REQUEST', message: '400 Bad Request: invalid token count 413' },
+        { code: 'CONTEXT_WINDOW_EXCEEDED', message: 'prompt is too long: exceeded limit by 413 tokens' },
         { code: 'AUTH', status: 401, message: '401 Unauthorized' },
         { code: 'AUTH', status: 403, message: '403 Forbidden' },
         { code: 'TIMEOUT', status: 408, message: '408 Request Timeout' },
@@ -606,6 +608,67 @@ describe('installNativeCopilotPayloadGuard', () => {
         reason: { kind: 'error', failure: { code: 'INVALID_REQUEST', message: '413 Request Entity Too Large' } },
       }])
     } finally { dispose(); await ctx.fiber.dispose() }
+  })
+
+  it('classifies pi-ai 1.8.0 HTTP 413 CONTEXT_WINDOW_EXCEEDED failures without catching token-overflow messages containing 413', () => {
+    expect(isVerifiedPayloadTooLargeFailure({
+      code: 'CONTEXT_WINDOW_EXCEEDED',
+      message: 'github-copilot API error (413): {"message":"failed to parse request","code":""}',
+    })).toBe(true)
+    expect(isVerifiedPayloadTooLargeFailure({
+      code: 'CONTEXT_WINDOW_EXCEEDED',
+      message: 'prompt is too long: exceeded limit by 413 tokens',
+    })).toBe(false)
+  })
+
+  it('delegates ImageRequestTarget to ctx.llm.imageRequestTarget and matches 0.2.3-alpha.4 allocatedBytes fallback', async () => {
+    const delegatedCtx = new Context()
+    const delegatedAttachments = mockAttachments(() => 100_000)
+    const delegatedTarget = { width: 1600, height: 900, maxImageBytes: 786_432, imageTargetBytes: 786_432 }
+    const imageRequestTarget = vi.fn(() => delegatedTarget)
+    delegatedCtx.provide('attachments', delegatedAttachments as never)
+    delegatedCtx.provide('llm', { imageRequestTarget } as never)
+    const disposeDelegated = installNativeCopilotPayloadGuard(delegatedCtx)
+    try {
+      await collect(delegatedCtx.waterfall('llm/stream', {
+        provider: GITHUB_COPILOT_PROVIDER_ID,
+        model: 'gpt-6.2-sol',
+        messages: userImageMessages(1, 100_000),
+      }, () => (async function* (): AsyncGenerator<StreamChunk> {
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()))
+      expect(imageRequestTarget).toHaveBeenCalledOnce()
+      expect(delegatedAttachments.readImageRequest).toHaveBeenCalledWith(
+        expect.anything(),
+        delegatedTarget,
+        undefined,
+      )
+    } finally { disposeDelegated(); await delegatedCtx.fiber.dispose() }
+
+    const fallbackCtx = new Context()
+    const fallbackAttachments = mockAttachments(() => 100_000)
+    fallbackCtx.provide('attachments', fallbackAttachments as never)
+    provideSettings(fallbackCtx, [{
+      ns: 'llm-pi-ai',
+      user: { providers: { 'github-copilot': { api: 'openai-responses', requestImageMaxDimension: 1200 } } },
+      value: { providers: { 'github-copilot': { api: 'openai-responses', requestImageMaxDimension: 1200 } } },
+    }])
+    const disposeFallback = installNativeCopilotPayloadGuard(fallbackCtx)
+    try {
+      await collect(fallbackCtx.waterfall('llm/stream', {
+        provider: GITHUB_COPILOT_PROVIDER_ID,
+        model: 'gemini-4-neon',
+        messages: userImageMessages(1, 100_000),
+      }, () => (async function* (): AsyncGenerator<StreamChunk> {
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()))
+      // 6_291_456 / 20 / 4 * 3 = 235_929; 1920x1080 clamped to maxDimension=1200 => 1200x675
+      expect(fallbackAttachments.readImageRequest).toHaveBeenCalledWith(
+        expect.anything(),
+        { width: 1200, height: 675, maxImageBytes: 235_929, imageTargetBytes: 235_929 },
+        undefined,
+      )
+    } finally { disposeFallback(); await fallbackCtx.fiber.dispose() }
   })
 
   it('wraps both native llm-pi-ai fallback and installNativeCopilotProtocolDispatch in real Cordis waterfall order', async () => {

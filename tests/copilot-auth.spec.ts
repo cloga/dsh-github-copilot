@@ -387,6 +387,21 @@ describe('GitHub Copilot credential adapter', () => {
         availableModelIds,
       } as Credential))).rejects.toThrow(/availableModelIds.*array of non-empty strings/)
     }
+    for (const availableClassifierModelIds of [
+      'gpt-6.2-sol',
+      ['gpt-6.2-sol', ''],
+      ['gpt-6.2-sol', '   '],
+      ['gpt-6.2-sol', 42],
+    ]) {
+      const harness = runtime(undefined)
+      await expect(harness.store.modify('github-copilot', async () => ({
+        type: 'oauth',
+        refresh: 'refresh',
+        access: 'access',
+        expires: 1,
+        availableClassifierModelIds,
+      } as Credential))).rejects.toThrow(/availableClassifierModelIds.*array of non-empty strings/)
+    }
   })
 
   it('requires a non-empty enterprise URL when the OAuth field is present', async () => {

@@ -272,7 +272,7 @@ export function createAccountProvider(
         const replayHeaders = responses && init?.headers !== undefined ? new Headers(init.headers) : undefined
         const replayDispatch = responses ? {
           body: originalBody,
-          sessionHeader: replayHeaders?.has('session_id'),
+          sessionHeader: replayHeaders === undefined ? undefined : (replayHeaders.has('session-id') || replayHeaders.has('session_id')),
           clientRequestHeader: replayHeaders?.has('x-client-request-id'),
         } : undefined
         let dispatchInput = input
