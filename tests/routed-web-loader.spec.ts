@@ -7,6 +7,7 @@ import { boot, composeEntries, loadOverlayPatches } from '@deepseek-ai/dsh-app-b
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Context } from '@deepseek-ai/cordis'
+import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))
@@ -72,8 +73,8 @@ describe('native web bundle with the public Loader', () => {
     owned.push(async () => { await ctx.fiber.dispose() })
     await ctx.get('agents')!.register(owner)
     await ctx.get('agents')!.register(nativeOwner)
-    await ctx.serial(ctx, 'agent/created', { agent: owner, source: 'startup' })
-    await ctx.serial(ctx, 'agent/created', { agent: nativeOwner, source: 'startup' })
+    await ctx.serial(scopeTarget(owner, owner), 'agent/created', { agent: owner, source: 'startup' })
+    await ctx.serial(scopeTarget(nativeOwner, nativeOwner), 'agent/created', { agent: nativeOwner, source: 'startup' })
     const run = (agent: Agent, queries: string[]) => ctx.get('agents')!.withInitiator(agent, async () => {
       const tools = ctx.get('tools')!
       const signal = new AbortController().signal

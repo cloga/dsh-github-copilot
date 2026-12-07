@@ -517,8 +517,8 @@ describe('account-local managed runtimes', () => {
       mediaType: 'image/png', bytes: 2_000_000, width: 4096, height: 4096 }
     await harness.ctx.plugin(SessionProjectionRegistry)
     await harness.ctx.plugin(AgentRegistry)
-    const a = { session: createTestSession('canonical' as Agent['id']) } as Agent
-    const b = { session: createTestSession(second as Agent['id']) } as Agent
+    const a = { session: createTestSession('canonical' as Agent['id']) } as unknown as Agent
+    const b = { session: createTestSession(second as Agent['id']) } as unknown as Agent
     const project = (agent: Agent, model: string) => harness.ctx.agents.withInitiator(agent,
       () => harness.ctx.llm.imageRequestTarget(PREVIEW, model, image))
     expect(() => project(a, 'account-a-model')).toThrow('COPILOT_IMAGE_TARGET_METADATA_UNAVAILABLE')

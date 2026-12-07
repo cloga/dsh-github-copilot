@@ -32,9 +32,9 @@ export function createTestSession(
   const checked = checkSessionLog(
     id,
     resolvedHeader,
-    seed,
+    seed === undefined ? undefined : structuredClone(seed),
     inheritedEventCount === undefined ? undefined : SessionLogOffset(inheritedEventCount),
-    header === undefined ? 'snapshot' : 'restore',
+    header === undefined ? 'snapshot' : 'detached',
   )
   return Session.fromData(new ArraySessionData(checked), { mode: 'create' })
 }

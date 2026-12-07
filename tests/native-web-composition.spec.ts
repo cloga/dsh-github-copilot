@@ -7,7 +7,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import AuthorizationService from '@deepseek-ai/dsh-authorization'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { createScope } from '@deepseek-ai/dsh-scope'
+import { createScope, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { createTestSession } from './session-fixture.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -134,7 +134,7 @@ describe('native web ownership', () => {
       applyWebSearchTool(owner, 2, 2, 800, 60_000, () => false)
     } })
     await ctx.agents.register(agent)
-    await ctx.serial(scope.ctx, 'agent/created', { agent, source: 'startup' })
+    await ctx.serial(scopeTarget(agent, agent), 'agent/created', { agent, source: 'startup' })
     const plugin = ctx.plugin(Copilot, config)
     await plugin
     await vi.waitFor(() => expect(ctx.get('githubCopilotAuthorization')).toBeDefined())
@@ -174,7 +174,7 @@ describe('native web ownership', () => {
     const nativeScope = createScope(ctx, nativeAgent)
     searchReady = false
     await ctx.agents.register(nativeAgent)
-    await ctx.serial(nativeScope.ctx, 'agent/created', { agent: nativeAgent, source: 'startup' })
+    await ctx.serial(scopeTarget(nativeAgent, nativeAgent), 'agent/created', { agent: nativeAgent, source: 'startup' })
     expect(ctx.tools.get('web_search', nativeAgent)).toBeUndefined()
     expect(ready).toHaveBeenLastCalledWith(GITHUB_COPILOT_PROVIDER_ID)
     expect(search).not.toHaveBeenCalled()

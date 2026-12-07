@@ -81,6 +81,9 @@ jobs:
       - name: Install pinned Core pi-ai closure
         working-directory: dsh-upstream
         run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-llm-pi-ai...'
+      - name: Install pinned Core vitest config typert-generator closure
+        working-directory: dsh-upstream
+        run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-typert-generator...'
       - run: pnpm verify:upstream -- dsh-upstream
       - run: pnpm verify:controlled-core -- dsh-upstream
       - name: Install tagged Session and Remote verification closure

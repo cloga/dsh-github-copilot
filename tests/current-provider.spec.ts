@@ -94,8 +94,8 @@ describe('initiating Session route selection', () => {
       ctx.get = ((name: string) => name === 'agents' ? agents
         : name === 'agentDefaultModel' ? { currentSelection: defaultRead } : undefined) as typeof ctx.get
       const seed = { provider: 'seed-C', model: 'seed-C' }
-      const a = { options: seed, session: Session.create('selection-A' as Agent['id']) } as Agent
-      const b = { options: seed, session: Session.create('selection-B' as Agent['id']) } as Agent
+      const a = { options: seed, session: Session.create('selection-A' as Agent['id']) } as unknown as Agent
+      const b = { options: seed, session: Session.create('selection-B' as Agent['id']) } as unknown as Agent
       const stateA = { lastUsed: null, pending: { provider: 'github-copilot', model: 'gpt-5.4' } }
       const stateB = { lastUsed: null, pending: { provider: 'anthropic', model: 'claude-sonnet-4' } }
       const modelA = new AgentModel(() => stateA, a.session, seed)
