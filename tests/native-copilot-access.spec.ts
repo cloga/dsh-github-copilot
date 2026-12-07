@@ -41,9 +41,9 @@ async function independentCatalogFixture() {
   await writeFile(catalogPath, `export function getBuiltinModels() {
     return ${JSON.stringify([{ ...model, api: 'openai-completions' }])}
   }`)
-  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.2.2-rc.5',
+  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.2.3-alpha.4',
     manifestPath: join(directory, 'adapter', 'package.json') }
-  const nativePi = { name: '@earendil-works/pi-ai', version: '1.3.0', manifestPath: nativeManifest,
+  const nativePi = { name: '@earendil-works/pi-ai', version: '1.8.0', manifestPath: nativeManifest,
     manifest: { exports: { './providers/*': { import: './dist/providers/*.js' } } } }
   const localPi = { ...nativePi, manifestPath: join(directory, 'plugin', 'package.json') }
   const fiber: { uid: number | null; runtime: { callback: typeof NativeAdapter.apply } } = {
@@ -261,12 +261,12 @@ describe('native Copilot protocol qualification', () => {
     fixture.nativePi.version = '1.2.0'
     expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
     expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
-    fixture.nativePi.version = '1.3.0'
+    fixture.nativePi.version = '1.8.0'
     fixture.localPi.version = '1.2.0'
     reasons.length = 0
     expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
     expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
-    fixture.localPi.version = '1.3.0'
+    fixture.localPi.version = '1.8.0'
     fixture.nativePi.manifest.exports['./providers/*'].import = '../../outside/*.js'
     reasons.length = 0
     expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()

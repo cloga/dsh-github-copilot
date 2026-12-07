@@ -3,10 +3,11 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { BlockAssembler, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { CompactionId, compactCheckpointSource } from '@deepseek-ai/dsh-compaction'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it } from 'vitest'
 import { COPILOT_CONTEXT_EVIDENCE, ContextEvidenceSchema, installContextEvidence } from '../src/context-evidence.ts'
+import { enterTestSession } from './session-fixture.ts'
 
 describe('public native context integration', () => {
   it('cold-folds real public checkpoint and same-step ordinary settlement without inferring occupancy', async () => {
@@ -14,7 +15,7 @@ describe('public native context integration', () => {
     try {
       await ctx.plugin(SessionStore)
       await ctx.plugin(SessionProjectionRegistry)
-      const session = ctx.sessions.create()
+      const session = enterTestSession(ctx)
       const route = { provider: 'github-copilot-preview', model: 'synthetic-model' }
       session.append('request/header', { header: { config: route }, reason: 'initial' })
       const input = session.append('user/message', createUserMessage({
@@ -46,7 +47,7 @@ describe('public native context integration', () => {
     try {
       await ctx.plugin(SessionStore)
       await ctx.plugin(SessionProjectionRegistry)
-      const session = ctx.sessions.create()
+      const session = enterTestSession(ctx)
       session.append('request/header', {
         header: { config: { provider: 'github-copilot-preview', model: 'synthetic-model' } }, reason: 'initial',
       })

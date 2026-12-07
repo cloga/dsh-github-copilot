@@ -6,7 +6,7 @@
 
 **English** | [简体中文](./README.zh.md)
 
-Plugin-only GitHub Copilot enhancement for DeepSeek Harness (DSH `0.2.2-rc.5`).
+Plugin-only GitHub Copilot enhancement for DeepSeek Harness (DSH `0.2.3-alpha.4`).
 It attaches directly to DSH's native `github-copilot` provider via published public APIs—no Core patches, external gateway, or second model provider.
 
 ## Key Features
@@ -20,18 +20,18 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 
 ## Quick Start
 
-1. Check release mapping (`node scripts/select-core-release.mjs 0.2.2-rc.5`) and download the verified archive for DSH `0.2.2-rc.5`:
+1. Check release mapping (`node scripts/select-core-release.mjs 0.2.3-alpha.4`) and download the verified archive for DSH `0.2.3-alpha.4`:
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.1.dsh.0.2.3.alpha.4.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. Install into your target profile (Desktop's native package manager and bundled CLI differ from standalone profiles; see [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) and [standalone maintenance](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)):
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.1.dsh.0.2.3.alpha.4.tgz
 ```
 
 3. Open **Settings → Models**, configure native **GitHub Copilot**, sign in, run **Manage → Model preferences → Sync models**, and select any synced Copilot model in Chat or native subagents.

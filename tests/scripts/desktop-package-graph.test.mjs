@@ -12,8 +12,9 @@ const contracts = await readDesktopSharedPackageContracts()
 const rc2 = contracts.find(contract => contract.runtimeVersion === '0.2.0-rc.2')
 assert.ok(rc2, 'retain the independently audited signed rc.2 graph')
 const historicalContracts = contracts.filter(contract => contract.runtimeVersion !== manifest.engines.dsh
-  && !Object.hasOwn(contract.auditedPackages, '@deepseek-ai/dsh-tool-executor-native'))
-const { '@deepseek-ai/dsh-tool-executor-native': _nativeExecutor, ...historicalPeers } = manifest.peerDependencies
+  && !Object.hasOwn(contract.auditedPackages, '@deepseek-ai/dsh-tool-executor-native')
+  && !Object.hasOwn(contract.auditedPackages, '@deepseek-ai/dsh-tool-registry-native'))
+const { '@deepseek-ai/dsh-tool-registry-native': _nativeRegistry, ...historicalPeers } = manifest.peerDependencies
 // Synthetic subject for historical validator regressions, not current Desktop evidence.
 const historicalManifest = { ...manifest, engines: { ...manifest.engines, dsh: rc2.runtimeVersion },
   peerDependencies: Object.fromEntries(Object.entries(historicalPeers).map(([name, range]) =>
@@ -21,8 +22,8 @@ const historicalManifest = { ...manifest, engines: { ...manifest.engines, dsh: r
 
 test('audits the current installer graph while retaining historical projections', () => {
   const evidence = verifyDesktopPackageGraph(manifest, contracts)
-  assert.deepEqual(evidence.map(item => item.packageCount), [241, 336, 246, 287, 336])
-  assert.deepEqual(evidence.map(item => item.compatibilityChecked), [false, false, false, false, true])
+  assert.deepEqual(evidence.map(item => item.packageCount), [241, 336, 246, 287, 336, 381])
+  assert.deepEqual(evidence.map(item => item.compatibilityChecked), [false, false, false, false, false, true])
   const current = evidence.find(item => item.compatibilityChecked)
   const recorded = baseline.supportedBaselines.desktopSharedPackageContracts.find(item => item.id === current.id)
   assert.equal(current.sourceSha256, recorded.sourceSha256)
@@ -33,7 +34,7 @@ test('audits the current installer graph while retaining historical projections'
   assert.throws(() => verifyDesktopPackageGraph({
     ...historicalManifest,
     peerDependencies: { ...historicalManifest.peerDependencies,
-      '@deepseek-ai/dsh-tool-executor-native': manifest.peerDependencies['@deepseek-ai/dsh-tool-executor-native'] },
+      '@deepseek-ai/dsh-tool-registry-native': manifest.peerDependencies['@deepseek-ai/dsh-tool-registry-native'] },
   }, historicalContracts), /changed without a shared-package audit/)
 })
 

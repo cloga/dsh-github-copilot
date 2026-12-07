@@ -20,11 +20,13 @@ import LlmRuntime, { createMessage, createUserMessage, LlmAdapter, markAgentLoop
   type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permission-presets'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { enterTestSession } from '../session-fixture.ts'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Settings from '@deepseek-ai/dsh-settings'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import Tools, { defineTool } from '@deepseek-ai/dsh-tools'
 import ApprovalService, { setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -76,7 +78,7 @@ class ReviewerFixtureLoader extends Loader {
 
 beforeAll(() => {
   expect(['tagged-source-runtime', 'published-artifact-runtime']).toContain(process.env.DSH_CORE_EVIDENCE)
-  expect(['0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 afterEach(async () => {
   await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
@@ -390,7 +392,7 @@ async function run(outcome: Outcome, automatic = false, thinking?: boolean, scop
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     async execute() { executions += 1; return 'executed' },
   }))
-  const session = ctx.sessions.create(SessionId(`auto-review-${outcome}`), { meta: { cwd: process.cwd() } })
+  const session = enterTestSession(ctx, SessionId(`auto-review-${outcome}`), { cwd: process.cwd() })
   session.append('request/header', {
     header: {
       config: { provider, model: MODEL },

@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { CommandDefinitionId } from '@deepseek-ai/dsh-commands'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
-import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
 import type { CompactionResult } from '@deepseek-ai/dsh-compaction'
 import type { JobId, JobOutcome, JobRegistry } from '@deepseek-ai/dsh-jobs'
 import type { SessionId } from '@deepseek-ai/dsh-session'

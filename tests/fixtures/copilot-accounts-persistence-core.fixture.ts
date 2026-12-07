@@ -53,7 +53,7 @@ it('persists independent accounts and SettingsForms CAS across restart with nati
     await writeFile(join(dir, 'cordis.yml'), '[]\n')
     const profile: ProfileContext = { name: 'synthetic', startedBundles: ['synthetic-bundle'], dir,
       patchPath: join(dir, 'cordis.patch.yml'), installAnchor: join(home, 'package.json'),
-      cwd: home, home, overlays: [], telemetryDisabledEnv: undefined }
+      cwd: home, home, overlayPaths: [], telemetryDisabledEnv: undefined }
     const start = async (nativeConfigured = false) => {
       let nativeRegistered = nativeConfigured
       const ctx = await boot('synthetic', join(dir, 'cordis.yml'), readProfilePatches('synthetic', profile), scope => {

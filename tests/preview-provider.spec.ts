@@ -94,7 +94,7 @@ async function accountCall(api: AccountModelApi, effort?: string, headers?: Reco
   const { provider } = createAccountProvider([item], guarded, baseURL, classifierReasoningOff)
   const profile: ResolvedPiAiProviderProfile = { provider: PREVIEW, displayName: 'Account models', piProvider: provider,
     streamIdleTimeoutMs: 300_000, maxRequestImageBytes: 20_971_520, maxRequestImages: 50, imageOffloadCountQuantum: 10,
-    requestImagePixelBudget: 4_194_304, requestImageMaxBytes: 1_048_576,
+    requestImageBudgetCount: 20, requestImagePixelBudget: 4_194_304, maxImageBytes: 1_048_576,
     retryPolicy: resolveRetryPolicy(undefined, 'fixture'), configuredMaxTokens: new Map(),
     modelErrors: new Map(),
     ...headers === undefined ? {} : { headers },
@@ -329,7 +329,7 @@ describe('account-driven native provider', () => {
         apiKey: 'synthetic-account-token', maxRetries: 0, fetch,
       })
       for await (const _event of stream) { /* Preserve the native terminal failure. */ }
-      expect((await stream.result()).errorMessage).toBe('Request timed out.')
+      expect((await stream.result()).errorMessage).toMatch(/^Request timed out\./)
       expect(checkpoint).toHaveBeenCalledOnce()
       expect(fetch).not.toHaveBeenCalled()
       expect(release).toHaveBeenCalledTimes(1)

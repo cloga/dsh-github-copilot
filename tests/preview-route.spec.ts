@@ -12,8 +12,9 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import { parseCredentialKey } from '@deepseek-ai/dsh-credentials'
 import LlmRuntime, { BlockAssembler, createUserMessage, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { createTestSession } from './session-fixture.ts'
 import type { GenerateOptions, Message, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as CorePiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -516,15 +517,15 @@ describe('account-local managed runtimes', () => {
       mediaType: 'image/png', bytes: 2_000_000, width: 4096, height: 4096 }
     await harness.ctx.plugin(SessionProjectionRegistry)
     await harness.ctx.plugin(AgentRegistry)
-    const a = { session: Session.create('canonical' as Agent['id']) } as Agent
-    const b = { session: Session.create(second as Agent['id']) } as Agent
+    const a = { session: createTestSession('canonical' as Agent['id']) } as unknown as Agent
+    const b = { session: createTestSession(second as Agent['id']) } as unknown as Agent
     const project = (agent: Agent, model: string) => harness.ctx.agents.withInitiator(agent,
       () => harness.ctx.llm.imageRequestTarget(PREVIEW, model, image))
     expect(() => project(a, 'account-a-model')).toThrow('COPILOT_IMAGE_TARGET_METADATA_UNAVAILABLE')
     await harness.adapter.prepareCall(PREVIEW, 'account-a-model', harness.bind('canonical'))
     await harness.adapter.prepareCall(PREVIEW, 'account-b-model', harness.bind(second))
     const fetch = vi.spyOn(globalThis, 'fetch')
-    const expected = { width: 2048, height: 2048, maxBytes: 1_048_576 }
+    const expected = { width: 2048, height: 2048, maxImageBytes: 786_432, imageTargetBytes: 786_432 }
     expect(project(a, 'account-a-model')).toEqual(expected)
     expect(() => project(a, AUTO)).toThrow('COPILOT_AUTO_RETIRED')
     expect(() => project(a, 'account-b-model')).toThrow('COPILOT_IMAGE_TARGET_MODEL_UNAVAILABLE')
@@ -2511,15 +2512,15 @@ describe('plugin-owned account Copilot route', () => {
         await new Promise<void>(resolve => { releaseToken = resolve })
         return new Response(JSON.stringify({ token: fresh, expires_at: Math.floor(Date.now() / 1000) + 3600 }))
       }
-      if (url.endsWith('/models')) return catalogResponse([MODEL, 'gpt-5.4'].map(id => catalogItem(id)))
+      if (url.endsWith('/models')) return catalogResponse([MODEL, 'gpt-6.2-sol'].map(id => catalogItem(id)))
       if (url.endsWith('/responses')) { modelRequests++; return response() }
       throw new Error('unexpected synthetic URL')
     }), true)
-    const harness = await runtime(grant({ expires: 0, availableModelIds: [MODEL, 'gpt-5.4'] }))
-    await harness.ctx.plugin(CorePiAi, { providers: { 'github-copilot': { models: [{ id: 'gpt-5.4' }] } } })
+    const harness = await runtime(grant({ expires: 0, availableModelIds: [MODEL, 'gpt-6.2-sol'] }))
+    await harness.ctx.plugin(CorePiAi, { providers: { 'github-copilot': { models: [{ id: 'gpt-6.2-sol' }] } } })
     const preview = call(harness.ctx)
     const canonical = (async () => {
-      const prepared = await harness.ctx.llm.prepareCall({ provider: 'github-copilot', model: 'gpt-5.4' })
+      const prepared = await harness.ctx.llm.prepareCall({ provider: 'github-copilot', model: 'gpt-6.2-sol' })
       const assembler = new BlockAssembler()
       for await (const chunk of prepared.stream({ ...prepared.config, messages: [] })) assembler.push(chunk)
       return assembler
@@ -2775,8 +2776,8 @@ describe('plugin-owned account Copilot route', () => {
 
   it.each([false, true])('keeps the mapped read-only path when Core offloads an image to fit its request budget', async settings => {
     const harness = await runtime(grant(), settings
-      ? { chatRequestSettings: () => ({ chatMaxRequestImageBytes: 1 }) }
-      : { maxRequestImageBytes: 1 })
+      ? { chatRequestSettings: () => ({ chatMaxRequestImageBytes: 80 }) }
+      : { maxRequestImageBytes: 80 })
     const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/+8AAAAASUVORK5CYII=', 'base64')
     type ImageRef = Extract<Message['content'][number], { type: 'image' }>['attachment']
     const attachment: ImageRef = { attachmentId: 'synthetic-offload' as ImageRef['attachmentId'], mediaType: 'image/png', bytes: data.length, width: 1, height: 1 }
@@ -2803,7 +2804,7 @@ describe('plugin-owned account Copilot route', () => {
       content: [{ type: 'image', attachment }], source: { kind: 'user' },
     })
     const first = await call(harness.ctx, { messages: [original] })
-    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(coreRelease)) {
+    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(coreRelease)) {
       expect(first.assembler.finish).toEqual({ kind: 'stop' })
       return
     }

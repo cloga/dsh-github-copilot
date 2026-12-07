@@ -17,7 +17,8 @@ import { name, version } from '#package.json' with { type: 'json' }
 import sessionAccountRemote from '../../src/session-accounts-remote.ts'
 import { SessionAccountController } from '../../src/session-accounts-controller.ts'
 import { SessionAccountsHost } from '../../src/session-accounts-host.ts'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { enterTestSession } from '../session-fixture.ts'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { CopilotAccountsHost } from '../../src/copilot-accounts-host.ts'
 import continuationRemote from '../../src/session-continuation-remote.ts'
@@ -358,7 +359,7 @@ it.each(['source', 'strict'] as const)('reads retained selection through actual 
   const store = new TurnSelectionStore()
   await host.plugin(SessionStore)
   await host.plugin(SessionProjectionRegistry)
-  const master = { id: 'viewed-master', session: host.sessions.create() }
+  const master = { id: 'viewed-master', session: enterTestSession(host) }
   const denied = new Error('fixture access denied')
   const resolve = vi.fn((id: string) => {
     if (id === 'denied-master') throw denied
@@ -512,7 +513,7 @@ it('keeps explicit master selection reads independent of ambient Client agent sc
 
 it('mounts authorization, account, role and search-catalog Remotes on the exact target Client gateway', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'])
+  expect(['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'])
     .toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const ctx = new Context()
   const registered: unknown[] = []

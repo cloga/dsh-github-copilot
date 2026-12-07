@@ -6,16 +6,27 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent as CoreAgent } from '@deepseek-ai/dsh-agent'
 import { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { NativeToolExecutor } from '@deepseek-ai/dsh-tool-executor-native'
-import { PtcExecutor } from '@deepseek-ai/dsh-tool-executor-ptc'
-import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
+import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
+import { RUN_CODE_NAME, ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GitHubCopilotDualModel, { DUAL_MODEL_NAMESPACE, DUAL_MODEL_EXECUTE_TOOL, DUAL_MODEL_POLICY_EVENT, DUAL_MODEL_PROJECTION, dualModelProjection, dualModelSessionId } from '../src/dual-model-host.ts'
 import type { DualModelConfig } from '../src/dual-model-types.ts'
 
+import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './session-fixture.ts'
+
 const require = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
-const { Session, SESSION_FORMAT_VERSION } = require('@deepseek-ai/dsh-session') as { SESSION_FORMAT_VERSION: number; Session: { create(id: CoreAgent['id'], seed?: readonly unknown[], header?: unknown, inherited?: number): CoreAgent['session'] } }
+const Session = {
+  create: (
+    id: CoreAgent['id'],
+    seed?: readonly unknown[],
+    header?: unknown,
+    inherited?: number,
+  ) => createTestSession(id, seed as readonly SessionEvent[] | undefined, header as SessionHeader | undefined, inherited),
+}
 const { SessionProjectionRegistry } = require('@deepseek-ai/dsh-session-projection') as { SessionProjectionRegistry: new(ctx: Context) => { register(definition: unknown): () => void; stateOf(session: CoreAgent['session'], key: string): unknown } }
 const PROVIDER = 'github-copilot-preview'
 // Session validates native absolute paths. This in-memory fixture needs no disk
@@ -31,8 +42,8 @@ async function fixture(execution: 'native' | 'ptc' = 'native') {
   const ctx = new Context(); contexts.push(ctx)
   const systemPrompt = new SystemPrompt(ctx, {})
   const tools = new ToolRuntime(ctx)
-  const defaultExecutor = execution === 'native' ? new NativeToolExecutor(ctx) : new PtcExecutor(ctx)
-  tools.setExecutor(defaultExecutor)
+  const defaultExecutor = execution === 'native' ? new NativeToolRegistry() : new PtcToolRegistry(ctx, { name: RUN_CODE_NAME })
+  tools.setRoot(defaultExecutor)
   const projections = new SessionProjectionRegistry(ctx)
   const presetKey = {}, presetScope = createScope(ctx, presetKey)
   for (const name of names) presetScope.ctx.get('tools')!.register(defineTool({ name, description: name, parameters: {},
@@ -197,19 +208,21 @@ describe('optional dedicated planner/executor Host', () => {
   })
   it('uses a scoped native executor for retained roles without replacing the ordinary PTC executor', async () => {
     const f = await fixture('ptc')
-    const ordinaryDispatch = vi.spyOn(f.defaultExecutor, 'execute').mockRejectedValue(new Error('ordinary PTC selected'))
+    const ordinaryLookup = vi.spyOn(f.defaultExecutor, 'get')
     const { sessionId } = await f.seedExisting()
     const parent = f.agentsMap.get(sessionId)!
     const ordinary = f.makeAgent('ordinary-ptc', Session.create('ordinary-ptc' as CoreAgent['id']))
     bindScopeParent(ordinary, await f.presets.standingKeyFor())
     expect((await f.execute(parent, 'read')).isError).toBe(false)
     expect((await f.execute(parent, 'write')).isError).toBe(true)
-    expect(ordinaryDispatch).not.toHaveBeenCalled()
-    await expect(f.execute(ordinary, 'read')).rejects.toThrow('ordinary PTC selected')
+    expect(ordinaryLookup).not.toHaveBeenCalled()
+    expect((await f.execute(ordinary, 'read')).isError).toBe(true)
+    expect(ordinaryLookup).toHaveBeenCalled()
+    const beforeDispose = ordinaryLookup.mock.calls.length
     await f.fiber.dispose()
-    await expect(f.execute(parent, 'read')).rejects.toThrow('executor is unavailable')
-    await expect(f.execute(ordinary, 'read')).rejects.toThrow('ordinary PTC selected')
-    expect(ordinaryDispatch).toHaveBeenCalledTimes(2)
+    await expect(f.execute(parent, 'read')).rejects.toThrow(/registry is unavailable/)
+    expect((await f.execute(ordinary, 'read')).isError).toBe(true)
+    expect(ordinaryLookup.mock.calls.length).toBeGreaterThan(beforeDispose)
   })
   it.each([
     { version: 3, mode: 'continuable', provider: 'spawn', label: 'inherited model' },
@@ -276,8 +289,8 @@ describe('optional dedicated planner/executor Host', () => {
   it('cleans scoped definitions on disposal without removing ordinary tools', async () => {
     const f = await fixture(); const { sessionId } = await f.seedExisting(), parent = f.agentsMap.get(sessionId)!
     await f.fiber.dispose()
-    expect(f.tools.get(DUAL_MODEL_EXECUTE_TOOL, parent)).toBeUndefined()
-    expect(f.tools.schemas(await f.presets.standingKeyFor()).map(tool => tool.name)).toContain('write')
+    expect(() => f.tools.get(DUAL_MODEL_EXECUTE_TOOL, parent)).toThrow(/registry is unavailable/)
+    expect(f.tools.getAll(await f.presets.standingKeyFor()).map(tool => tool.name)).toContain('write')
     expect(parent.cancel).toHaveBeenCalled()
   })
   it('checks effective request routes and refuses picker changes rather than silently overriding them', async () => {
@@ -321,17 +334,13 @@ describe('optional dedicated planner/executor Host', () => {
     const f = await fixture(); const { sessionId } = await f.seedExisting(), parent = f.agentsMap.get(sessionId)!
     f.ctx.emit(scopeTarget(parent as unknown as CoreAgent, parent), 'agent/disposed', { agent: parent as unknown as CoreAgent })
     await Promise.resolve(); await Promise.resolve()
-    await expect(f.systemPrompt.assemble({ scope: parent })).rejects.toMatchObject({ code: 'TOOL_EXECUTOR_UNAVAILABLE' })
+    await expect(f.systemPrompt.assemble({ scope: parent })).rejects.toMatchObject({ code: 'TOOL_REGISTRY_UNAVAILABLE' })
     f.ctx.emit('session/event', parent.session, parent.session.append('turn/start', { turn: 1 }))
-    const toolSet = await f.tools.resolve({ agent: parent as unknown as CoreAgent,
-      modelSelection: { provider: PROVIDER, model: 'plan-A' }, signal: new AbortController().signal })
-    try {
-      const result = await f.systemPrompt.assemble({ scope: parent, toolSet })
-      expect(result.variables).toMatchObject({ provider: PROVIDER, model: 'plan-A' })
-      expect(result.sections.find(section => section.name === 'github-copilot:dual-model-role')?.text).toContain('independently review')
-      expect(result.tools.map(tool => tool.name)).toContain(DUAL_MODEL_EXECUTE_TOOL)
-      expect(result.tools.map(tool => tool.name)).not.toContain('write')
-    } finally { toolSet.dispose() }
+    const result = await f.systemPrompt.assemble({ scope: parent })
+    expect(result.variables).toMatchObject({ provider: PROVIDER, model: 'plan-A' })
+    expect(result.sections.find(section => section.name === 'github-copilot:dual-model-role')?.text).toContain('independently review')
+    expect(result.tools.map(tool => tool.name)).toContain(DUAL_MODEL_EXECUTE_TOOL)
+    expect(result.tools.map(tool => tool.name)).not.toContain('write')
     expect((await f.execute(parent, 'read')).isError).toBe(false)
   })
   it('recovers the same durable operation after service restart and a settings change', async () => {
@@ -428,7 +437,7 @@ describe('optional dedicated planner/executor Host', () => {
     f.ctx.emit(scopeTarget(parent as unknown as CoreAgent, parent), 'agent/disposed', { agent: parent as unknown as CoreAgent })
     await Promise.resolve()
     f.ctx.set('sessionProjections', undefined)
-    await expect(f.execute(parent, 'write')).rejects.toMatchObject({ code: 'TOOL_EXECUTOR_UNAVAILABLE' })
+    await expect(f.execute(parent, 'write')).rejects.toMatchObject({ code: 'TOOL_REGISTRY_UNAVAILABLE' })
     await expect(f.publish(parent)).rejects.toThrow('DUAL_MODEL_UNSUPPORTED')
   })
   it('ignores fork-inherited root policy and refuses an own malformed policy', () => {

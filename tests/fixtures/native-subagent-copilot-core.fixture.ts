@@ -2,7 +2,7 @@ import '@earendil-works/pi-ai/api/openai-responses'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
+import { ModelController } from '@deepseek-ai/dsh-api-settings-controller'
 import { LlmAdapter, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as LlmPiAi from '@deepseek-ai/dsh-llm-pi-ai'
@@ -40,7 +40,7 @@ function response(model: string) {
 
 it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently dispatches native Copilot subagents with the plugin %s', async state => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const model = githubCopilotProvider().getModels().find(entry => entry.api === 'openai-responses'
     && entry.reasoning && getSupportedThinkingLevels(entry).includes('low')
     && getSupportedThinkingLevels(entry).includes('high'))
@@ -129,8 +129,8 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
     await ctx.plugin(Spawn, { providerName: 'spawn' })
     await ctx.plugin(ToolSubagent, { provider: 'spawn', modelSelection: true, modelDiscovery: true })
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels: [{ provider, model: model.id }] })
-    const controller = new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false })
-    const catalog = await controller.modelCatalog()
+    const controller = new ModelController(ctx)
+    const catalog = await controller.catalog()
     expect(catalog.groups.find(group => group.id === provider)?.models.map(entry => entry.id)).toContain(model.id)
     const { agent: parent } = await ctx.agents.create({
       sessionId: SessionId('native-copilot-subagent-parent'),
@@ -201,7 +201,7 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
     const unauthorized = (await call('native-child-unauthorized', 'low', 'fixture-unauthorized')).results[0]!.result
     expect(unauthorized.isError).toBe(true)
     expect(unauthorized.content.filter(block => block.type === 'text').map(block => block.text).join(''))
-      .toContain('is not allowed for this Session')
+      .toContain('is not allowed by the current subagent model selection setting')
     expect(requests).toHaveLength(4)
   } finally {
     release.resolve()

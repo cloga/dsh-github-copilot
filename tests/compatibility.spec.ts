@@ -33,14 +33,14 @@ function context(overrides: Record<string, unknown> = {}): Context {
 
 describe('assertDshCompatibility', () => {
   it('admits only the exact current official release', () => {
-    expect(DSH_COMPATIBILITY.release).toBe('0.2.2-rc.5')
-    expect(DSH_COMPATIBILITY.developmentRelease).toBe('0.2.2-rc.5')
-    expect(DSH_COMPATIBILITY.supportedReleases).toEqual(['0.2.2-rc.5'])
-    expect(DSH_COMPATIBILITY.peerRange).toBe('0.2.2-rc.5')
+    expect(DSH_COMPATIBILITY.release).toBe('0.2.3-alpha.4')
+    expect(DSH_COMPATIBILITY.developmentRelease).toBe('0.2.3-alpha.4')
+    expect(DSH_COMPATIBILITY.supportedReleases).toEqual(['0.2.3-alpha.4'])
+    expect(DSH_COMPATIBILITY.peerRange).toBe('0.2.3-alpha.4')
     expect(() => assertDshCompatibility(context({ authorization: {} })))
       .toThrow('authorization.describe')
     expect(() => assertDshCompatibility(context({ authorization: {} })))
-      .toThrow('0.2.2-rc.5')
+      .toThrow('0.2.3-alpha.4')
   })
 
   it('declares the current and retained exact contract targets without claiming live Desktop validation', () => {
@@ -48,8 +48,8 @@ describe('assertDshCompatibility', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     const current = baseline.supportedBaselines.dsh
     expect(current.admittedReleases).toEqual(DSH_COMPATIBILITY.supportedReleases)
-    expect(current.baselines).toHaveLength(16)
-    expect(current).toMatchObject({ release: '0.2.2-rc.5', tag: 'dsh-v0.2.2-rc.5', commit: '9c2670d3bce5275e0d1610272958121af87787bb' })
+    expect(current.baselines).toHaveLength(17)
+    expect(current).toMatchObject({ release: '0.2.3-alpha.4', tag: 'dsh-v0.2.3-alpha.4', commit: 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8' })
     expect(current.baselines.at(-1)).toMatchObject({
       release: current.release, tag: current.tag, commit: current.commit,
       source: 'https://github.com/deepseek-ai/deepseek-harness',

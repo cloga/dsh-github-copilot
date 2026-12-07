@@ -164,8 +164,8 @@ export async function captureNativeCopilotCatalog(
   if (owner?.version !== DSH_COMPATIBILITY.release || owner.manifestPath !== importedOwner?.manifestPath) return unproven('COPILOT_NATIVE_PACKAGE_UNPROVEN')
   const nativePi = packages.packageOf(PI, pathToFileURL(owner.manifestPath).href)
   const localPi = packages.packageOf(PI, import.meta.url)
-  if (nativePi?.name !== PI || nativePi.version !== '1.3.0'
-    || localPi?.name !== PI || localPi.version !== '1.3.0') return unproven('COPILOT_NATIVE_PI_UNPROVEN')
+  if (nativePi?.name !== PI || nativePi.version !== '1.8.0'
+    || localPi?.name !== PI || localPi.version !== '1.8.0') return unproven('COPILOT_NATIVE_PI_UNPROVEN')
   const ownerPath = owner.manifestPath
   const nativePiPath = nativePi.manifestPath
   const localPiPath = localPi.manifestPath
@@ -210,8 +210,8 @@ export async function captureNativeCopilotCatalog(
       && currentSettings.describe({ redactSecrets: true }).find(value => value.ns === directory.settingsNs)?.revision === captured.revision
       && nativeOwner?.manifestPath === ownerPath && nativeOwner.version === DSH_COMPATIBILITY.release
       && importedOwner?.manifestPath === ownerPath && importedOwner.version === DSH_COMPATIBILITY.release
-      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === '1.3.0'
-      && pluginCatalog?.manifestPath === localPiPath && pluginCatalog.version === '1.3.0'
+      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === '1.8.0'
+      && pluginCatalog?.manifestPath === localPiPath && pluginCatalog.version === '1.8.0'
       && currentLlm.listProviders().some(value => value.id === NATIVE_COPILOT)
   }
   if (!current()) return unproven('COPILOT_NATIVE_SNAPSHOT_REVOKED')

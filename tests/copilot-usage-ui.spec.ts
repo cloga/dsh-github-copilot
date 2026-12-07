@@ -250,6 +250,10 @@ describe('verified alpha.2 session-scoped composer usage integration', () => {
       refreshNative = get
     }
     try {
+      let slotsMod: { factory(require: (id: string) => unknown): unknown } | undefined
+      const slotsCode = readFileSync(resolve('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js'), 'utf8')
+      new Function('window', slotsCode)({ __ModuleLoader__: { load(value: NonNullable<typeof slotsMod>) { slotsMod = value } } })
+      const SlotsClient = slotsMod?.factory(() => { throw new Error('Unexpected slots external') })
       let module: { factory(require: (id: string) => unknown): { SlotRegistry: typeof SlotRegistry } } | undefined
       const carrier = { load(value: NonNullable<typeof module>) { module = value } }
       const code = readFileSync(resolve('node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/client.js'), 'utf8')
@@ -261,6 +265,7 @@ describe('verified alpha.2 session-scoped composer usage integration', () => {
         if (id === 'react-dom/client') return ReactDOMClient
         if (id === 'react/jsx-runtime') return ReactJSX
         if (id === '@deepseek-ai/dsh-client-ui-slots') return Slots
+        if (id === '@deepseek-ai/dsh-client-ui-slots/client') return SlotsClient
         if (id === '@deepseek-ai/cordis') return Cordis
         throw new Error(`Unexpected renderer external: ${id}`)
       })

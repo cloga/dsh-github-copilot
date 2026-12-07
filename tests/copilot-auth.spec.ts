@@ -226,13 +226,13 @@ describe('GitHub Copilot credential adapter', () => {
     const headers = { 'User-Agent': 'Request-Agent', 'Editor-Version': 'Request-Editor' }
     const harness = runtime({ kind: 'grant', payload: {
       type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access',
-      expires: Date.now() + 86_400_000, availableModelIds: ['gpt-5.4'],
+      expires: Date.now() + 86_400_000, availableModelIds: ['gpt-6.2-sol'],
     } })
     const fetchMock = vi.fn(async () => { throw new Error('no network in header projection test') })
     vi.stubGlobal('fetch', fetchMock)
-    const auth = await harness.resolve('gpt-5.4')
+    const auth = await harness.resolve('gpt-6.2-sol')
     expect(auth).toBeDefined()
-    const request = applyRequestAuth({ protocol: 'openai-responses', model: 'gpt-5.4',
+    const request = applyRequestAuth({ protocol: 'openai-responses', model: 'gpt-6.2-sol',
       baseURL: 'https://api.individual.githubcopilot.com', headers, apiKeyEnv: GITHUB_COPILOT_CREDENTIAL_KEY, apiVersion: '2023-06-01' }, auth!)
     expect(request.headers).toEqual(headers)
     expect(fetchMock).not.toHaveBeenCalled()
@@ -266,7 +266,7 @@ describe('GitHub Copilot credential adapter', () => {
   it('preserves the canonical grant when a serialized modification declines to change it', async () => {
     const record: GrantRecord = { kind: 'grant', payload: {
       type: 'oauth', refresh: 'synthetic-refresh', access: 'synthetic-access',
-      expires: Date.now() + 86_400_000, availableModelIds: ['gpt-5.4'],
+      expires: Date.now() + 86_400_000, availableModelIds: ['gpt-6.2-sol'],
     } }
     const harness = runtime(record)
     await expect(harness.store.modify('github-copilot', async () => undefined)).resolves.toMatchObject({ access: 'synthetic-access' })
@@ -284,7 +284,8 @@ describe('GitHub Copilot credential adapter', () => {
         access: 'opaque-copilot-token',
         expires: 123456789,
         enterpriseUrl: undefined,
-        availableModelIds: ['gpt-5.4', 'gpt-5-mini', 'gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol', 'gpt-5-mini', 'gpt-6.2-sol'],
+        availableClassifierModelIds: ['gpt-6-luna-decisions', 'gpt-6-luna-decisions'],
         bigintExtension: 1n,
         functionExtension() {},
         symbolExtension: Symbol('extension'),
@@ -305,7 +306,8 @@ describe('GitHub Copilot credential adapter', () => {
       refresh: 'github-device-grant',
       access: 'opaque-copilot-token',
       expires: 123456789,
-      availableModelIds: ['gpt-5.4', 'gpt-5-mini'],
+      availableModelIds: ['gpt-6.2-sol', 'gpt-5-mini'],
+      availableClassifierModelIds: ['gpt-6-luna-decisions'],
     })
     expect(harness.current()).toEqual({
       kind: 'grant',
@@ -314,7 +316,8 @@ describe('GitHub Copilot credential adapter', () => {
         refresh: 'github-device-grant',
         access: 'opaque-copilot-token',
         expires: 123456789,
-        availableModelIds: ['gpt-5.4', 'gpt-5-mini'],
+        availableModelIds: ['gpt-6.2-sol', 'gpt-5-mini'],
+        availableClassifierModelIds: ['gpt-6-luna-decisions'],
       },
     })
     expect(Object.getPrototypeOf(harness.current()?.payload)).toBe(Object.prototype)
@@ -370,10 +373,10 @@ describe('GitHub Copilot credential adapter', () => {
 
   it('rejects invalid OAuth model id collections', async () => {
     for (const availableModelIds of [
-      'gpt-5.4',
-      ['gpt-5.4', ''],
-      ['gpt-5.4', '   '],
-      ['gpt-5.4', 42],
+      'gpt-6.2-sol',
+      ['gpt-6.2-sol', ''],
+      ['gpt-6.2-sol', '   '],
+      ['gpt-6.2-sol', 42],
     ]) {
       const harness = runtime(undefined)
       await expect(harness.store.modify('github-copilot', async () => ({
@@ -383,6 +386,21 @@ describe('GitHub Copilot credential adapter', () => {
         expires: 1,
         availableModelIds,
       } as Credential))).rejects.toThrow(/availableModelIds.*array of non-empty strings/)
+    }
+    for (const availableClassifierModelIds of [
+      'gpt-6.2-sol',
+      ['gpt-6.2-sol', ''],
+      ['gpt-6.2-sol', '   '],
+      ['gpt-6.2-sol', 42],
+    ]) {
+      const harness = runtime(undefined)
+      await expect(harness.store.modify('github-copilot', async () => ({
+        type: 'oauth',
+        refresh: 'refresh',
+        access: 'access',
+        expires: 1,
+        availableClassifierModelIds,
+      } as Credential))).rejects.toThrow(/availableClassifierModelIds.*array of non-empty strings/)
     }
   })
 
@@ -410,7 +428,7 @@ describe('GitHub Copilot credential adapter', () => {
       if (url === 'https://api.individual.githubcopilot.com/models') {
         return new Response(JSON.stringify({
           data: [{
-            id: 'gpt-5.4',
+            id: 'gpt-6.2-sol',
             model_picker_enabled: true,
             policy: { state: 'enabled' },
             capabilities: { supports: { tool_calls: true } },
@@ -430,7 +448,7 @@ describe('GitHub Copilot credential adapter', () => {
       },
     })
 
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({
       apiKey: freshToken,
       baseURL: 'https://api.individual.githubcopilot.com',
     })
@@ -441,7 +459,7 @@ describe('GitHub Copilot credential adapter', () => {
         type: 'oauth',
         refresh: 'github-device-grant',
         access: freshToken,
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     })
   })
@@ -458,7 +476,7 @@ describe('GitHub Copilot credential adapter', () => {
       },
     })
 
-    await expect(harness.resolve('gpt-5.4')).rejects.toThrow(/not available for the signed-in Copilot account/)
+    await expect(harness.resolve('gpt-6.2-sol')).rejects.toThrow(/not available for the signed-in Copilot account/)
   })
 
   it('reconciles the provider profile after every successful auth resolution', async () => {
@@ -475,7 +493,7 @@ describe('GitHub Copilot credential adapter', () => {
       if (url === 'https://api.individual.githubcopilot.com/models') {
         return new Response(JSON.stringify({
           data: [{
-            id: 'gpt-5.4',
+            id: 'gpt-6.2-sol',
             model_picker_enabled: true,
             policy: { state: 'enabled' },
             capabilities: { supports: { tool_calls: true } },
@@ -495,8 +513,8 @@ describe('GitHub Copilot credential adapter', () => {
       },
     }, onCredentialChanged)
 
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({ apiKey: freshToken })
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({ apiKey: freshToken })
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({ apiKey: freshToken })
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({ apiKey: freshToken })
     expect(onCredentialChanged).toHaveBeenCalledTimes(2)
   })
 
@@ -511,14 +529,14 @@ describe('GitHub Copilot credential adapter', () => {
         refresh: 'github-device-grant',
         access: 'tid=test;exp=9999999999;proxy-ep=proxy.individual.githubcopilot.com;',
         expires: Date.now() + 86_400_000,
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     }, onCredentialChanged)
 
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({
       baseURL: 'https://api.individual.githubcopilot.com',
     })
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({
       baseURL: 'https://api.individual.githubcopilot.com',
     })
     expect(onCredentialChanged).toHaveBeenCalledTimes(2)
@@ -553,11 +571,11 @@ describe('GitHub Copilot credential adapter', () => {
         refresh: 'github-device-grant',
         access: 'expired-copilot-token',
         expires: 0,
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     })
 
-    await expect(harness.resolve('gpt-5.4')).rejects.toThrow(/not available for the signed-in Copilot account/)
+    await expect(harness.resolve('gpt-6.2-sol')).rejects.toThrow(/not available for the signed-in Copilot account/)
     expect(harness.current()).toMatchObject({
       payload: {
         access: freshToken,
@@ -591,7 +609,7 @@ describe('GitHub Copilot credential adapter', () => {
         refresh: 'github-device-grant',
         access: 'tid=test;exp=9999999999;proxy-ep=proxy.individual.githubcopilot.com;',
         expires: Date.now() + 86_400_000,
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     })
 
@@ -609,11 +627,11 @@ describe('GitHub Copilot credential adapter', () => {
         access: 'opaque-enterprise-token',
         expires: Date.now() + 86_400_000,
         enterpriseUrl: 'company.ghe.com',
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     })
 
-    await expect(harness.resolve('gpt-5.4')).resolves.toMatchObject({
+    await expect(harness.resolve('gpt-6.2-sol')).resolves.toMatchObject({
       baseURL: 'https://copilot-api.company.ghe.com',
     })
   })
@@ -626,11 +644,11 @@ describe('GitHub Copilot credential adapter', () => {
         refresh: 'github-device-grant',
         access: 'tid=test;proxy-ep=proxy.evilgithubcopilot.com;',
         expires: Date.now() + 86_400_000,
-        availableModelIds: ['gpt-5.4'],
+        availableModelIds: ['gpt-6.2-sol'],
       },
     })
 
-    await expect(harness.resolve('gpt-5.4')).rejects.toThrow(/untrusted Copilot API base URL/)
+    await expect(harness.resolve('gpt-6.2-sol')).rejects.toThrow(/untrusted Copilot API base URL/)
   })
 
   it('fails loudly when the DSH credential record API is unavailable', async () => {
@@ -638,6 +656,6 @@ describe('GitHub Copilot credential adapter', () => {
     ctx.get = (() => undefined) as typeof ctx.get
     const resolve = createGitHubCopilotTokenResolver(ctx)
 
-    await expect(resolve('gpt-5.4')).rejects.toThrow(/credentials service is unavailable/)
+    await expect(resolve('gpt-6.2-sol')).rejects.toThrow(/credentials service is unavailable/)
   })
 })

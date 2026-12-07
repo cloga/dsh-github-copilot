@@ -18,19 +18,23 @@ import type {} from './preview-route.ts'
 
 const GITHUB_COPILOT_SETTINGS_NAMESPACE = 'github-copilot'
 const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM = 10
+const DEFAULT_REQUEST_IMAGE_BUDGET_COUNT = 20
 const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET = 4_194_304
 const DEFAULT_REQUEST_IMAGE_MAX_BYTES = 1_048_576
 
 const LEADING_HTTP_STATUS = /^[45]\d\d\b/
-const PAYLOAD_TOO_LARGE_PATTERN = /\b413\b|request entity too large|payload too large|request body too large|failed to buffer the request body:\s*length limit exceeded/i
-const PAYLOAD_TOO_LARGE_CODES = new Set(['INVALID_REQUEST', 'PI_AI_ERROR', 'HTTP_413'])
+const PAYLOAD_TOO_LARGE_PATTERN = /^(?:[\w -]+ API error \(413\):|413(?:\s|:|$))|\b(?:http|status)\s*(?:code\s*)?413\b|request entity too large|payload too large|request body too large|failed to buffer the request body:\s*length limit exceeded/i
+const PAYLOAD_TOO_LARGE_CODES = new Set(['INVALID_REQUEST', 'PI_AI_ERROR', 'HTTP_413', 'CONTEXT_WINDOW_EXCEEDED'])
 
 export interface ResolvedCopilotImageBudget {
   readonly maxRequestImageBytes: number
   readonly maxRequestImages: number
   readonly imageOffloadCountQuantum: number
+  readonly requestImageBudgetCount: number
   readonly requestImagePixelBudget: number
+  readonly requestImageMaxDimension?: number
   readonly requestImageMaxBytes: number
+  readonly explicitRequestImageMaxBytes?: number
 }
 
 interface SettingsNamespaceEntry {
@@ -191,19 +195,29 @@ export function resolveCopilotImageBudget(
     ? Math.min(explicitQuantum, maxRequestImages)
     : Math.min(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM, maxRequestImages)
 
-  const requestImagePixelBudget = positiveInt(llmEffective?.requestImagePixelBudget)
-    ?? positiveInt(llmUser?.requestImagePixelBudget)
+  const requestImageBudgetCount = positiveInt(llmUser?.requestImageBudgetCount)
+    ?? positiveInt(llmEffective?.requestImageBudgetCount)
+    ?? DEFAULT_REQUEST_IMAGE_BUDGET_COUNT
+  const requestImagePixelBudget = positiveInt(llmUser?.requestImagePixelBudget)
+    ?? positiveInt(llmEffective?.requestImagePixelBudget)
     ?? DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET
-  const requestImageMaxBytes = positiveInt(llmEffective?.requestImageMaxBytes)
-    ?? positiveInt(llmUser?.requestImageMaxBytes)
+  const requestImageMaxDimension = positiveInt(llmUser?.requestImageMaxDimension)
+    ?? positiveInt(llmEffective?.requestImageMaxDimension)
+  const explicitRequestImageMaxBytes = positiveInt(llmUser?.requestImageMaxBytes)
+    ?? (llmUser === undefined ? positiveInt(llmEffective?.requestImageMaxBytes) : undefined)
+  const requestImageMaxBytes = explicitRequestImageMaxBytes
+    ?? positiveInt(llmEffective?.requestImageMaxBytes)
     ?? DEFAULT_REQUEST_IMAGE_MAX_BYTES
 
   return Object.freeze({
     maxRequestImageBytes,
     maxRequestImages,
     imageOffloadCountQuantum,
+    requestImageBudgetCount,
     requestImagePixelBudget,
+    ...(requestImageMaxDimension === undefined ? {} : { requestImageMaxDimension }),
     requestImageMaxBytes,
+    ...(explicitRequestImageMaxBytes === undefined ? {} : { explicitRequestImageMaxBytes }),
   })
 }
 
@@ -212,8 +226,10 @@ export function computeRequestImageDimensions(
   width: number,
   height: number,
   maxPixels: number,
+  maxWidth = Infinity,
+  maxHeight = Infinity,
 ): { readonly width: number; readonly height: number } {
-  const scale = Math.min(1, Math.sqrt(maxPixels / (width * height)))
+  const scale = Math.min(1, Math.sqrt(maxPixels / (width * height)), maxWidth / width, maxHeight / height)
   if (scale === 1) return { width, height }
   if (width >= height) {
     let projectedWidth = Math.max(1, Math.floor(width * scale))
@@ -256,11 +272,11 @@ function collectRetainedInputImages(messages: readonly RequestMessage[]): {
   return { inputMessages, retainedCount, uniqueRefs: [...refs.values()] }
 }
 
-async function isKnownTextOnlyModel(
+async function inspectModelImageCapabilities(
   ctx: Context,
   modelId: string,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<{ readonly textOnly: boolean; readonly protocolBridged: boolean }> {
   const { llmEffective } = readNamespaceProfiles(ctx)
   const routeApi = typeof llmEffective?.api === 'string' ? llmEffective.api : undefined
   const source = ctx.get('githubCopilotPreview')
@@ -273,7 +289,10 @@ async function isKnownTextOnlyModel(
     && !hasCustomTransport(llmEffective)
     && descriptor.api !== routeApi
   if (protocolBridged) {
-    return descriptor.evidence.visionSupportKnown === true && !descriptor.input.includes('image')
+    return {
+      textOnly: descriptor.evidence.visionSupportKnown === true && !descriptor.input.includes('image'),
+      protocolBridged: true,
+    }
   }
 
   const llm = ctx.get('llm')
@@ -281,7 +300,7 @@ async function isKnownTextOnlyModel(
     try {
       const info = await llm.resolveModelInfo(GITHUB_COPILOT_PROVIDER_ID, modelId, signal)
       if (info?.inputModalities !== undefined) {
-        return !info.inputModalities.includes('image')
+        return { textOnly: !info.inputModalities.includes('image'), protocolBridged: false }
       }
     } catch {
       // Fall back to metadata / settings checks when model info cannot be resolved.
@@ -289,15 +308,15 @@ async function isKnownTextOnlyModel(
   }
 
   if (descriptor !== undefined && descriptor.evidence.visionSupportKnown === true) {
-    return !descriptor.input.includes('image')
+    return { textOnly: !descriptor.input.includes('image'), protocolBridged: false }
   }
   if (Array.isArray(llmEffective?.models)) {
     const configured = llmEffective.models.find(entry => isRecord(entry) && entry.id === modelId)
     if (isRecord(configured) && Array.isArray(configured.input) && configured.input.length > 0) {
-      return !configured.input.includes('image')
+      return { textOnly: !configured.input.includes('image'), protocolBridged: false }
     }
   }
-  return false
+  return { textOnly: false, protocolBridged: false }
 }
 
 export function isVerifiedPayloadTooLargeFailure(failure: LlmFailure): boolean {
@@ -315,6 +334,39 @@ function isAssistantOutputChunk(chunk: StreamChunk): boolean {
     || chunk.type === 'reasoning-delta'
     || chunk.type === 'tool-call-delta'
     || chunk.type === 'block-end'
+}
+
+function resolveCopilotImageRequestTarget(
+  ctx: Context,
+  modelId: string,
+  ref: ImageAttachmentRef,
+  budget: ResolvedCopilotImageBudget,
+  protocolBridged: boolean,
+): ImageRequestTarget {
+  if (!protocolBridged) {
+    try {
+      const llm = ctx.get('llm') as {
+        imageRequestTarget?: (provider: string, model: string, image: ImageAttachmentRef) => ImageRequestTarget
+      } | undefined
+      if (llm !== undefined && typeof llm.imageRequestTarget === 'function') {
+        return llm.imageRequestTarget(GITHUB_COPILOT_PROVIDER_ID, modelId, ref)
+      }
+    } catch {
+      // Fall back to the route image budget formula when the model is not
+      // registered in the native adapter snapshot.
+    }
+  }
+  const allocatedBytes = Math.floor(budget.maxRequestImageBytes / budget.requestImageBudgetCount / 4) * 3
+  const maxImageBytes = Math.max(
+    1,
+    Math.min(allocatedBytes, budget.explicitRequestImageMaxBytes ?? DEFAULT_REQUEST_IMAGE_MAX_BYTES),
+  )
+  const maxDimension = budget.requestImageMaxDimension ?? Infinity
+  return {
+    ...computeRequestImageDimensions(ref.width, ref.height, budget.requestImagePixelBudget, maxDimension, maxDimension),
+    maxImageBytes,
+    imageTargetBytes: maxImageBytes,
+  }
 }
 
 /**
@@ -345,7 +397,8 @@ export function installNativeCopilotPayloadGuard(
           }
           return
         }
-        textOnly = await isKnownTextOnlyModel(ctx, options.model, options.signal)
+        const capabilities = await inspectModelImageCapabilities(ctx, options.model, options.signal)
+        textOnly = capabilities.textOnly
         if (options.signal?.aborted) {
           yield {
             type: 'finish',
@@ -363,10 +416,7 @@ export function installNativeCopilotPayloadGuard(
           if (attachments !== undefined && typeof attachments.readImageRequest === 'function') {
             try {
               const prepared = await Promise.all(uniqueRefs.map(ref => {
-                const target: ImageRequestTarget = {
-                  ...computeRequestImageDimensions(ref.width, ref.height, budget.requestImagePixelBudget),
-                  maxBytes: budget.requestImageMaxBytes,
-                }
+                const target = resolveCopilotImageRequestTarget(ctx, options.model, ref, budget, capabilities.protocolBridged)
                 return attachments.readImageRequest(ref, target, options.signal)
               }))
               if (options.signal?.aborted) {

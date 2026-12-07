@@ -72,25 +72,28 @@ export function verifyDesktopPackageGraph(manifest, contracts) {
       || !record(contract.auditedPackages)) {
       throw new Error('Desktop shared-package contract entry is invalid')
     }
+    const isCurrent = contract.runtimeVersion === currentRuntimeVersion
     const audited = Object.keys(contract.auditedPackages).sort()
-    if ((contract.runtimeVersion === currentRuntimeVersion && JSON.stringify(audited) !== JSON.stringify(declared))
-      || audited.some(name => !declared.includes(name))) {
+    if (isCurrent && JSON.stringify(audited) !== JSON.stringify(declared)) {
       throw new Error(`${contract.id}: dependency declarations changed without a shared-package audit`)
     }
     for (const [name, hostVersion] of Object.entries(contract.auditedPackages)) {
+      if (hostVersion !== null && typeof hostVersion !== 'string') {
+        throw new Error(`${contract.id}: invalid shared version for ${name}`)
+      }
+      if (!isCurrent && !declared.includes(name)) continue
       if (hostVersion === null) {
         if (name in peers && manifest.peerDependenciesMeta?.[name]?.optional !== true) {
           throw new Error(`${contract.id}: ${manifest.name} requires missing non-host peer ${name}`)
         }
         continue
       }
-      if (typeof hostVersion !== 'string') throw new Error(`${contract.id}: invalid shared version for ${name}`)
       if (name in dependencies) {
         throw new Error(`${contract.id}: ${manifest.name} must declare ${name} as a peer dependency`)
       }
       const range = peers[name]
       if (typeof range !== 'string') throw new Error(`${contract.id}: missing shared peer ${name}`)
-      if (contract.runtimeVersion === currentRuntimeVersion && !admits(hostVersion, range)) {
+      if (isCurrent && !admits(hostVersion, range)) {
         throw new Error(`${contract.id}: ${name}@${range} does not admit host ${hostVersion}`)
       }
     }

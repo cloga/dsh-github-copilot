@@ -7,10 +7,12 @@ import { Context } from '@deepseek-ai/cordis'
 import Agents from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import Tools, { defineTool } from '@deepseek-ai/dsh-tools'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import previewPlugin, { type PreviewRouteConfig } from '../../src/preview-route.ts'
@@ -22,7 +24,7 @@ import {
 const contexts: Context[] = []
 beforeAll(() => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 afterEach(async () => {
   await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
@@ -76,6 +78,7 @@ describe('turn-scoped model exclusions on native Core', () => {
     await ctx.plugin(previewPlugin, { registerLegacyProvider: true, accountModelSettings: () => settings })
     await ctx.get('githubCopilotPreview')!.refresh()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(TestMemorySessionData)
     await ctx.plugin(Projections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(Tools, {})

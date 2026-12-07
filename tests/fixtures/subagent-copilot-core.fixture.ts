@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Authorization from '@deepseek-ai/dsh-authorization'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
+import { ModelController } from '@deepseek-ai/dsh-api-settings-controller'
 import * as CorePiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { LlmAdapter, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
@@ -56,7 +56,7 @@ function response(model: string) {
 
 it('routes native Copilot children across a confirmed account switch', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const directory = await mkdtemp(join(tmpdir(), 'copilot-subagent-fixture-'))
   const ctx = new Context()
   const release = Promise.withResolvers<void>()
@@ -184,8 +184,8 @@ it('routes native Copilot children across a confirmed account switch', async () 
     const allowedModels = [...MODELS, NEW_MODEL, MISSING].map(model => ({ provider: NATIVE, model }))
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels })
 
-    const controller = new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false })
-    const catalog = await controller.modelCatalog()
+    const controller = new ModelController(ctx)
+    const catalog = await controller.catalog()
     expect(catalog.groups.some(group => group.id === PREVIEW)).toBe(false)
     const models = catalog.groups.find(group => group.id === NATIVE)?.models
     expect(models?.map(model => model.id)).toEqual(MODELS)
@@ -196,9 +196,6 @@ it('routes native Copilot children across a confirmed account switch', async () 
       sessionId: SessionId('copilot-subagent-parent'),
       agentOptions: { provider: PARENT, model: PARENT },
     })
-    expect(parent.session.snapshotEvents()).toContainEqual(expect.objectContaining({
-      type: 'subagent/model-selection-policy', data: { allowedModels },
-    }))
 
     const discovery = await ctx.agents.withInitiator(parent, () => ctx.tools.execute({
       agent: parent,
@@ -272,12 +269,12 @@ it('routes native Copilot children across a confirmed account switch', async () 
     const refreshed = await ctx.get('githubCopilotPreview')!.discover({ force: true })
     expect(refreshed.state).toBe('ready')
     expect(refreshed.models.map(model => model.id)).toContain(NEW_MODEL)
-    const beforeConfigUpdate = await controller.modelCatalog()
+    const beforeConfigUpdate = await controller.catalog()
     expect(beforeConfigUpdate.groups.find(group => group.id === NATIVE)?.models.map(model => model.id))
       .not.toContain(NEW_MODEL)
     settings['llm-pi-ai'] = nativeConfig([...MODELS, NEW_MODEL])
     await nativeProvider.update(settings['llm-pi-ai'])
-    const refreshedCatalog = await controller.modelCatalog()
+    const refreshedCatalog = await controller.catalog()
     const newEntry = refreshedCatalog.groups.find(group => group.id === NATIVE)?.models.find(model => model.id === NEW_MODEL)
     expect(newEntry?.reasoning?.efforts.map(effort => effort.id)).toEqual(['low', 'high'])
     const refreshedDiscovery = await ctx.agents.withInitiator(parent, () => ctx.tools.execute({
@@ -306,7 +303,7 @@ it('routes native Copilot children across a confirmed account switch', async () 
     expect(missing.isError).toBe(true)
     expect(unauthorized.isError).toBe(true)
     expect(unauthorized.content.filter(block => block.type === 'text').map(block => block.text).join(''))
-      .toContain('is not allowed for this Session')
+      .toContain('is not allowed by the current subagent model selection setting')
     expect(unsupported.isError).toBe(true)
     expect(wire).toHaveLength(4)
   } finally {

@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.1.dsh.0.2.3.alpha.4 (prepared)
+
+- Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.2.3-alpha.4` (`dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`), `@deepseek-ai/cordis@4.2.0-alpha.3`, `@deepseek-ai/schemastery@3.20.0-alpha.3`, and `@earendil-works/pi-ai@1.8.0` (#551).
+- Migrate tool-registry imports from `@deepseek-ai/dsh-tool-executor-{native,ptc}` to `@deepseek-ai/dsh-tool-registry-{native,ptc}` (`NativeToolRegistry`, `PtcToolRegistry`, `tools.setRoot()`, `tools.getAll()`), migrate `@deepseek-ai/dsh-commands/brand` imports to `@deepseek-ai/dsh-commands`, align `ResolvedPiAiProviderProfile` (`requestImageBudgetCount` / `maxImageBytes`) and `ImageRequestTarget` (`maxImageBytes` / `imageTargetBytes`), and preserve documented `pi-ai@1.8.0` optional `availableClassifierModelIds` during OAuth grant normalization (#551).
+
 ## 0.1.0-alpha.11.dsh.0.2.2.rc.5 (prepared)
 
 - Eliminate remaining native and protocol-bridged `Account · unknown` races in `src/session-accounts-host.ts`, `src/session-accounts-controller.ts`, and `src/native-copilot-protocol-dispatch.ts`: allow already-delivered ordinary native turns to settle in-flight `qualifyNative()` checks across `turn/end` and await settlement in `SessionAccountController.turn()`, preserve active turn evidence and protocol-bridged streams across verified same-account OAuth access-token refreshes while failing closed on account/host/entitlement changes, retain admission-time cached identity across refresh wipes, and track all admitted native models within a multi-step turn (#549).

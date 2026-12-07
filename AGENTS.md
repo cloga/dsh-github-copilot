@@ -133,7 +133,7 @@ Historical and retired compatibility notes (retired model roles `#158`, legacy V
 
 ### Confirmed product scope (#455, #456)
 
-Current source target: official DSH `0.2.2-rc.5`. The exact source commit and
+Current source target: official DSH `0.2.3-alpha.4`. The exact source commit and
 dependency versions are recorded in `deployment-baseline.json` and `package.json`.
 
 The native enhancement request (#460/#461) adds only reviewer-scoped Responses
@@ -184,7 +184,7 @@ from live supplier acceptance.
 The user-confirmed direction on 2026-11-14 supersedes conflicting legacy feature
 requirements below: this plugin is a lightweight GitHub Copilot model integration
 for DSH Desktop, not a second agent product. The qualification target is the exact
-official DSH `0.2.2-rc.5` source and published package graph. Each new revision
+official DSH `0.2.3-alpha.4` source and published package graph. Each new revision
 requires its own CI and release evidence; a previous release does not qualify it.
 
 DSH owns application login, AgentLoop, model selection, Auto, parent-model
@@ -351,7 +351,7 @@ Login environments (#424) use only pinned native pi-ai OAuth for GitHub.com and
 validated single-label `tenant.ghe.com` Enterprise Cloud hosts. Preserve host
 binding through identity, duplicate checks, reauthorization and native refresh/
 discovery/request auth. Plugin identity rejects redirects; native OAuth redirect
-control is unavailable in pi-ai 1.3.0 and must not be claimed or emulated with a
+control is unavailable in pi-ai 1.8.0 and must not be claimed or emulated with a
 global Fetch patch/second flow. GHES and Enterprise quota remain unsupported.
 See `src/copilot-login-environment.ts` and `docs/copilot-accounts.md`.
 
@@ -502,7 +502,8 @@ The retained upstream baselines and current qualification target are:
 - Official tag `dsh-v0.2.1-alpha.5`, commit `1517a4dbca0a2789ff1d41ba439600f8547d23fa`; exact source/npm qualification is separate from unverified candidate Desktop artifacts/signatures.
 - Official tag `dsh-v0.2.1-rc.3`, commit `1f81c047fc48fa190a683e469daa699857e9afe8`; historical prerelease with a public `WebRuntime` Volatile-provider contract change.
 - Official tag `dsh-v0.2.2-rc.3`, commit `38a6a5c965aa99ab525161efb7cc5cf1fe62fced`; historical source and published-package qualification target.
-- Official tag `dsh-v0.2.2-rc.5`, commit `9c2670d3bce5275e0d1610272958121af87787bb`; current source and published-package qualification target.
+- Official tag `dsh-v0.2.2-rc.5`, commit `9c2670d3bce5275e0d1610272958121af87787bb`; historical source and published-package qualification target.
+- Official tag `dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`; current source and published-package qualification target.
 
 Release admission, development dependencies and CI target the exact current
 Core in `package.json`; prior pins are historical. The exact pi-ai,
@@ -525,7 +526,7 @@ These pins document compatibility evidence. They do not authorize creating anoth
 - Authorization verification links recognize the public `window.dshDesktop.protocolVersion === 1` marker and use `_self` so Desktop's existing `will-navigate` handler opens the system browser without popup creation. Other hosts retain `_blank`; display a selectable manual URL in both cases. This does not confirm browser launch or OAuth success. Manage omits the compatibility disclosure but retains actionable legacy diagnostics and explicit repair; migration documentation and backend ownership are unchanged.
 - Authorization service: rc.1 Core provides it; the rc.2 web/headless profiles rely on this package's runtime dependency and conditional bootstrap.
 - Credentials: use record description/read/modify/delete APIs on the Host. Never read records in the browser.
-- Copilot grant schema: `type: oauth`, non-empty `refresh`/`access`, finite `expires`, optional non-empty `enterpriseUrl`, and optional deduplicated non-empty-string `availableModelIds`.
+- Copilot grant schema: `type: oauth`, non-empty `refresh`/`access`, finite `expires`, optional non-empty `enterpriseUrl`, and optional deduplicated non-empty-string `availableModelIds` / `availableClassifierModelIds`.
 - Settings: never recreate a missing `providers.github-copilot` profile. Existing native profiles remain user/Core-owned; production does not register a second account-discovered model route. Native model sync is an explicit, reviewed operation on an existing canonical profile.
 - Per-model API: do not assume stock Core honors a configured model.api. Verify the existing published behavior; where it cannot serve a model, use a plugin-local, exact-model alternative or report the limitation rather than patching Core.
 - Route activation: the dormant `llm-pi-ai` mount observes the profile and registers the route.

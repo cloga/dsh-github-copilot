@@ -162,7 +162,7 @@ it('applies confirmed account switches to native credentials and retains the nat
     expect(ctx.get('githubCopilotSessionAccounts')?.turns.evidence(nativeAgent.session, 1)).toBeUndefined()
     if (process.env.DSH_CORE_EVIDENCE === 'published-artifact-runtime') {
       const release = process.env.DSH_PUBLISHED_CORE_RELEASE
-      expect(['0.2.2-rc.3', '0.2.2-rc.5']).toContain(release)
+      expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(release)
       const require = createRequire(import.meta.url)
       const manifest = realpathSync(require.resolve('@deepseek-ai/dsh-llm/package.json'))
       expect(JSON.parse(readFileSync(manifest, 'utf8'))).toMatchObject({

@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: deepseek-ai/deepseek-harness
-          ref: 9c2670d3bce5275e0d1610272958121af87787bb
+          ref: da0d9842537f4ce472691d53ad9467eaa5a0b0a8
           path: dsh-upstream
           persist-credentials: false
       - uses: pnpm/action-setup@v6
@@ -81,6 +81,9 @@ jobs:
       - name: Install pinned Core pi-ai closure
         working-directory: dsh-upstream
         run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-llm-pi-ai...'
+      - name: Install pinned Core vitest config typert-generator closure
+        working-directory: dsh-upstream
+        run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-typert-generator...'
       - run: pnpm verify:upstream -- dsh-upstream
       - run: pnpm verify:controlled-core -- dsh-upstream
       - name: Install tagged Session and Remote verification closure
@@ -110,9 +113,9 @@ jobs:
       - name: Install tagged search verification closure
         working-directory: dsh-upstream
         run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-tool-web...' --filter '@deepseek-ai/dsh-web-search-deepseek...'
-      - name: Install native and PTC tool executor verification closures
+      - name: Install native and PTC tool registry verification closures
         working-directory: dsh-upstream
-        run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-tool-executor-native...' --filter '@deepseek-ai/dsh-tool-executor-ptc...'
+        run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-tool-registry-native...' --filter '@deepseek-ai/dsh-tool-registry-ptc...'
       - name: Install native account persistence verification closure
         working-directory: dsh-upstream
         run: pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-credentials-local...' --filter '@deepseek-ai/dsh-app-boot...' --filter '@deepseek-ai/dsh-config-editor...' --filter '@deepseek-ai/dsh-settings...' --filter '@deepseek-ai/dsh-authorization...'
@@ -127,7 +130,7 @@ jobs:
       - name: Verify current unchanged tagged runtime before packing
         shell: bash
         run: |
-          node scripts/verify-tagged-core.mjs prepare --root . --core dsh-upstream --target "$RUNNER_TEMP/copilot-tagged-release" --release 0.2.2-rc.5 --native-addon "$RUNNER_TEMP/copilot-native-addon"
+          node scripts/verify-tagged-core.mjs prepare --root . --core dsh-upstream --target "$RUNNER_TEMP/copilot-tagged-release" --release 0.2.3-alpha.4 --native-addon "$RUNNER_TEMP/copilot-native-addon"
           node node_modules/vitest/vitest.mjs run --config "$RUNNER_TEMP/copilot-tagged-release/vitest.config.mts"
       - name: Verify plugin package
         run: pnpm verify

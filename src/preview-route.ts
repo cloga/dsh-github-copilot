@@ -45,7 +45,7 @@ type AccountModelSettings = Pick<InlineConfig, 'accountModelTtlMs' | 'accountMod
 /** Safe request knobs; identities, model tables, endpoints and credentials are not configurable. */
 export type PreviewRouteConfig = Pick<PiAiProviderProfile,
   'reasoning' | 'cacheRetention' | 'transport' | 'timeoutMs' | 'websocketConnectTimeoutMs'
-  | 'streamIdleTimeoutMs' | 'maxRequestImageBytes' | 'requestImagePixelBudget' | 'requestImageMaxBytes' | 'retryPolicy'>
+  | 'streamIdleTimeoutMs' | 'maxRequestImageBytes' | 'requestImageBudgetCount' | 'requestImagePixelBudget' | 'requestImageMaxBytes' | 'retryPolicy'>
   & Pick<InlineConfig, 'accountModelTtlMs' | 'accountModelFailureCooldownMs'>
   & {
     readonly streamLiveness?: boolean
@@ -361,8 +361,9 @@ class PreviewLifetime {
 
 function resolvedProfile(provider: ReturnType<typeof createAccountProvider>['provider'], config: PreviewRouteConfig): ResolvedPiAiProviderProfile {
   const permitted = new Set(['reasoning', 'cacheRetention', 'transport', 'timeoutMs', 'websocketConnectTimeoutMs',
-    'streamIdleTimeoutMs', 'maxRequestImageBytes', 'requestImagePixelBudget', 'requestImageMaxBytes', 'retryPolicy'])
+    'streamIdleTimeoutMs', 'maxRequestImageBytes', 'requestImageBudgetCount', 'requestImagePixelBudget', 'requestImageMaxBytes', 'retryPolicy'])
   if (Object.keys(config).some(key => !permitted.has(key))) throw failure('COPILOT_PREVIEW_CONFIG_UNSUPPORTED', 'INVALID_REQUEST')
+  const { requestImageMaxBytes, ...restConfig } = config
   const profiles = providerProfiles(PiAiConfig({
     providers: { [GITHUB_COPILOT_PREVIEW_PROVIDER_ID]: { ...config, api: 'openai-responses' } },
   }).providers)
@@ -376,13 +377,15 @@ function resolvedProfile(provider: ReturnType<typeof createAccountProvider>['pro
   }
   const maxRequestImages = positive(parsed.maxRequestImages)
   return Object.freeze({
-    ...config,
+    ...restConfig,
     provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, displayName: 'GitHub Copilot (multi-account)', piProvider: provider,
     streamIdleTimeoutMs: positive(parsed.streamIdleTimeoutMs), maxRequestImageBytes: positive(parsed.maxRequestImageBytes),
     maxRequestImages,
     // The pinned Core's profile resolver defaults the quantum to ten, capped by the image count.
     imageOffloadCountQuantum: Math.min(10, maxRequestImages),
-    requestImagePixelBudget: positive(parsed.requestImagePixelBudget), requestImageMaxBytes: positive(parsed.requestImageMaxBytes),
+    requestImageBudgetCount: positive(parsed.requestImageBudgetCount),
+    requestImagePixelBudget: positive(parsed.requestImagePixelBudget),
+    ...requestImageMaxBytes === undefined ? {} : { maxImageBytes: requestImageMaxBytes },
     retryPolicy: resolveRetryPolicy(config.retryPolicy, 'github-copilot-preview'), configuredMaxTokens: new Map<string, number>(),
     // Core alpha2 reads this map for every model. Account descriptors are already
     // validated and rejected entries never enter this provider; older Core ignores it.

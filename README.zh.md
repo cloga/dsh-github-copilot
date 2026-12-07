@@ -6,7 +6,7 @@
 
 [English](./README.md) | **简体中文**
 
-面向 DeepSeek Harness（DSH `0.2.2-rc.5`）的纯插件（plugin-only）GitHub Copilot 增强。
+面向 DeepSeek Harness（DSH `0.2.3-alpha.4`）的纯插件（plugin-only）GitHub Copilot 增强。
 基于 DSH 已发布的公开 API 直接挂载到原生 `github-copilot` provider——无需修改 Core、无需外部网关、不增加第二个模型分组。
 
 ## 主要功能
@@ -20,18 +20,18 @@
 
 ## 快速开始
 
-1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.2-rc.5`）并下载校验适配 DSH `0.2.2-rc.5` 的发布包：
+1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.3-alpha.4`）并下载校验适配 DSH `0.2.3-alpha.4` 的发布包：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.1.dsh.0.2.3.alpha.4.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. 安装到目标 profile（Desktop 原生包管理器及内置 CLI 与独立 profile 维护不同，见 [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) 与 [独立 profile 维护](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)）：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.11.dsh.0.2.2.rc.5/dsh-github-copilot-0.1.0-alpha.11.dsh.0.2.2.rc.5.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.1.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.1.dsh.0.2.3.alpha.4.tgz
 ```
 
 3. 打开**设置 → 模型**，配置原生 **GitHub Copilot** 并登录，点击 **Manage → Model preferences → Sync models** 同步模型，即可在对话和原生子代理中直接使用。

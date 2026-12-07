@@ -29,7 +29,7 @@ The environment choice is an unsaved login draft, not the global account selecto
 For reauthorization, choose the saved account's original host; changing hosts
 requires Add, never overwriting the existing record.
 
-The exact published pi-ai `1.3.0` flow owns the device code exchange,
+The exact published pi-ai `1.8.0` flow owns the device code exchange,
 `https://api.<tenant>.ghe.com/copilot_internal/v2/token`, native model permissions
 and refresh. The plugin answers only its known Enterprise-domain prompt.
 Device verification must be exactly `https://<selected-host>/login/device`
@@ -47,7 +47,7 @@ the native OAuth-derived endpoint, never a hand-built model transport or a
 model-name routing rule. Unsupported stored hosts are rejected before native
 refresh; changing account/host invalidates the existing proof as before.
 
-**Native OAuth redirect control is unavailable** in pi-ai `1.3.0`: its OAuth
+**Native OAuth redirect control is unavailable** in pi-ai `1.8.0`: its OAuth
 implementation uses global Fetch and exposes no request-Fetch/redirect option in
 the published login/refresh contracts. This plugin does not patch global Fetch,
 replace the flow, or claim OAuth redirect rejection. Its own identity request

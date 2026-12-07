@@ -6,8 +6,8 @@ import type { Model, SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { createDeveloperMessage, createUserMessage, ReasoningEffortId, resolveRetryPolicy, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { Context } from '@deepseek-ai/cordis'
-import { PtcExecutor, renderToolsSdk } from '@deepseek-ai/dsh-tool-executor-ptc'
-import { ToolRuntime } from '@deepseek-ai/dsh-tools'
+import { PtcToolRegistry, renderToolsSdk } from '@deepseek-ai/dsh-tool-registry-ptc'
+import { projectToolSchema, RUN_CODE_NAME, ToolRuntime } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { coreProviderView } from '../../src/pi-provider-bridge.ts'
@@ -26,7 +26,7 @@ const model: Model<'openai-responses'> = {
 
 beforeAll(() => {
   expect(['published-artifact-runtime', 'tagged-source-runtime']).toContain(process.env.DSH_CORE_EVIDENCE)
-  expect(['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const release = process.env.DSH_PUBLISHED_CORE_RELEASE
   for (const name of ['@deepseek-ai/dsh-llm', '@deepseek-ai/dsh-llm-pi-ai']) {
     const path = findPackageJSON(name, import.meta.url)
@@ -45,7 +45,7 @@ function adapter(simple: SimpleNativeProvider['streamSimple'], streamIdleTimeout
     provider, displayName: 'Synthetic candidate', piProvider: coreProviderView(native),
     streamIdleTimeoutMs, maxRequestImageBytes: 20971520,
     maxRequestImages: 50, imageOffloadCountQuantum: 10,
-    requestImagePixelBudget: 4194304, requestImageMaxBytes: 1048576,
+    requestImageBudgetCount: 20, requestImagePixelBudget: 4194304, maxImageBytes: 1048576,
     retryPolicy: resolveRetryPolicy(undefined, 'fixture'),
     configuredMaxTokens: new Map<string, number>(), modelErrors: new Map<string, string>(),
   }
@@ -83,7 +83,7 @@ describe('fixed DSH public adapter and SDK contracts', () => {
       new SystemPrompt(ctx, {})
       new ToolRuntime(ctx)
       ctx.provide('ptcRuntime', { language: 'typescript', programFormat: 'function-body' } as never)
-      const schemas = new PtcExecutor(ctx).describe([]).schemas
+      const schemas = new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).getAll().map(tool => projectToolSchema(tool, false))
       const native = schemas.find(tool => tool.name === 'run_code')
       expect(native).toBeDefined()
       expect(Object.keys(native!.parameters.properties ?? {}).slice(0, 2)).toEqual(['code', 'description'])
@@ -98,7 +98,7 @@ describe('fixed DSH public adapter and SDK contracts', () => {
       expect(functionBody).toContain('the body of an async TypeScript function')
       expect(functionBody).toContain('return')
       expect(repl).not.toContain('the body of an async TypeScript function')
-      expect(repl).toContain('Only values emitted as program output enter the conversation.')
+      expect(repl).toContain('Show selected values and images with `inspect(...values)`')
     } finally {
       await ctx.fiber.dispose()
     }
@@ -122,7 +122,7 @@ describe('fixed DSH public adapter and SDK contracts', () => {
     const [, context, options] = simple.mock.calls[0]!
     expect(context.messages[0]).toMatchObject({ role: 'system', content: 'Initial prompt' })
     expect(context.messages).toContainEqual(expect.objectContaining({
-      role: 'system', content: [{ type: 'text', text: 'Updated instruction' }],
+      role: 'system', content: 'Updated instruction',
       toolsAdded: [{ name: 'late_tool', description: 'Synthetic deferred tool',
         parameters: { type: 'object', properties: {} } }],
     }))

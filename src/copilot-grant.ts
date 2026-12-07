@@ -3,6 +3,7 @@ import type { OAuthCredential } from '@earendil-works/pi-ai'
 export interface GitHubCopilotOAuthCredential extends OAuthCredential {
   readonly enterpriseUrl?: string
   readonly availableModelIds?: readonly string[]
+  readonly availableClassifierModelIds?: readonly string[]
 }
 
 function nonEmptyOAuthString(value: unknown, field: string): string {
@@ -46,6 +47,18 @@ export function normalizeGitHubCopilotOAuthCredential(credential: unknown): GitH
       'github-copilot: OAuth credential field "availableModelIds" must be an array of non-empty strings',
     )
   }
+  const availableClassifierModelIds = Reflect.get(credential, 'availableClassifierModelIds')
+  if (
+    availableClassifierModelIds !== undefined
+    && (
+      !Array.isArray(availableClassifierModelIds)
+      || !availableClassifierModelIds.every(modelId => typeof modelId === 'string' && modelId.trim().length > 0)
+    )
+  ) {
+    throw new Error(
+      'github-copilot: OAuth credential field "availableClassifierModelIds" must be an array of non-empty strings',
+    )
+  }
 
   return {
     type: 'oauth',
@@ -56,5 +69,8 @@ export function normalizeGitHubCopilotOAuthCredential(credential: unknown): GitH
     ...availableModelIds === undefined
       ? {}
       : { availableModelIds: [...new Set<string>(availableModelIds)] },
+    ...availableClassifierModelIds === undefined
+      ? {}
+      : { availableClassifierModelIds: [...new Set<string>(availableClassifierModelIds)] },
   }
 }

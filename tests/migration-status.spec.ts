@@ -8,11 +8,11 @@ import { migrationStatus, type MigrationSelection } from '../src/migration-statu
 import { GitHubCopilotAuthorizationController } from '../src/authorization-controller.ts'
 import remote, { GitHubCopilotMigrationStatusSchema, GitHubCopilotAuthorizationViewSchema } from '../src/remote.ts'
 
+import { createTestSession } from './session-fixture.ts'
+
 // Unchanged installed Core artifacts; no private registries or implementation patches.
 const agentRequire = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
-const { Session } = agentRequire('@deepseek-ai/dsh-session') as {
-  Session: { create(id: Agent['id']): Agent['session'] }
-}
+const Session = { create: (id: Agent['id']) => createTestSession(id) }
 const { SessionProjectionRegistry } = agentRequire('@deepseek-ai/dsh-session-projection') as {
   SessionProjectionRegistry: new(ctx: Context) => {
     register(definition: unknown): () => void

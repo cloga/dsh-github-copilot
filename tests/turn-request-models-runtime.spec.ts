@@ -1,15 +1,16 @@
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { expect, it } from 'vitest'
 import { TURN_REQUEST_MODELS, TurnRequestModelsStateSchema, installTurnRequestModels } from '../src/turn-request-models.ts'
+import { enterTestSession } from './session-fixture.ts'
 
 it('cold-folds same-turn requested models through the native public registry without changing events', async () => {
   const ctx = new Context()
   try {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
-    const session = ctx.sessions.create()
+    const session = enterTestSession(ctx)
     session.append('turn/start', { turn: 7 })
     session.append('step/start', { turn: 7, step: 1 })
     session.append('request/header', { header: { config: { provider: 'github-copilot-preview', model: 'fixture-request' } }, reason: 'initial' })

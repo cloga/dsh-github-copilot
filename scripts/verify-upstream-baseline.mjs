@@ -66,7 +66,7 @@ if (baseline.release === '0.2.1-alpha.5') {
     "if (block.text.trim() === '') break",
   ])
 }
-if (['0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+if (['0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
   await assertMarkers('packages/web/web/src/index.ts', [
     'searchProvider: Volatile<string | undefined>',
     'fetchProvider: Volatile<string | undefined>',
@@ -78,20 +78,33 @@ if (['0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
     'get(): VolatileSnapshot<T>',
   ])
 }
-if (['0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
   await assertMarkers('packages/llm/llm-pi-ai/src/config.ts', [
     'export const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM = 10',
     'source.imageOffloadCountQuantum ?? Math.min(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM, maxRequestImages)',
   ])
 }
-if (baseline.release === '0.2.2-rc.5') {
+if (['0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
   await assertMarkers('packages/web/web/src/types.ts', ['readonly llmProvider?: string'])
   await assertMarkers('packages/web/web/src/index.ts', [
     'this.selectSearchProvider(request.llmProvider)', "'deepseek-official'",
     "'deepseek-search-api'", 'preferredId',
   ])
   await assertMarkers('packages/web/tool-web/src/search.ts', [
-    'exec.agent?.session.requestContext()?.provider', '...route',
+    baseline.release === '0.2.3-alpha.4'
+      ? 'exec.agent.session.requestContext()?.provider'
+      : 'exec.agent?.session.requestContext()?.provider',
+    '...route',
+  ])
+}
+if (baseline.release === '0.2.3-alpha.4') {
+  await assertMarkers('packages/core/tool-registry-native/src/index.ts', [
+    'export { NativeToolRegistry }',
+    'ctx.tools.setRoot(new NativeToolRegistry())',
+  ])
+  await assertMarkers('packages/core/tool-registry-ptc/src/index.ts', [
+    'export class PtcToolRegistry',
+    'renderToolsSdk',
   ])
 }
 if (baseline.providerHeaders === 'fetch-validated-discovery') {
@@ -114,7 +127,7 @@ if (baseline.perModelApi === 'model-entry') {
 }
 if (baseline.fileContentHelper === 'contentHasFile') {
   const contentMarkers = ['export function contentHasFile', "block.type === 'file'"]
-  if (!baseline.release.startsWith('0.2.0-') && !['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+  if (!baseline.release.startsWith('0.2.0-') && !['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
     contentMarkers.push("block.type === 'tool-result' && contentHasFile(block.content)")
   }
   await assertMarkers('packages/llm/llm/src/content.ts', contentMarkers)
@@ -132,7 +145,7 @@ if (baseline.strictModeCompat === 'route-switch') {
   ])
 }
 await assertMarkers('packages/core/agent/src/model-selection.ts',
-  ['0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)
+  ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)
     ? ["'agent/pre-step'", 'const decision = await next()', 'modelSwitchNotice(previous, modelSelection)']
     : ['const assembled = await next()', 'provider: selected.provider', 'model: selected.model'])
 await assertMarkers('packages/llm/llm-pi-ai/src/login.ts', [
@@ -160,16 +173,21 @@ await assertMarkers('packages/bundle/base/cordis.patch.yml', [
   'llm-pi-ai',
 ])
 
-if (['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+if (['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
   for (const path of ['package.json', 'packages/core/session/package.json', 'packages/llm/llm-pi-ai/package.json']) {
     const metadata = JSON.parse(await readFile(resolve(upstream, path), 'utf8'))
     if (metadata.version !== baseline.release) throw new Error(`DSH target package version differs in ${path}`)
   }
-  await assertMarkers('packages/core/session/src/index.ts', ['requestHeader(): EpochHeader | undefined'])
+  await assertMarkers(
+    baseline.release === '0.2.3-alpha.4'
+      ? 'packages/core/session/src/session.ts'
+      : 'packages/core/session/src/index.ts',
+    ['requestHeader(): EpochHeader | undefined'],
+  )
   const sessionFormatVersion = baseline.sessionFormatVersion ?? 3
   await assertMarkers('packages/core/session/src/types.ts', [`SESSION_FORMAT_VERSION = ${sessionFormatVersion}`])
   await assertMarkers('packages/core/agent/src/index.ts', ['currentInitiator(): Agent | undefined'])
-  if (['0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+  if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
     await assertMarkers('packages/session/session-projection/src/index.ts', [
       'stateOf(session: Session, key: string): unknown',
       'readerFor(session: Session): () => S',
@@ -269,7 +287,7 @@ if (baseline.release === '0.1.6-alpha.1') {
 }
 
 if (baseline.release === '0.1.6-alpha.2' || baseline.release.startsWith('0.2.0-')
-  || ['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(baseline.release)) {
+  || ['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(baseline.release)) {
   await assertMarkers('packages/typert/protocol/src/types.ts', ['readonly create: () => TypertSchema'])
   await assertMarkers('packages/typert/registry/src/service.ts', ["typeof codec.create !== 'function'", 'strict codec has no create() factory'])
   await assertMarkers('packages/subagent/subagent/src/descriptor.ts', ['SUBAGENT_DESCRIPTOR_VERSION = 3', 'readonly label: string', 'if (version !== SUBAGENT_DESCRIPTOR_VERSION) return undefined'])

@@ -15,14 +15,16 @@ import Commands from '@deepseek-ai/dsh-commands'
 import LocalJobs from '@deepseek-ai/dsh-jobs-local'
 import LlmRuntime, { LlmAdapter, LlmError, ToolCallId, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import { deriveTurnTokenUsage } from '@deepseek-ai/dsh-token-meter/client'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import * as PiEstimate from '@earendil-works/pi-ai/utils/estimate'
 import '@earendil-works/pi-ai/api/openai-responses'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -46,7 +48,7 @@ const oldSentinel = 'OLD_HISTORY_SENTINEL'
 const currentSentinel = 'CURRENT_REQUEST_SENTINEL'
 const checkpoint = 'RECOVERY_CHECKPOINT'
 const contexts: Context[] = []
-const expectedSessionFormatVersion = ['0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '') ? 4 : 3
+const expectedSessionFormatVersion = ['0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '') ? 4 : 3
 type SummaryMode = 'stop' | 'max-tokens' | 'await-abort' | 'reject-overflow' | 'slow'
 
 vi.mock('@earendil-works/pi-ai/utils/estimate', async importOriginal => {
@@ -265,7 +267,7 @@ describe('native background compaction lifetime', () => {
 
 beforeAll(() => {
   expect(['tagged-source-runtime', 'installed-artifact-runtime']).toContain(process.env.DSH_CORE_EVIDENCE)
-  expect(['0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   expect(SESSION_FORMAT_VERSION).toBe(expectedSessionFormatVersion)
 })
 
@@ -290,6 +292,7 @@ async function fixture(mode: SummaryMode = 'stop', recovery = false, nativeAdmis
   vi.stubGlobal('fetch', forbiddenFetch)
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(TestMemorySessionData)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime, {})
@@ -344,7 +347,7 @@ async function fixture(mode: SummaryMode = 'stop', recovery = false, nativeAdmis
   })
   let model = 'fixture-model-A'
   let inputBudgetTokens: number | undefined
-  const nativeSelection = ['0.2.2-rc.3', '0.2.2-rc.5'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')
+  const nativeSelection = ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')
   const failures: Array<{ code: string; message: string }> = []
   ctx.on('agent/request-error', async ({ failure }, next) => {
     failures.push({ code: failure.code, message: failure.message })
@@ -417,7 +420,7 @@ function installController(ctx: Context): void {
   })
   ctx.provide('fileUploads', { registerAgentResolver: register })
   ctx.provide('agentDefaultModel', { currentSelection: () => undefined, saveSelection: forbidden })
-  new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false, openPath: forbidden })
+  new SessionController(ctx, {}, { canOpenPath: () => false, openPath: forbidden })
 }
 
 describe('alpha2 stock compaction driven by the Copilot local pressure signal', () => {
@@ -655,8 +658,8 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
       const serialized = JSON.stringify(context)
       expect(serialized).toContain('NATIVE_SYSTEM_SENTINEL')
       expect(serialized).toContain('NATIVE_TOOL_SENTINEL')
-      expect(serialized).toContain('You are now acting as a compaction engine')
-      expect(serialized).toContain('## Critical Context')
+      expect(serialized).toContain('You are performing a CONTEXT CHECKPOINT COMPACTION')
+      expect(serialized).toContain('Current progress and key decisions made')
       for (const message of context.messages) {
         if (message.role === 'user') expect(message.timestamp).toBe(0)
         if (message.role === 'assistant') {
@@ -672,7 +675,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     for (const body of bodies) {
       expect(body.max_output_tokens).toBe(8192)
       expect(JSON.stringify(body)).toContain('NATIVE_TOOL_SENTINEL')
-      expect(JSON.stringify(body)).toContain('## Critical Context')
+      expect(JSON.stringify(body)).toContain('Current progress and key decisions made')
     }
   })
 
@@ -819,7 +822,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
 
     expect(f.agent.options.model).toBe('fixture-model-A')
     expect(f.agent.session.requestHeader()?.config.model).toBe('fixture-model-B')
-    if (['0.2.2-rc.3', '0.2.2-rc.5'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
+    if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
       expect(f.agent.model.current()).toMatchObject({ provider, model: 'fixture-model-B' })
     }
     expect(f.failures).toEqual([{ code: 'CONTEXT_WINDOW_EXCEEDED', message: expect.stringContaining('Copilot local estimated input budget exceeded') }])
@@ -827,7 +830,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     expect(f.priced[0]?.text).toContain(oldSentinel)
     expect(f.priced.every(request => request.model === 'fixture-model-B')).toBe(true)
     expect(f.adapter.summaries).toHaveLength(1)
-    expect(f.adapter.summaries[0]).toMatchObject({ provider, model: 'fixture-model-B', maxTokens: 8192 })
+    expect(f.adapter.summaries[0]).toMatchObject({ provider, model: 'fixture-model-A', maxTokens: 8192 })
     expect(f.adapter.summaries[0]?.text).toContain(oldSentinel)
     expect(f.adapter.conversation).toHaveLength(2)
     const rebuilt = f.adapter.conversation[1]!
@@ -844,7 +847,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     const transaction = compactionEvents(events)
     expect(transaction.map(event => event.type)).toEqual(['compaction/start', 'compaction/summary', 'compaction/end'])
     expect(transaction[1]).toMatchObject({ type: 'compaction/summary',
-      data: { provider, model: 'fixture-model-B', maxTokens: 8192 } })
+      data: { provider, model: 'fixture-model-A', maxTokens: 8192 } })
     const replaced = replacements(events)
     expect(replaced).toHaveLength(1)
     expect(replaced[0]!.seq).toBeGreaterThan(transaction[1]!.seq)
