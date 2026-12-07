@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createModels } from '@earendil-works/pi-ai'
 import type { CredentialStore, OAuthAuth } from '@earendil-works/pi-ai'
-import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
+import { createModels, githubCopilotProvider } from './host-pi-ai.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import type { GitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import { certifyCopilotNativeRefresh, trustedGitHubCopilotBaseUrl } from './copilot-auth.ts'

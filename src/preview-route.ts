@@ -8,10 +8,13 @@ import { Config as PiAiConfig, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { PiAiAdapterOptions, PiAiProviderProfile, ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { LlmError, ReasoningEffortId, resolveImageAttachmentAccess, resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmModelInfo, LlmResolvedModelInfo, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
-import { getSupportedThinkingLevels } from '@earendil-works/pi-ai'
 import type { CredentialStore } from '@earendil-works/pi-ai'
-import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
-import { estimateContextTokens, estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
+import {
+  estimateContextTokens,
+  estimateMessageTokens,
+  getBuiltinModels,
+  getSupportedThinkingLevels,
+} from './host-pi-ai.ts'
 import { createGitHubCopilotCredentialStore, observeCopilotNativeRefresh, trustedGitHubCopilotBaseUrl } from './copilot-auth.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import type { GitHubCopilotOAuthCredential } from './copilot-grant.ts'

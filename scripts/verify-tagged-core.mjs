@@ -175,7 +175,9 @@ export async function prepareTaggedCoreFixture({ root, core, target, release, na
   const piAi = release === '0.2.3-alpha.4' ? '1.8.0'
     : ['0.2.2-rc.3', '0.2.2-rc.5'].includes(release) ? '1.3.0'
     : release === '0.2.1-alpha.5' || release === '0.2.1-rc.3' ? '1.1.0' : '0.87.1'
-  if (plugin.name !== 'dsh-github-copilot' || plugin.dependencies?.['@earendil-works/pi-ai'] !== piAi) throw new Error(`tagged fixture requires the plugin own pi-ai ${piAi}`)
+  if (plugin.name !== 'dsh-github-copilot'
+    || plugin.dependencies?.['@earendil-works/pi-ai'] !== undefined
+    || plugin.devDependencies?.['@earendil-works/pi-ai'] !== piAi) throw new Error(`tagged fixture requires the plugin dev pi-ai ${piAi} pin (reused from host peer at runtime)`)
   const commit = git(coreRoot, ['rev-parse', '--verify', 'HEAD']).trim()
   if (commit !== expected) throw new Error('tagged Core commit does not match the exact release pin')
   if (git(coreRoot, ['status', '--porcelain=v1', '--untracked-files=no']).trim()) throw new Error('tagged Core tracked sources must be clean')

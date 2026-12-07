@@ -1,7 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { getSupportedThinkingLevels } from '@earendil-works/pi-ai'
 import type { Api, Model } from '@earendil-works/pi-ai'
-import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
+import { getBuiltinModels, getSupportedThinkingLevels } from './host-pi-ai.ts'
 import { GITHUB_COPILOT_PREVIEW_PROVIDER_ID } from './copilot-identity.ts'
 
 /** Public facts from this plugin's pi-ai dependency, not a claim about another Core copy. */

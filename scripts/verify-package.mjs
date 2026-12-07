@@ -2,11 +2,11 @@ import { access, readFile, readdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
-import { importsRuntimePackage } from './runtime-imports.mjs'
+import { auditBuiltBundleImports, importsRuntimePackage } from './runtime-imports.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const packageJson = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
-for (const name of ['@deepseek-ai/dsh-authorization', '@deepseek-ai/schemastery']) {
+for (const name of ['@deepseek-ai/dsh-authorization', '@deepseek-ai/dsh-llm-pi-ai', '@deepseek-ai/schemastery']) {
   if (packageJson.dependencies?.[name] !== undefined || packageJson.optionalDependencies?.[name] !== undefined) {
     throw new Error(`package must not bundle Desktop host package ${name}`)
   }
@@ -17,8 +17,13 @@ for (const name of ['@deepseek-ai/dsh-authorization', '@deepseek-ai/schemastery'
     throw new Error(`package development must retain ${name}`)
   }
 }
-if (packageJson.dependencies?.zod === undefined) {
-  throw new Error('package must install the strict Remote codec runtime dependency')
+if (Object.keys(packageJson.dependencies ?? {}).length > 0 || Object.keys(packageJson.optionalDependencies ?? {}).length > 0) {
+  throw new Error('published plugin must declare zero runtime dependencies (reuse host peers or bundle plugin-owned libs)')
+}
+for (const [name, version] of [['@earendil-works/pi-ai', '1.8.0'], ['zod', '4.6.6'], ['undici', '6.28.1']]) {
+  if (packageJson.devDependencies?.[name] !== version) {
+    throw new Error(`package development must retain ${name}@${version}`)
+  }
 }
 
 for (const [subpath, target] of Object.entries(packageJson.exports ?? {})) {
@@ -77,17 +82,35 @@ for (const symbol of baseline.requiredExports['.']) {
 if (typeof host.apply !== 'function' || !Array.isArray(host.inject)) {
   throw new Error('built Host must export apply and inject')
 }
+if (typeof host.getHostPiAiManifestPath !== 'function' || typeof host.getHostPiAiManifestPath() !== 'string') {
+  throw new Error('built Host must resolve host pi-ai@1.8.0 via @deepseek-ai/dsh-llm-pi-ai')
+}
+if (typeof host.createCopilotSystemTrustAgent !== 'function') {
+  throw new Error('built Host must export createCopilotSystemTrustAgent')
+}
+const trustAgent = host.createCopilotSystemTrustAgent(type => [type === 'default' ? 'default-pem' : 'system-pem'])
+if (typeof trustAgent?.dispatch !== 'function' || typeof trustAgent?.destroy !== 'function') {
+  throw new Error('built Host bundled undici dispatcher must expose dispatch and destroy')
+}
+await trustAgent.destroy()
 
 const recovery = await import(pathToFileURL(resolve(root, 'lib/manual-compaction-recovery.js')).href)
 if (typeof recovery.default !== 'function') throw new Error('built recovery engine must remain independently importable')
+const builtBundles = []
 for (const file of (await readdir(resolve(root, 'lib'))).filter(file => file.endsWith('.js'))) {
   const contents = await readFile(resolve(root, 'lib', file), 'utf8')
+  builtBundles.push([`lib/${file}`, contents])
   if (importsRuntimePackage(contents, '@deepseek-ai/dsh-jobs')) {
     throw new Error('jobs must remain a type-only development dependency, not a bundled runtime import')
   }
   if (/githubCopilotDiagnostics|github_copilot_diagnostics/u.test(contents)) {
     throw new Error('retired local diagnostics must not be present in built runtime bundles')
   }
+}
+const bundleAudit = auditBuiltBundleImports(builtBundles, packageJson)
+if (bundleAudit.violations.length > 0) {
+  const detail = bundleAudit.violations.map(v => `${v.file}: ${v.specifier}`).join(', ')
+  throw new Error(`built runtime bundle imports undeclared external package(s): ${detail}`)
 }
 const recoveryTypes = await readFile(resolve(root, 'lib/types/manual-compaction-recovery.d.ts'), 'utf8')
 if (/dsh-jobs|background-compaction/u.test(recoveryTypes)

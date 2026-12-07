@@ -7,16 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@earendil-works/pi-ai':
-        specifier: 1.8.0
-        version: 1.8.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@6.28.1)(ws@8.22.0)(zod@4.6.6)
-      undici:
-        specifier: 6.28.1
-        version: 6.28.1
-      zod:
-        specifier: 4.6.6
-        version: 4.6.6
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: 4.2.0-alpha.3
@@ -153,6 +143,9 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: 3.20.0-alpha.3
         version: 3.20.0-alpha.3
+      '@earendil-works/pi-ai':
+        specifier: 1.8.0
+        version: 1.8.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@6.28.1)(ws@8.22.0)(zod@4.6.6)
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
@@ -177,12 +170,18 @@ importers:
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
+      undici:
+        specifier: 6.28.1
+        version: 6.28.1
       unrun:
         specifier: ^0.3.1
         version: 0.3.1
       vitest:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.5)(jsdom@26.1.0)(yaml@2.9.1)
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
 
 packages:
 

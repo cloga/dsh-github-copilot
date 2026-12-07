@@ -10,9 +10,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { builtinProviders, getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import type { BuiltinProvider } from '@earendil-works/pi-ai/providers/all'
 import type { Api, Model } from '@earendil-works/pi-ai'
+import { builtinProviders, getBuiltinModels } from './host-pi-ai.ts'
 import { readCopilotCatalog, isPluginPreviewProvider } from './model-protocol.ts'
 import { GITHUB_COPILOT_PREVIEW_PROVIDER_ID } from './copilot-identity.ts'
 import { readSettingsNamespace } from './settings-reader.ts'

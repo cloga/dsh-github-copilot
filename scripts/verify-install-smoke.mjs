@@ -148,16 +148,16 @@ async function installFixture(directory, name, dependencies) {
     type: 'module',
     dependencies,
   }, null, 2)}\n`, { flag: 'wx' })
-  runPnpm(directory, ['install', '--ignore-scripts', '--strict-peer-dependencies', '--config.auto-install-peers=false'])
+  runPnpm(directory, ['install', '--offline', '--ignore-scripts', '--strict-peer-dependencies', '--config.auto-install-peers=false'])
 }
 
 const runtimeSmoke = `import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { readFile, realpath } from 'node:fs/promises'
 import { createRequire, findPackageJSON } from 'node:module'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import vm from 'node:vm'
-import { realpath } from 'node:fs/promises'
 import { Context } from '@deepseek-ai/cordis'
 import { WebRuntime } from '@deepseek-ai/dsh-web'
 import * as main from 'dsh-github-copilot'
@@ -178,37 +178,56 @@ const packageRelative = relative(realFixtureRoot, realPackageRoot)
 assert.ok(packageRelative === '' || packageRelative !== '..' && !packageRelative.startsWith('..' + sep)
   && !isAbsolute(packageRelative), 'tarball installation must remain inside the isolated fixture')
 assert.equal(pkg.name, 'dsh-github-copilot')
-function packageEntry(manifestPath, manifest) {
-  const rootExport = manifest.exports?.['.'] ?? manifest.exports
-  const target = typeof rootExport === 'string' ? rootExport
-    : rootExport?.import ?? rootExport?.node ?? rootExport?.default ?? manifest.main
-  assert.equal(typeof target, 'string', 'runtime dependency must expose a Node entry')
-  const path = resolve(dirname(manifestPath), target)
-  const packageRoot = dirname(manifestPath)
-  const relativePath = relative(packageRoot, path)
-  assert.ok(relativePath === '' || relativePath !== '..' && !relativePath.startsWith('..' + sep)
-    && !isAbsolute(relativePath), 'runtime dependency entry must stay inside its installed package')
-  return pathToFileURL(path).href
-}
+assert.equal(Object.keys(pkg.dependencies ?? {}).length, 0, 'installed plugin must declare zero runtime dependencies')
+assert.equal(Object.keys(pkg.optionalDependencies ?? {}).length, 0, 'installed plugin must declare zero optional dependencies')
 assert.equal(typeof main.apply, 'function')
 assert.ok(Array.isArray(main.inject) && main.inject.includes('credentials'))
+assert.equal(typeof main.getHostPiAiManifestPath, 'function')
+assert.equal(typeof main.createCopilotSystemTrustAgent, 'function')
 assert.equal(typeof webDelegate.apply, 'function')
 assert.deepEqual(webDelegate.inject, ['web'])
 assert.equal(typeof RoutedWeb, 'function')
 assert.ok(RoutedWeb.inject.includes('githubCopilotOriginalWeb'))
 assert.equal(typeof recovery, 'function')
 assert.ok(Array.isArray(remote.descriptors) && remote.descriptors.length > 0)
-for (const name of Object.keys(pkg.dependencies)) {
-  const manifestPath = findPackageJSON(name, pathToFileURL(pkgPath).href)
-  assert.ok(manifestPath, 'production dependency must actually resolve: ' + name)
-  const physicalDependencyManifest = await realpath(manifestPath)
-  const dependencyRelative = relative(realFixtureRoot, physicalDependencyManifest)
-  assert.ok(dependencyRelative === '' || dependencyRelative !== '..' && !dependencyRelative.startsWith('..' + sep)
-    && !isAbsolute(dependencyRelative), 'production dependency must come from fixture install: ' + name)
-  const installed = JSON.parse(await readFile(manifestPath, 'utf8'))
-  assert.equal(installed.version, pkg.dependencies[name], 'production dependency version must match: ' + name)
-  await import(packageEntry(manifestPath, installed))
+const statusDescriptor = remote.descriptors.find(d => d.namespace === 'githubCopilot' && d.method === 'status')
+assert.ok(statusDescriptor?.result?.schema?.safeParse, 'bundled zod schema must be available in remote entry')
+assert.equal(statusDescriptor.result.schema.safeParse({ state: 'invalid-state' }).success, false)
+
+const hostPiPath = main.getHostPiAiManifestPath()
+assert.equal(typeof hostPiPath, 'string', 'host pi-ai manifest path must be resolved from peer')
+const adapterManifest = findPackageJSON('@deepseek-ai/dsh-llm-pi-ai', pathToFileURL(pkgPath).href)
+assert.ok(adapterManifest, '@deepseek-ai/dsh-llm-pi-ai peer must resolve')
+const expectedHostPi = findPackageJSON('@earendil-works/pi-ai', pathToFileURL(await realpath(adapterManifest)).href)
+assert.ok(expectedHostPi, 'host pi-ai must resolve from @deepseek-ai/dsh-llm-pi-ai')
+assert.equal(await realpath(hostPiPath), await realpath(expectedHostPi),
+  'plugin must reuse the exact host pi-ai@1.8.0 instance owned by @deepseek-ai/dsh-llm-pi-ai')
+const hostPiManifest = JSON.parse(await readFile(hostPiPath, 'utf8'))
+assert.equal(hostPiManifest.name, '@earendil-works/pi-ai')
+assert.equal(hostPiManifest.version, '1.8.0')
+
+for (const name of ['@earendil-works/pi-ai', 'zod', 'undici']) {
+  assert.throws(() => findPackageJSON(name, pathToFileURL(pkgPath).href),
+    'self-contained plugin install must not require ' + name + ' in its own node_modules')
 }
+
+const server = createServer((_req, res) => { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok') })
+await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen))
+const address = server.address()
+assert.ok(address && typeof address === 'object', 'loopback server must bind a port')
+const trustAgent = main.createCopilotSystemTrustAgent(type => [type === 'default' ? 'synthetic-default-pem' : 'synthetic-system-pem'])
+try {
+  const response = await globalThis.fetch('http://127.0.0.1:' + address.port + '/smoke', {
+    dispatcher: trustAgent,
+    redirect: 'error',
+  })
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), 'ok')
+} finally {
+  await trustAgent.destroy()
+  await new Promise(resolveClose => server.close(resolveClose))
+}
+
 for (const [name, expected] of Object.entries(JSON.parse(process.env.EXPECTED_HOST_PEERS))) {
   if (!expected.available) {
     assert.throws(() => findPackageJSON(name, pathToFileURL(pkgPath).href),
@@ -254,6 +273,7 @@ const routedFiber = await mount(webContext, RoutedWeb, webConfig(), './routed-we
 assert.ok(webContext.get('web') !== undefined, 'routed Web entry must publish its facade')
 for (const fiber of [routedFiber, delegateFiber, originalWebFiber, mainFiber]) await fiber.dispose()
 console.log(JSON.stringify({ ok: true, hostLoading: true, packageVersion: pkg.version,
+  selfContained: true, hostPiAiVersion: hostPiManifest.version, bundledUndiciLoopback: true,
   entrypoints: ['.', './client', './remote', './routed-web', './web-delegate', './manual-compaction-recovery'],
   providerRequests: 0, credentialsAccessed: false }))
 `
@@ -274,25 +294,58 @@ console.log('EXPECTED_MISSING_RUNTIME_DEPENDENCY:' + ${JSON.stringify(packageNam
 `
 }
 
+export function hostPiAiFailureProbe(expectedCode) {
+  return `let matched = false
+try { await import('dsh-github-copilot') }
+catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  matched = message.includes(${JSON.stringify(expectedCode)})
+  if (!matched) { console.error(message); process.exit(3) }
+}
+if (!matched) process.exit(2)
+console.log('EXPECTED_HOST_PI_AI_FAILURE:' + ${JSON.stringify(expectedCode)})
+`
+}
+
 export function assertSmokeCoreRelease(coreRelease) {
   if (coreRelease !== '0.2.3-alpha.4') {
     throw new Error(`Install smoke is pinned to DSH 0.2.3-alpha.4; got ${JSON.stringify(coreRelease)}`)
   }
 }
 
-async function expectLinkedDependencyFailure({ directory, name, dependencies, sourceDirectory, omitted, entrypoint }) {
+async function expectHostPiAiFailure({ directory, name, dependencies, sourceDirectory, piVersion, expectedCode }) {
+  const fakePeerDir = join(directory, 'fake-llm-pi-ai')
+  await mkdir(fakePeerDir, { recursive: true })
+  await writeFile(join(fakePeerDir, 'package.json'), JSON.stringify({
+    name: '@deepseek-ai/dsh-llm-pi-ai',
+    version: '0.2.3-alpha.4',
+    type: 'module',
+    exports: { '.': './index.js', './package.json': './package.json' },
+  }), { flag: 'wx' })
+  await writeFile(join(fakePeerDir, 'index.js'), 'export class PiAiAdapter {}; export function Config() { return {} }\n', { flag: 'wx' })
+  if (piVersion !== undefined) {
+    const fakePiDir = join(fakePeerDir, 'node_modules', '@earendil-works', 'pi-ai')
+    await mkdir(fakePiDir, { recursive: true })
+    await writeFile(join(fakePiDir, 'package.json'), JSON.stringify({
+      name: '@earendil-works/pi-ai',
+      version: piVersion,
+      type: 'module',
+      exports: { '.': { import: './index.js' } },
+    }), { flag: 'wx' })
+  }
+  dependencies['@deepseek-ai/dsh-llm-pi-ai'] = `link:${slash(fakePeerDir)}`
   dependencies['dsh-github-copilot'] = `link:${slash(sourceDirectory)}`
   await installFixture(directory, name, dependencies)
-  const probeFile = join(directory, 'expect-missing.mjs')
-  await writeFile(probeFile, missingDependencyProbe(omitted, entrypoint), { flag: 'wx' })
+  const probeFile = join(directory, 'expect-host-pi-failure.mjs')
+  await writeFile(probeFile, hostPiAiFailureProbe(expectedCode), { flag: 'wx' })
   const result = spawnSync(process.execPath, [probeFile], {
     cwd: directory, encoding: 'utf8', timeout: 30_000,
   })
   if (result.error) throw result.error
-  if (result.status !== 0 || !result.stdout.includes(`EXPECTED_MISSING_RUNTIME_DEPENDENCY:${omitted}`)) {
-    throw new Error(`Directory-link regression was not detected for ${omitted}:\n${result.stderr || result.stdout}`)
+  if (result.status !== 0 || !result.stdout.includes(`EXPECTED_HOST_PI_AI_FAILURE:${expectedCode}`)) {
+    throw new Error(`Host pi-ai guard regression was not detected for ${expectedCode}:\n${result.stderr || result.stdout}`)
   }
-  return { case: name, status: 'rejected', missing: omitted }
+  return { case: name, status: 'rejected', code: expectedCode }
 }
 
 export async function verifyInstalledPlugin({ archive, hostModules }) {
@@ -313,6 +366,9 @@ export async function verifyInstalledPlugin({ archive, hostModules }) {
   const pkg = JSON.parse(files.get('package/package.json').toString('utf8'))
   const coreRelease = pkg.engines?.dsh
   assertSmokeCoreRelease(coreRelease)
+  if (Object.keys(pkg.dependencies ?? {}).length > 0 || Object.keys(pkg.optionalDependencies ?? {}).length > 0) {
+    throw new Error('Install smoke requires a self-contained plugin archive with zero runtime dependencies')
+  }
   const scratch = await mkdtemp(join(tmpdir(), 'dsh-copilot-install-smoke-'))
   try {
     const validDirectory = join(scratch, 'packed-install')
@@ -332,27 +388,32 @@ export async function verifyInstalledPlugin({ archive, hostModules }) {
     }
 
     const negative = []
-    for (const omitted of ['zod', '@earendil-works/pi-ai']) {
-      const directory = join(scratch, `directory-link-missing-${omitted.replaceAll('/', '-')}`)
+    for (const [suffix, piVersion, expectedCode] of [
+      ['missing-host-pi-ai', undefined, 'COPILOT_HOST_PI_AI_UNAVAILABLE'],
+      ['mismatched-host-pi-ai', '1.7.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
+    ]) {
+      const directory = join(scratch, `host-peer-${suffix}`)
       const sourceDirectory = join(directory, 'directory-link-source')
       await mkdir(sourceDirectory, { recursive: true })
       await writeTree(files, sourceDirectory)
-      const fixture = await hostDependencies(pkg, hostRoot, omitted)
-      negative.push(await expectLinkedDependencyFailure({
+      const fixture = await hostDependencies(pkg, hostRoot, undefined, { provideRuntimeDependencies: false })
+      negative.push(await expectHostPiAiFailure({
         directory,
-        name: `dsh-copilot-link-missing-${omitted.replaceAll('/', '-')}`,
+        name: `dsh-copilot-${suffix}`,
         dependencies: fixture.dependencies,
         sourceDirectory,
-        omitted,
-        entrypoint: omitted === 'zod' ? 'dsh-github-copilot/remote' : 'dsh-github-copilot',
+        piVersion,
+        expectedCode,
       }))
     }
     return { schemaVersion: 1, ok: true, kind: 'packed-plugin-install-smoke',
       package: { name: pkg.name, version: pkg.version }, coreRelease, archiveSha256: tarball.sha256,
+      selfContainedOfflineInstall: true,
       hostPeers: Object.fromEntries(Object.entries(valid.hostPeers).map(([name, peer]) =>
         [name, peer.available ? { available: true, version: peer.version } : peer])),
       installedEntrypoints: ['.', './client', './remote', './routed-web', './web-delegate', './manual-compaction-recovery'],
-      negativeDirectoryLinks: negative, evidence: 'Installs the verified archive, checks runtime dependency and peer resolution, and loads plugin entries through the pinned Cordis host API. No credentials or provider requests.' }
+      negativeHostPeerChecks: negative,
+      evidence: 'Installs the verified archive offline with only pinned host peers (zero runtime dependencies), verifies host pi-ai reuse, bundled zod, bundled undici loopback fetch, and Cordis host loading. No credentials or provider requests.' }
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }

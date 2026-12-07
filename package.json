@@ -1,7 +1,7 @@
 {
   "name": "dsh-github-copilot",
   "description": "Account-aware GitHub Copilot models for DeepSeek Harness through its published native adapter.",
-  "version": "0.1.0-alpha.1.dsh.0.2.3.alpha.4",
+  "version": "0.1.0-alpha.2.dsh.0.2.3.alpha.4",
   "releaseNotes": "CHANGELOG.md",
   "publishConfig": {
     "access": "public",
@@ -51,6 +51,7 @@
     "README.md",
     "README.zh.md",
     "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
     "AGENTS.md",
@@ -183,11 +184,6 @@
       "optional": true
     }
   },
-  "dependencies": {
-    "@earendil-works/pi-ai": "1.8.0",
-    "undici": "6.28.1",
-    "zod": "4.6.6"
-  },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.0-alpha.3",
     "@deepseek-ai/cordis-plugin-loader": "1.2.0-alpha.3",
@@ -234,6 +230,7 @@
     "@deepseek-ai/dsh-web": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-web-search-deepseek": "0.2.3-alpha.4",
     "@deepseek-ai/schemastery": "3.20.0-alpha.3",
+    "@earendil-works/pi-ai": "1.8.0",
     "@types/node": "^22.0.0",
     "@types/react": "~18.3.1",
     "@types/react-dom": "18.3.7",
@@ -242,8 +239,10 @@
     "react-dom": "18.3.1",
     "tsdown": "^0.22.2",
     "typescript": "^5.9.0",
+    "undici": "6.28.1",
     "unrun": "^0.3.1",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "zod": "4.6.6"
   },
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",

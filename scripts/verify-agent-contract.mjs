@@ -359,7 +359,7 @@ export async function verifyAgentContract(root = repositoryRoot) {
     && contract.tasks.accounts?.tests?.includes('tests/scripts/copilot-login-environment.test.mjs')
     && contract.tasks.accounts?.loginEnvironmentBoundary?.includes('tenant.ghe.com')
     && contract.tasks.accounts?.loginEnvironmentBoundary?.includes('Native OAuth redirect control is unavailable')
-    && contract.tasks.accounts?.loginEnvironmentBoundary?.includes(`pi-ai ${pkg.dependencies['@earendil-works/pi-ai']}`)
+    && contract.tasks.accounts?.loginEnvironmentBoundary?.includes(`pi-ai ${pkg.devDependencies['@earendil-works/pi-ai']}`)
     && contract.tasks.accounts?.loginEnvironmentBoundary?.includes('GHES and Enterprise quota remain unsupported')
     && agentGuide.includes('Login environments (#424)'),
   'login environments must preserve native OAuth, strict tenant hosts and explicit unsupported boundaries')
@@ -398,7 +398,7 @@ export async function verifyAgentContract(root = repositoryRoot) {
     && contract.tasks.compatibility?.tests?.includes('tests/responses-request-compression.spec.ts'),
   'managed Responses gzip must remain default-off, bounded and lossless through its public Fetch seam')
   require(contract.tasks.compatibility?.risk?.includes(`official dsh-v${pkg.engines.dsh}`)
-    && contract.tasks.compatibility?.risk?.includes(`pi-ai ${pkg.dependencies['@earendil-works/pi-ai']}`),
+    && contract.tasks.compatibility?.risk?.includes(`pi-ai ${pkg.devDependencies['@earendil-works/pi-ai']}`),
   'compatibility guidance must match the exact current Core and pi-ai versions')
   require(contract.tasks.continuation?.processingBoundary?.includes('never recursively traverse')
     && contract.tasks.continuation?.processingBoundary?.includes('atomic baseline commit')

@@ -135,12 +135,33 @@ assertDshVersionIdentity(
 )
 assertReleaseLines(manifest)
 assert(
-  packageJson.dependencies?.['@earendil-works/pi-ai'] === manifest.supportedBaselines?.piAi,
-  'pi-ai runtime range differs',
+  Object.keys(packageJson.dependencies ?? {}).length === 0
+    && Object.keys(packageJson.optionalDependencies ?? {}).length === 0,
+  'published plugin must declare zero runtime dependencies (reuse host peers or bundle plugin-owned libs)',
 )
-for (const [dependency, range] of Object.entries(manifest.supportedBaselines?.runtimeDependencies ?? {})) {
-  assert(packageJson.dependencies?.[dependency] === range, `${dependency} runtime range differs`)
+assert(
+  packageJson.devDependencies?.['@earendil-works/pi-ai'] === manifest.supportedBaselines?.piAi,
+  'pi-ai development/host-reused version differs',
+)
+assert(
+  Object.keys(manifest.supportedBaselines?.runtimeDependencies ?? {}).length === 0,
+  'runtimeDependencies baseline must remain empty for self-contained packaging',
+)
+const notices = await read('THIRD_PARTY_NOTICES.md')
+for (const [dependency, info] of Object.entries(manifest.supportedBaselines?.hostReusedDependencies ?? {})) {
+  assert(packageJson.dependencies?.[dependency] === undefined
+    && packageJson.optionalDependencies?.[dependency] === undefined, `${dependency} must not be a private runtime dependency`)
+  assert(packageJson.devDependencies?.[dependency] === info.version, `${dependency} host-reused version differs`)
+  assert(typeof packageJson.peerDependencies?.[info.ownerPeer] === 'string', `${dependency} owner peer ${info.ownerPeer} is missing`)
+  assert(packageJson.peerDependenciesMeta?.[info.ownerPeer]?.optional !== true, `${dependency} owner peer ${info.ownerPeer} must be required`)
 }
+for (const [dependency, range] of Object.entries(manifest.supportedBaselines?.bundledDependencies ?? {})) {
+  assert(packageJson.dependencies?.[dependency] === undefined
+    && packageJson.optionalDependencies?.[dependency] === undefined, `${dependency} bundled library must not be a runtime dependency`)
+  assert(packageJson.devDependencies?.[dependency] === range, `${dependency} bundled version differs`)
+  assert(notices.includes(`## ${dependency} (${range})`), `THIRD_PARTY_NOTICES.md must attribute bundled ${dependency}@${range}`)
+}
+assert(packageJson.files?.includes('THIRD_PARTY_NOTICES.md'), 'package.json files must ship THIRD_PARTY_NOTICES.md')
 for (const [dependency, range] of Object.entries(manifest.supportedBaselines?.sharedPeerDependencies ?? {})) {
   assert(packageJson.dependencies?.[dependency] === undefined
     && packageJson.optionalDependencies?.[dependency] === undefined, `${dependency} must not be a private runtime dependency`)

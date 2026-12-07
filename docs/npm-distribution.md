@@ -15,6 +15,33 @@ delivery or release-status question does not expand scope. Existing shipped-file
 and immutable-byte gates remain unchanged. See
 [delivery classification](../AGENTS.md#classify-delivery-before-packaging-502).
 
+## Self-contained plugin packaging (#553)
+
+`dsh-github-copilot` follows a **reuse-first, bundle-fallback** runtime
+dependency policy so installing a verified release archive into a profile with
+pinned host peers requires zero external npm fetches (preventing failures on
+registries enforcing supply-chain cooling-off windows when the host already
+ships the exact signed package):
+
+- **Reuse host/shared packages**: DSH Core, Cordis, and Schemastery remain
+  exact `peerDependencies`, `react` remains a `dsh.client.external` singleton,
+  and `@earendil-works/pi-ai@1.8.0` is resolved at runtime from the required
+  `@deepseek-ai/dsh-llm-pi-ai` peer via `src/host-pi-ai.ts` (enforcing exact
+  version, safe package-internal `exports` without traversal/symlink escape,
+  and single-instance manifest parity in `src/native-copilot-access.ts`).
+- **Bundle non-shared plugin runtime libraries**: Pure-JS plugin-owned
+  libraries (`zod@4.6.6` and `undici@6.28.1`) are bundled directly into `lib/`
+  by `tsdown` and attributed in `THIRD_PARTY_NOTICES.md`. All three packages
+  remain pinned in `devDependencies` for compilation and testing, leaving zero
+  runtime `dependencies` in the published `package.json`.
+- **Mechanical gates**: `verify-package.mjs`, `verify-tarball.mjs`, and
+  `verify-desktop-package-graph.mjs` enforce zero runtime `dependencies`,
+  `THIRD_PARTY_NOTICES.md` presence, and zero undeclared bare imports in
+  `lib/*.js`; `verify-install-smoke.mjs` verifies `--offline` tarball
+  installation against pinned host peers only, exercising host `pi-ai`, bundled
+  `zod`, and bundled `undici` loopback dispatch. Self-contained packaging does
+  not relax SHA-256 checks, profile composition preflight, or registry policies.
+
 ## Authorization and readiness
 
 Use approved registry access and build environments.

@@ -16,11 +16,17 @@ const historicalContracts = contracts.filter(contract => contract.runtimeVersion
   && !Object.hasOwn(contract.auditedPackages, '@deepseek-ai/dsh-tool-registry-native'))
 const { '@deepseek-ai/dsh-tool-registry-native': _nativeRegistry, ...historicalPeers } = manifest.peerDependencies
 // Synthetic subject for historical validator regressions, not current Desktop evidence.
-const historicalManifest = { ...manifest, engines: { ...manifest.engines, dsh: rc2.runtimeVersion },
+const historicalManifest = {
+  ...manifest,
+  engines: { ...manifest.engines, dsh: rc2.runtimeVersion },
+  dependencies: { '@earendil-works/pi-ai': '1.8.0', undici: '6.28.1', zod: '4.6.6' },
   peerDependencies: Object.fromEntries(Object.entries(historicalPeers).map(([name, range]) =>
-    [name, rc2.auditedPackages[name] ?? range])) }
+    [name, rc2.auditedPackages[name] ?? range])),
+}
 
 test('audits the current installer graph while retaining historical projections', () => {
+  assert.equal(Object.keys(manifest.dependencies ?? {}).length, 0)
+  assert.equal(Object.keys(manifest.optionalDependencies ?? {}).length, 0)
   const evidence = verifyDesktopPackageGraph(manifest, contracts)
   assert.deepEqual(evidence.map(item => item.packageCount), [241, 336, 246, 287, 336, 381])
   assert.deepEqual(evidence.map(item => item.compatibilityChecked), [false, false, false, false, false, true])
@@ -28,6 +34,25 @@ test('audits the current installer graph while retaining historical projections'
   const recorded = baseline.supportedBaselines.desktopSharedPackageContracts.find(item => item.id === current.id)
   assert.equal(current.sourceSha256, recorded.sourceSha256)
   assert.equal(current.packageCount, recorded.packageCount)
+  assert.throws(() => verifyDesktopPackageGraph({
+    ...manifest,
+    dependencies: { '@earendil-works/pi-ai': '1.8.0' },
+  }, contracts), /changed without a shared-package audit/)
+  assert.throws(() => verifyDesktopPackageGraph({
+    ...manifest,
+    dependencies: { zod: '4.6.6' },
+  }, contracts), /changed without a shared-package audit/)
+  assert.throws(() => verifyDesktopPackageGraph({
+    ...manifest,
+    dependencies: { undici: '6.28.1' },
+  }, contracts), /changed without a shared-package audit/)
+  assert.throws(() => verifyDesktopPackageGraph({
+    ...manifest,
+    peerDependenciesMeta: {
+      ...manifest.peerDependenciesMeta,
+      '@deepseek-ai/dsh-llm-pi-ai': { optional: true },
+    },
+  }, contracts), /Host peer @deepseek-ai\/dsh-llm-pi-ai must not be optional/)
   assert.deepEqual(verifyDesktopPackageGraph(historicalManifest, historicalContracts).map(item => item.compatibilityChecked),
     [false, false, true])
   assert.throws(() => verifyDesktopPackageGraph(manifest, historicalContracts), /Exactly one current Desktop/)
