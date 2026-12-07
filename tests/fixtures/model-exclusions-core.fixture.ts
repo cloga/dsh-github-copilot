@@ -7,7 +7,9 @@ import { Context } from '@deepseek-ai/cordis'
 import Agents from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
@@ -76,6 +78,7 @@ describe('turn-scoped model exclusions on native Core', () => {
     await ctx.plugin(previewPlugin, { registerLegacyProvider: true, accountModelSettings: () => settings })
     await ctx.get('githubCopilotPreview')!.refresh()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(TestMemorySessionData)
     await ctx.plugin(Projections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(Tools, {})

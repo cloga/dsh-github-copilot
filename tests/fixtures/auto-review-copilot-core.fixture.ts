@@ -20,7 +20,9 @@ import LlmRuntime, { createMessage, createUserMessage, LlmAdapter, markAgentLoop
   type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permission-presets'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { enterTestSession } from '../session-fixture.ts'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Settings from '@deepseek-ai/dsh-settings'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -390,7 +392,7 @@ async function run(outcome: Outcome, automatic = false, thinking?: boolean, scop
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     async execute() { executions += 1; return 'executed' },
   }))
-  const session = ctx.sessions.create(SessionId(`auto-review-${outcome}`), { meta: { cwd: process.cwd() } })
+  const session = enterTestSession(ctx, SessionId(`auto-review-${outcome}`), { cwd: process.cwd() })
   session.append('request/header', {
     header: {
       config: { provider, model: MODEL },

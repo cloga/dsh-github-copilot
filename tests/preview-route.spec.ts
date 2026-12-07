@@ -12,8 +12,9 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import { parseCredentialKey } from '@deepseek-ai/dsh-credentials'
 import LlmRuntime, { BlockAssembler, createUserMessage, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { createTestSession } from './session-fixture.ts'
 import type { GenerateOptions, Message, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as CorePiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -516,8 +517,8 @@ describe('account-local managed runtimes', () => {
       mediaType: 'image/png', bytes: 2_000_000, width: 4096, height: 4096 }
     await harness.ctx.plugin(SessionProjectionRegistry)
     await harness.ctx.plugin(AgentRegistry)
-    const a = { session: Session.create('canonical' as Agent['id']) } as Agent
-    const b = { session: Session.create(second as Agent['id']) } as Agent
+    const a = { session: createTestSession('canonical' as Agent['id']) } as Agent
+    const b = { session: createTestSession(second as Agent['id']) } as Agent
     const project = (agent: Agent, model: string) => harness.ctx.agents.withInitiator(agent,
       () => harness.ctx.llm.imageRequestTarget(PREVIEW, model, image))
     expect(() => project(a, 'account-a-model')).toThrow('COPILOT_IMAGE_TARGET_METADATA_UNAVAILABLE')

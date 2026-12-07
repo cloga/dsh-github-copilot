@@ -8,7 +8,8 @@ import AuthorizationService from '@deepseek-ai/dsh-authorization'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './session-fixture.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
 import { applyWebSearchTool } from '@deepseek-ai/dsh-tool-web'
@@ -119,18 +120,21 @@ describe('native web ownership', () => {
     await ctx.plugin({ inject: ['web'], apply(owner) {
       owner.web.registerSearchProvider({ id: 'native', available: () => true, ready, search })
     } })
-    const session = Session.create(SessionId('copilot-agent'))
+    const session = createTestSession(SessionId('copilot-agent'))
     session.append('request/header', { header: {
       config: { provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: 'account-model' },
     }, reason: 'initial' })
     const agent = {
       id: 'copilot-agent',
       session,
+      model: { current: () => ({ provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: 'account-model' }) },
     } as unknown as Agent
     const scope = createScope(ctx, agent)
     await ctx.plugin({ inject: ['tools', 'web', 'systemPrompt'], apply(owner) {
-      applyWebSearchTool(owner, 2, 2, 800, 60_000, false)
+      applyWebSearchTool(owner, 2, 2, 800, 60_000, () => false)
     } })
+    await ctx.agents.register(agent)
+    await ctx.serial(scope.ctx, 'agent/created', { agent, source: 'startup' })
     const plugin = ctx.plugin(Copilot, config)
     await plugin
     await vi.waitFor(() => expect(ctx.get('githubCopilotAuthorization')).toBeDefined())
@@ -157,31 +161,33 @@ describe('native web ownership', () => {
       modelSelection: { provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: '' },
     }, next])).rejects.toThrow('COPILOT_PRE_STEP_MODEL_SELECTION_INVALID')
     expect(next).toHaveBeenCalledTimes(2)
-    const nativeSession = Session.create(SessionId('native-copilot-agent'))
+    const nativeSession = createTestSession(SessionId('native-copilot-agent'))
     nativeSession.append('request/header', { header: {
       config: { provider: GITHUB_COPILOT_PROVIDER_ID, model: 'native-model' },
     }, reason: 'initial' })
     nativeSession.append('request/context', { provider: GITHUB_COPILOT_PROVIDER_ID, model: 'native-model' })
-    const nativeAgent = { id: 'native-copilot-agent', session: nativeSession } as unknown as Agent
+    const nativeAgent = {
+      id: 'native-copilot-agent',
+      session: nativeSession,
+      model: { current: () => ({ provider: GITHUB_COPILOT_PROVIDER_ID, model: 'native-model' }) },
+    } as unknown as Agent
+    const nativeScope = createScope(ctx, nativeAgent)
     searchReady = false
-    const disabled = await ctx.tools.resolve({
-      agent: nativeAgent, signal: new AbortController().signal, modelSelection: nativeSession.requestHeader()!.config,
-    })
-    expect(ctx.tools.get('web_search', nativeAgent, disabled)).toBeUndefined()
+    await ctx.agents.register(nativeAgent)
+    await ctx.serial(nativeScope.ctx, 'agent/created', { agent: nativeAgent, source: 'startup' })
+    expect(ctx.tools.get('web_search', nativeAgent)).toBeUndefined()
     expect(ready).toHaveBeenLastCalledWith(GITHUB_COPILOT_PROVIDER_ID)
-    disabled.dispose()
     expect(search).not.toHaveBeenCalled()
     searchReady = true
+    ctx.emit('web/providers-changed')
+    await vi.waitFor(() => expect(ctx.tools.get('web_search', nativeAgent)).toBeDefined())
     const run = (callId: string, targetAgent: Agent = agent) => ctx.agents.withInitiator(targetAgent, async () => {
       const requestSignal = new AbortController().signal
-      const toolSet = await ctx.tools.resolve({ agent: targetAgent, signal: requestSignal, modelSelection: targetAgent.session.requestHeader()!.config })
-      try {
-        const batch = await ctx.tools.execute({ agent: targetAgent, signal: requestSignal, toolSet,
-          calls: [{ type: 'tool-call', id: ToolCallId(callId), name: 'web_search',
-            arguments: JSON.stringify({ queries: ['current information'] }) }] })
-        if (batch.results.length !== 1) throw new Error('expected one native web result')
-        return batch.results[0]!.result
-      } finally { toolSet.dispose() }
+      const batch = await ctx.tools.execute({ agent: targetAgent, signal: requestSignal,
+        calls: [{ type: 'tool-call', id: ToolCallId(callId), name: 'web_search',
+          arguments: JSON.stringify({ queries: ['current information'] }) }] })
+      if (batch.results.length !== 1) throw new Error('expected one native web result')
+      return batch.results[0]!.result
     })
     const before = await run('before-dispose')
     expect(before.isError, JSON.stringify(before)).toBe(false)

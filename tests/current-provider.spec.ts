@@ -7,11 +7,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { currentChatRoute } from '../src/current-provider.ts'
 import { GITHUB_COPILOT_PREVIEW_PROVIDER_ID as provider } from '../src/copilot-identity.ts'
 
+import { createTestSession } from './session-fixture.ts'
+
 // Use the unchanged public Session artifact owned by the installed Agent peer.
-const agentRequire = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
-const { Session } = agentRequire('@deepseek-ai/dsh-session') as {
-  Session: { create(id: Agent['id']): Agent['session'] }
-}
+const Session = { create: (id: Agent['id']) => createTestSession(id) }
 
 function agentWithHeader(selection: { provider: string; model: string }): Agent {
   return { options: { provider: 'activation-C', model: 'C' },

@@ -17,7 +17,8 @@ import { name, version } from '#package.json' with { type: 'json' }
 import sessionAccountRemote from '../../src/session-accounts-remote.ts'
 import { SessionAccountController } from '../../src/session-accounts-controller.ts'
 import { SessionAccountsHost } from '../../src/session-accounts-host.ts'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { enterTestSession } from '../session-fixture.ts'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { CopilotAccountsHost } from '../../src/copilot-accounts-host.ts'
 import continuationRemote from '../../src/session-continuation-remote.ts'
@@ -358,7 +359,7 @@ it.each(['source', 'strict'] as const)('reads retained selection through actual 
   const store = new TurnSelectionStore()
   await host.plugin(SessionStore)
   await host.plugin(SessionProjectionRegistry)
-  const master = { id: 'viewed-master', session: host.sessions.create() }
+  const master = { id: 'viewed-master', session: enterTestSession(host) }
   const denied = new Error('fixture access denied')
   const resolve = vi.fn((id: string) => {
     if (id === 'denied-master') throw denied

@@ -14,8 +14,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import GitHubCopilotDualModel, { DUAL_MODEL_NAMESPACE, DUAL_MODEL_EXECUTE_TOOL, DUAL_MODEL_POLICY_EVENT, DUAL_MODEL_PROJECTION, dualModelProjection, dualModelSessionId } from '../src/dual-model-host.ts'
 import type { DualModelConfig } from '../src/dual-model-types.ts'
 
+import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './session-fixture.ts'
+
 const require = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
-const { Session, SESSION_FORMAT_VERSION } = require('@deepseek-ai/dsh-session') as { SESSION_FORMAT_VERSION: number; Session: { create(id: CoreAgent['id'], seed?: readonly unknown[], header?: unknown, inherited?: number): CoreAgent['session'] } }
+const Session = {
+  create: (
+    id: CoreAgent['id'],
+    seed?: readonly unknown[],
+    header?: unknown,
+    inherited?: number,
+  ) => createTestSession(id, seed as readonly SessionEvent[] | undefined, header as SessionHeader | undefined, inherited),
+}
 const { SessionProjectionRegistry } = require('@deepseek-ai/dsh-session-projection') as { SessionProjectionRegistry: new(ctx: Context) => { register(definition: unknown): () => void; stateOf(session: CoreAgent['session'], key: string): unknown } }
 const PROVIDER = 'github-copilot-preview'
 // Session validates native absolute paths. This in-memory fixture needs no disk
@@ -197,19 +208,20 @@ describe('optional dedicated planner/executor Host', () => {
   })
   it('uses a scoped native executor for retained roles without replacing the ordinary PTC executor', async () => {
     const f = await fixture('ptc')
-    const ordinaryDispatch = vi.spyOn(f.defaultExecutor, 'execute').mockRejectedValue(new Error('ordinary PTC selected'))
+    const ordinaryLookup = vi.spyOn(f.defaultExecutor, 'get')
     const { sessionId } = await f.seedExisting()
     const parent = f.agentsMap.get(sessionId)!
     const ordinary = f.makeAgent('ordinary-ptc', Session.create('ordinary-ptc' as CoreAgent['id']))
     bindScopeParent(ordinary, await f.presets.standingKeyFor())
     expect((await f.execute(parent, 'read')).isError).toBe(false)
     expect((await f.execute(parent, 'write')).isError).toBe(true)
-    expect(ordinaryDispatch).not.toHaveBeenCalled()
-    await expect(f.execute(ordinary, 'read')).rejects.toThrow('ordinary PTC selected')
+    expect(ordinaryLookup).not.toHaveBeenCalled()
+    expect((await f.execute(ordinary, 'read')).isError).toBe(true)
+    expect(ordinaryLookup).toHaveBeenCalledTimes(1)
     await f.fiber.dispose()
-    await expect(f.execute(parent, 'read')).rejects.toThrow('executor is unavailable')
-    await expect(f.execute(ordinary, 'read')).rejects.toThrow('ordinary PTC selected')
-    expect(ordinaryDispatch).toHaveBeenCalledTimes(2)
+    await expect(f.execute(parent, 'read')).rejects.toThrow(/registry is unavailable/)
+    expect((await f.execute(ordinary, 'read')).isError).toBe(true)
+    expect(ordinaryLookup).toHaveBeenCalledTimes(2)
   })
   it.each([
     { version: 3, mode: 'continuable', provider: 'spawn', label: 'inherited model' },
@@ -321,17 +333,13 @@ describe('optional dedicated planner/executor Host', () => {
     const f = await fixture(); const { sessionId } = await f.seedExisting(), parent = f.agentsMap.get(sessionId)!
     f.ctx.emit(scopeTarget(parent as unknown as CoreAgent, parent), 'agent/disposed', { agent: parent as unknown as CoreAgent })
     await Promise.resolve(); await Promise.resolve()
-    await expect(f.systemPrompt.assemble({ scope: parent })).rejects.toMatchObject({ code: 'TOOL_EXECUTOR_UNAVAILABLE' })
+    await expect(f.systemPrompt.assemble({ scope: parent })).rejects.toMatchObject({ code: 'TOOL_REGISTRY_UNAVAILABLE' })
     f.ctx.emit('session/event', parent.session, parent.session.append('turn/start', { turn: 1 }))
-    const toolSet = await f.tools.resolve({ agent: parent as unknown as CoreAgent,
-      modelSelection: { provider: PROVIDER, model: 'plan-A' }, signal: new AbortController().signal })
-    try {
-      const result = await f.systemPrompt.assemble({ scope: parent, toolSet })
-      expect(result.variables).toMatchObject({ provider: PROVIDER, model: 'plan-A' })
-      expect(result.sections.find(section => section.name === 'github-copilot:dual-model-role')?.text).toContain('independently review')
-      expect(result.tools.map(tool => tool.name)).toContain(DUAL_MODEL_EXECUTE_TOOL)
-      expect(result.tools.map(tool => tool.name)).not.toContain('write')
-    } finally { toolSet.dispose() }
+    const result = await f.systemPrompt.assemble({ scope: parent })
+    expect(result.variables).toMatchObject({ provider: PROVIDER, model: 'plan-A' })
+    expect(result.sections.find(section => section.name === 'github-copilot:dual-model-role')?.text).toContain('independently review')
+    expect(result.tools.map(tool => tool.name)).toContain(DUAL_MODEL_EXECUTE_TOOL)
+    expect(result.tools.map(tool => tool.name)).not.toContain('write')
     expect((await f.execute(parent, 'read')).isError).toBe(false)
   })
   it('recovers the same durable operation after service restart and a settings change', async () => {

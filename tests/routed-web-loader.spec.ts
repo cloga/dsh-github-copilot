@@ -24,10 +24,14 @@ const base = [
 
 function selection(provider: string): Agent {
   const model = 'synthetic-model'
-  return { id: provider, session: {
-    requestHeader: () => ({ config: { provider, model } }),
-    requestContext: () => ({ provider, model }),
-  } } as unknown as Agent
+  return {
+    id: provider,
+    model: { current: () => ({ provider, model }) },
+    session: {
+      requestHeader: () => ({ config: { provider, model } }),
+      requestContext: () => ({ provider, model }),
+    },
+  } as unknown as Agent
 }
 
 describe('native web bundle with the public Loader', () => {
@@ -66,23 +70,24 @@ describe('native web bundle with the public Loader', () => {
       })
     }, pathToFileURL(join(packageRoot, 'package.json')).href)
     owned.push(async () => { await ctx.fiber.dispose() })
+    await ctx.get('agents')!.register(owner)
+    await ctx.get('agents')!.register(nativeOwner)
+    await ctx.serial(ctx, 'agent/created', { agent: owner, source: 'startup' })
+    await ctx.serial(ctx, 'agent/created', { agent: nativeOwner, source: 'startup' })
     const run = (agent: Agent, queries: string[]) => ctx.get('agents')!.withInitiator(agent, async () => {
       const tools = ctx.get('tools')!
       const signal = new AbortController().signal
-      const toolSet = await tools.resolve({ agent, signal, modelSelection: agent.session.requestHeader()!.config })
-      try {
-        const batch = await tools.execute({ agent, signal, toolSet,
-          calls: [{ type: 'tool-call', id: `loader-${agent.id}` as ToolCallId,
-            name: 'web_search', arguments: JSON.stringify({ queries }) }] })
-        if (batch.results.length !== 1) throw new Error('expected one tool result')
-        return batch.results[0]!.result
-      } finally { toolSet.dispose() }
+      const batch = await tools.execute({ agent, signal,
+        calls: [{ type: 'tool-call', id: `loader-${agent.id}` as ToolCallId,
+          name: 'web_search', arguments: JSON.stringify({ queries }) }] })
+      if (batch.results.length !== 1) throw new Error('expected one tool result')
+      return batch.results[0]!.result
     })
     expect((await run(owner, ['copilot query'])).isError).toBe(false)
     expect((await run(nativeOwner, ['native query'])).isError).toBe(false)
     expect(observed).toEqual(['existing', 'existing'])
     expect((await run(owner, ['one', 'two'])).isError).toBe(true)
     expect(observed).toHaveLength(2)
-    expect(ctx.get('tools')!.get('web_search')?.timeoutMs).toBe(7000)
+    expect(ctx.get('tools')!.get('web_search', owner)?.timeoutMs).toBe(7000)
   }, 30_000) // Real Loader cold imports compete with the full suite's parallel workers.
 })

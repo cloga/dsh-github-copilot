@@ -5,7 +5,9 @@ import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import BasicCompaction from '@deepseek-ai/dsh-compaction-basic'
 import Llm, { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -35,6 +37,7 @@ test.each([
   try {
     await root.plugin(Llm)
     await root.plugin(SessionStore)
+    await root.plugin(TestMemorySessionData)
     await root.plugin(Projections)
     await root.plugin(SystemPrompt, {})
     await root.plugin(Tools, {})

@@ -1385,7 +1385,7 @@
         },
         {
           "file": "tests/fixtures/desktop-shared-package-contracts.json",
-          "marker": "desktop-0.2.2-rc.5-signed-nightly-installer"
+          "marker": "desktop-0.2.3-alpha.4-signed-nightly-installer"
         },
         {
           "file": "tsdown.config.ts",
@@ -3687,7 +3687,7 @@
       "sourceMarkers": [
         {
           "file": "src/compatibility.ts",
-          "marker": "peerRange: '0.2.2-rc.5'"
+          "marker": "peerRange: '0.2.3-alpha.4'"
         }
       ],
       "tests": [

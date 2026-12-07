@@ -27,10 +27,14 @@ const webConfig = (searchProvider: string | undefined, fetchProvider: string | u
 function owner(provider: string, id: string): Agent {
   // Minimal Session projection; this suite executes real tool/web/scope services, not the Agent loop.
   const model = `${id}-model`
-  return { id, session: {
-    requestHeader: () => ({ config: { provider, model } }),
-    requestContext: () => ({ provider, model }),
-  } } as unknown as Agent
+  return {
+    id,
+    model: { current: () => ({ provider, model }) },
+    session: {
+      requestHeader: () => ({ config: { provider, model } }),
+      requestContext: () => ({ provider, model }),
+    },
+  } as unknown as Agent
 }
 
 async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?: string, captured = false) {
@@ -118,32 +122,32 @@ async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?
   const a = owner('github-copilot', 'A')
   const b = owner('deepseek-official', 'B')
   const d = owner('another-provider', 'D')
+  const agents = ctx.get('agents')!
+  for (const agent of [a, b, d]) await agents.register(agent)
   const consumer = ctx.plugin({
     name: 'official-consumer-test-composition', inject: ['tools', 'web', 'systemPrompt'],
     apply(c) {
       for (const agent of [a, b, d]) {
         const scope = createScope(c, agent)
         cleanup.push(scope.dispose)
-        applyWebSearchTool(scope.ctx, 2, 2, 800, 60000, false)
+        applyWebSearchTool(scope.ctx, 2, 2, 800, 60000, () => false)
       }
     },
   })
   cleanup.push(consumer.dispose)
   await consumer
   const tools = ctx.get('tools')!
-  const agents = ctx.get('agents')!
+  for (const agent of [a, b, d]) {
+    await vi.waitFor(() => expect(tools.get('web_search', agent)).toBeDefined())
+  }
   let call = 0
   const run = (agent: Agent, args: unknown, signal = new AbortController().signal) => agents.withInitiator(agent, async () => {
     const argumentsJson = JSON.stringify(args)
     if (argumentsJson === undefined) throw new Error('fixture arguments must be JSON')
-    const modelSelection = agent.session.requestHeader()!.config
-    const toolSet = await tools.resolve({ agent, signal, modelSelection })
-    try {
-      const batch = await tools.execute({ agent, signal, toolSet,
-        calls: [{ type: 'tool-call', id: ToolCallId(`call-${++call}`), name: 'web_search', arguments: argumentsJson }] })
-      if (batch.results.length !== 1) throw new Error('expected one native web result')
-      return batch.results[0]!.result
-    } finally { toolSet.dispose() }
+    const batch = await tools.execute({ agent, signal,
+      calls: [{ type: 'tool-call', id: ToolCallId(`call-${++call}`), name: 'web_search', arguments: argumentsJson }] })
+    if (batch.results.length !== 1) throw new Error('expected one native web result')
+    return batch.results[0]!.result
   })
   return { ctx, tools, agents, a, b, d, run, copilot, deepseek, search, alternateSearch, fetch, providerFiber, routedFiber, router, original: isolated.get('web')! }
 }

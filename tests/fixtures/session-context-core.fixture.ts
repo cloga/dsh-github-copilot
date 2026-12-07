@@ -12,7 +12,9 @@ import { Context } from '@deepseek-ai/cordis'
 import { AgentRegistry, modelSelectionProjectionDefinition, type Agent } from '@deepseek-ai/dsh-agent'
 import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { Session, SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { createTestSession } from '../session-fixture.ts'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { COPILOT_CONTEXT_EVIDENCE, ContextEvidenceSchema, installContextEvidence } from '../../src/context-evidence.ts'
@@ -132,8 +134,8 @@ async function fixture({ mountController = true } = {}) {
   }) : undefined
   const shells: AgentShell[] = []
   const add = async (id: string, status: Agent['status'] = 'idle', parent?: Agent) => {
-    const empty = Session.create(SessionId(id))
-    const session = parent === undefined ? empty : Session.create(empty.id, [], {
+    const empty = createTestSession(SessionId(id))
+    const session = parent === undefined ? empty : createTestSession(empty.id, [], {
       ...empty.header, origin: 'subagent', parentSession: parent.session.id, delegationDepth: 1,
     })
     const shell: AgentShell = { id: session.id, session, status, ctx }
