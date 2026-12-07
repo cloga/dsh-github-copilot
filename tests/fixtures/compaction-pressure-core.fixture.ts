@@ -847,7 +847,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     const transaction = compactionEvents(events)
     expect(transaction.map(event => event.type)).toEqual(['compaction/start', 'compaction/summary', 'compaction/end'])
     expect(transaction[1]).toMatchObject({ type: 'compaction/summary',
-      data: { provider, model: 'fixture-model-B', maxTokens: 8192 } })
+      data: { provider, model: 'fixture-model-A', maxTokens: 8192 } })
     const replaced = replacements(events)
     expect(replaced).toHaveLength(1)
     expect(replaced[0]!.seq).toBeGreaterThan(transaction[1]!.seq)

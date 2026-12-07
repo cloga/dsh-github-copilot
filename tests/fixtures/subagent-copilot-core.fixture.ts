@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Authorization from '@deepseek-ai/dsh-authorization'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
+import { ModelController } from '@deepseek-ai/dsh-api-settings-controller'
 import * as CorePiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { LlmAdapter, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
@@ -184,8 +184,8 @@ it('routes native Copilot children across a confirmed account switch', async () 
     const allowedModels = [...MODELS, NEW_MODEL, MISSING].map(model => ({ provider: NATIVE, model }))
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels })
 
-    const controller = new SessionController(ctx, {}, { canOpenPath: () => false })
-    const catalog = await controller.modelCatalog()
+    const controller = new ModelController(ctx)
+    const catalog = await controller.catalog()
     expect(catalog.groups.some(group => group.id === PREVIEW)).toBe(false)
     const models = catalog.groups.find(group => group.id === NATIVE)?.models
     expect(models?.map(model => model.id)).toEqual(MODELS)
@@ -272,12 +272,12 @@ it('routes native Copilot children across a confirmed account switch', async () 
     const refreshed = await ctx.get('githubCopilotPreview')!.discover({ force: true })
     expect(refreshed.state).toBe('ready')
     expect(refreshed.models.map(model => model.id)).toContain(NEW_MODEL)
-    const beforeConfigUpdate = await controller.modelCatalog()
+    const beforeConfigUpdate = await controller.catalog()
     expect(beforeConfigUpdate.groups.find(group => group.id === NATIVE)?.models.map(model => model.id))
       .not.toContain(NEW_MODEL)
     settings['llm-pi-ai'] = nativeConfig([...MODELS, NEW_MODEL])
     await nativeProvider.update(settings['llm-pi-ai'])
-    const refreshedCatalog = await controller.modelCatalog()
+    const refreshedCatalog = await controller.catalog()
     const newEntry = refreshedCatalog.groups.find(group => group.id === NATIVE)?.models.find(model => model.id === NEW_MODEL)
     expect(newEntry?.reasoning?.efforts.map(effort => effort.id)).toEqual(['low', 'high'])
     const refreshedDiscovery = await ctx.agents.withInitiator(parent, () => ctx.tools.execute({

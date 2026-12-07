@@ -2,7 +2,7 @@ import '@earendil-works/pi-ai/api/openai-responses'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
+import { ModelController } from '@deepseek-ai/dsh-api-settings-controller'
 import { LlmAdapter, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as LlmPiAi from '@deepseek-ai/dsh-llm-pi-ai'
@@ -129,8 +129,8 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
     await ctx.plugin(Spawn, { providerName: 'spawn' })
     await ctx.plugin(ToolSubagent, { provider: 'spawn', modelSelection: true, modelDiscovery: true })
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels: [{ provider, model: model.id }] })
-    const controller = new SessionController(ctx, {}, { canOpenPath: () => false })
-    const catalog = await controller.modelCatalog()
+    const controller = new ModelController(ctx)
+    const catalog = await controller.catalog()
     expect(catalog.groups.find(group => group.id === provider)?.models.map(entry => entry.id)).toContain(model.id)
     const { agent: parent } = await ctx.agents.create({
       sessionId: SessionId('native-copilot-subagent-parent'),
