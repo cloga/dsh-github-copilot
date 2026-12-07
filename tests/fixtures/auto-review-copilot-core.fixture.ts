@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
@@ -34,7 +34,6 @@ import previewPlugin from '../../src/preview-route.ts'
 import { copilotPublicHeaders } from '../../src/preview-provider.ts'
 import { installAutoReviewSampling } from '../../src/auto-review-sampling.ts'
 import { captureNativeCopilot } from '../../src/native-copilot-access.ts'
-import { getHostPiAiManifestPath, normalizeManifestPath } from '../../src/host-pi-ai.ts'
 import { createNativeCopilotSearch } from '../../src/native-copilot-search.ts'
 import { CopilotAccountsHost } from '../../src/copilot-accounts-host.ts'
 import { SessionAccountsHost } from '../../src/session-accounts-host.ts'
@@ -343,14 +342,7 @@ async function run(outcome: Outcome, automatic = false, thinking?: boolean, scop
       } } })
       normalizedNativeSettings = structuredClone(normalizedNativeSettings)
       const reasons: string[] = []
-      const capturedNative = await captureNativeCopilot(ctx, code => reasons.push(code))
-      if (capturedNative === undefined) {
-        const ownerPkg = ctx.pluginPackages.packageOf('@deepseek-ai/dsh-llm-pi-ai', import.meta.url)
-        const nativePiPkg = ownerPkg ? ctx.pluginPackages.packageOf('@earendil-works/pi-ai', pathToFileURL(ownerPkg.manifestPath).href) : undefined
-        const hostPiPath = getHostPiAiManifestPath()
-        throw new Error(`DIAG ${reasons.join(',')} | vitest=${process.env.VITEST} | manifestEnv=${process.env.DSH_TAGGED_CORE_MANIFEST} | owner=${ownerPkg?.manifestPath} | nativePi=${nativePiPkg?.manifestPath} (${nativePiPkg?.version}) real=${nativePiPkg ? normalizeManifestPath(nativePiPkg.manifestPath) : 'none'} | hostPi=${hostPiPath}`)
-      }
-      expect(capturedNative, reasons.join(',')).toBeDefined()
+      expect(await captureNativeCopilot(ctx, code => reasons.push(code)), reasons.join(',')).toBeDefined()
       if (scope === 'canonical-native' && outcome === 'allow'
         || scope === 'canonical-native-turn-account' || customNative) {
         // #480 reads the plugin namespace before choosing its automatic model.

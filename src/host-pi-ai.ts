@@ -259,20 +259,6 @@ export async function loadHostPiAi(peerManifestUrl?: string): Promise<HostPiAiMo
 }
 
 function resolveVitestManifestPath(): string | undefined {
-  const taggedManifest = process.env.DSH_TAGGED_CORE_MANIFEST
-  if (typeof taggedManifest === 'string' && taggedManifest.length > 0) {
-    try {
-      const parsed = readJsonFile(taggedManifest)
-      if (isRecord(parsed) && Array.isArray(parsed.packages)) {
-        const adapter = parsed.packages.find(
-          (item): item is Record<string, unknown> => isRecord(item) && item.name === HOST_PI_AI_PEER && typeof item.manifestPath === 'string',
-        )
-        if (adapter !== undefined) {
-          return resolveHostPiAiManifest(pathToFileURL(adapter.manifestPath as string).href).manifestPath
-        }
-      }
-    } catch { /* fall through to default resolution */ }
-  }
   try {
     return resolveHostPiAiManifest().manifestPath
   } catch {
@@ -325,9 +311,6 @@ async function initializeHostPiAi(): Promise<HostPiAiModules> {
 const loaded = await initializeHostPiAi()
 
 export function getHostPiAiManifestPath(): string | undefined {
-  if (process.env.VITEST === 'true') {
-    return resolveVitestManifestPath()
-  }
   return loaded.manifestPath
 }
 
