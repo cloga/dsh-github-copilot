@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
@@ -40,6 +41,9 @@ function owner(provider: string, id: string): Agent {
 
 async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?: string, captured = false) {
   const ctx = new Context()
+  const projections = ctx.plugin(SessionProjectionRegistry)
+  cleanup.push(projections.dispose)
+  await projections
   const root = ctx.plugin({
     name: 'routed-web-test-root',
     apply(c) {
@@ -126,7 +130,7 @@ async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?
   const agents = ctx.get('agents')!
   for (const agent of [a, b, d]) await agents.register(agent)
   const consumer = ctx.plugin({
-    name: 'official-consumer-test-composition', inject: ['tools', 'web', 'systemPrompt'],
+    name: 'official-consumer-test-composition', inject: ['tools', 'web', 'systemPrompt', 'agents'],
     apply(c) {
       for (const agent of [a, b, d]) {
         const scope = createScope(c, agent)

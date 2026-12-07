@@ -98,7 +98,7 @@ describe('fixed DSH public adapter and SDK contracts', () => {
       expect(functionBody).toContain('the body of an async TypeScript function')
       expect(functionBody).toContain('return')
       expect(repl).not.toContain('the body of an async TypeScript function')
-      expect(repl).toContain('Only values emitted as program output enter the conversation.')
+      expect(repl).toContain('Show selected values and images with `inspect(...values)`')
     } finally {
       await ctx.fiber.dispose()
     }
@@ -122,7 +122,7 @@ describe('fixed DSH public adapter and SDK contracts', () => {
     const [, context, options] = simple.mock.calls[0]!
     expect(context.messages[0]).toMatchObject({ role: 'system', content: 'Initial prompt' })
     expect(context.messages).toContainEqual(expect.objectContaining({
-      role: 'system', content: [{ type: 'text', text: 'Updated instruction' }],
+      role: 'system', content: 'Updated instruction',
       toolsAdded: [{ name: 'late_tool', description: 'Synthetic deferred tool',
         parameters: { type: 'object', properties: {} } }],
     }))

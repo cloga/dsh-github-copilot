@@ -133,7 +133,7 @@ describe('native web ownership', () => {
       model: { current: () => ({ provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: 'account-model' }) },
     } as unknown as Agent
     const scope = createScope(ctx, agent)
-    await ctx.plugin({ inject: ['tools', 'web', 'systemPrompt'], apply(owner) {
+    await ctx.plugin({ inject: ['tools', 'web', 'systemPrompt', 'agents'], apply(owner) {
       applyWebSearchTool(owner, 2, 2, 800, 60_000, () => false)
     } })
     await ctx.agents.register(agent)

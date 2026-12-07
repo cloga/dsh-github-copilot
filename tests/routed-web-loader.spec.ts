@@ -21,6 +21,7 @@ const base = [
   { id: 'tools', name: '@deepseek-ai/dsh-tools' },
   { id: 'tool-registry-native', name: '@deepseek-ai/dsh-tool-registry-native' },
   { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { searchMaxResults: 1, searchMaxQueries: 1, searchTimeoutMs: 7000, fetch: false } },
+  { id: 'session-projection', name: '@deepseek-ai/dsh-session-projection' },
 ]
 
 function selection(provider: string): Agent {

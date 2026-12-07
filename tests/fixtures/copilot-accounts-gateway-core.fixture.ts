@@ -33,7 +33,8 @@ describe('account Remote public gateway binding', () => {
           return browserRecord
         },
       })
-      await HostConnection.apply(host, {})
+      await host.plugin(HostConnection, {})
+      await vi.waitFor(() => expect(host.get('connection')).toBeDefined())
       const connection = host.get('connection')
       if (!connection) throw new Error('Fixture Connection failed to register')
       const gateway = new TypertGatewayService(host, { websocketHeartbeatIntervalMs: 30000 })

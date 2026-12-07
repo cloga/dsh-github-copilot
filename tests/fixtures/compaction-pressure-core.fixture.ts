@@ -420,7 +420,7 @@ function installController(ctx: Context): void {
   })
   ctx.provide('fileUploads', { registerAgentResolver: register })
   ctx.provide('agentDefaultModel', { currentSelection: () => undefined, saveSelection: forbidden })
-  new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false, openPath: forbidden })
+  new SessionController(ctx, {}, { canOpenPath: () => false, openPath: forbidden })
 }
 
 describe('alpha2 stock compaction driven by the Copilot local pressure signal', () => {
@@ -658,8 +658,8 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
       const serialized = JSON.stringify(context)
       expect(serialized).toContain('NATIVE_SYSTEM_SENTINEL')
       expect(serialized).toContain('NATIVE_TOOL_SENTINEL')
-      expect(serialized).toContain('You are now acting as a compaction engine')
-      expect(serialized).toContain('## Critical Context')
+      expect(serialized).toContain('You are performing a CONTEXT CHECKPOINT COMPACTION')
+      expect(serialized).toContain('Current progress and key decisions made')
       for (const message of context.messages) {
         if (message.role === 'user') expect(message.timestamp).toBe(0)
         if (message.role === 'assistant') {

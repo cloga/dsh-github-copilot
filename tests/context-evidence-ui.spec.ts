@@ -6,7 +6,6 @@ import * as ReactDOM from 'react-dom'
 import * as ReactDOMClient from 'react-dom/client'
 import * as ReactJSX from 'react/jsx-runtime'
 import * as Slots from '@deepseek-ai/dsh-client-ui-slots'
-import * as SlotsClient from '@deepseek-ai/dsh-client-ui-slots/client'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ComponentType, ComponentProps } from 'react'
@@ -208,6 +207,10 @@ describe('additive historical context notice', () => {
       async set() { throw new Error('No continuation writes expected') }
     }
     try {
+      let slotsMod: { factory(require: (id: string) => unknown): unknown } | undefined
+      const slotsCode = readFileSync(resolve('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js'), 'utf8')
+      new Function('window', slotsCode)({ __ModuleLoader__: { load(value: NonNullable<typeof slotsMod>) { slotsMod = value } } })
+      const SlotsClient = slotsMod?.factory(() => { throw new Error('Unexpected slots external') })
       let module: { factory(require: (id: string) => unknown): { SlotRegistry: typeof SlotRegistry } } | undefined
       const code = readFileSync(resolve('node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/client.js'), 'utf8')
       new Function('window', code)({ __ModuleLoader__: { load(value: NonNullable<typeof module>) { module = value } } })

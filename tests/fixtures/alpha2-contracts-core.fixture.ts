@@ -31,8 +31,8 @@ describe('exact official role and search contracts', () => {
       const projections = new SessionProjectionRegistry(ctx)
       projections.register(dualModelProjection)
       expect(SUBAGENT_DESCRIPTOR_VERSION).toBe(3)
-      const descriptor = snapshotSubagentDescriptor({ mode: 'continuable', provider: 'spawn', label: 'execute',
-        agentProvider: 'github-copilot-preview', agentModel: 'new-account-model', persona: 'executor', toolFilter: { allow: ['read'] } })
+      const base = snapshotSubagentDescriptor({ mode: 'continuable', provider: 'spawn', label: 'execute' })
+      const descriptor = { ...base, agentProvider: 'github-copilot-preview', agentModel: 'new-account-model', persona: 'executor', toolFilter: { allow: ['read'] } }
       const events = [event(descriptor)]
       expect(foldSubagentDescriptor(events)).toMatchObject({ version: 3, agentModel: 'new-account-model' })
       const old = { [DUAL_MODEL_PROJECTION]: { ver: 1, seq: SessionSeq(0), val: { ...dualModelProjection.init(header), child: null } } }
