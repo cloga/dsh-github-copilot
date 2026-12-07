@@ -647,7 +647,15 @@ describe('installNativeCopilotPayloadGuard', () => {
 
     const fallbackCtx = new Context()
     const fallbackAttachments = mockAttachments(() => 100_000)
+    const bridgedImageRequestTarget = vi.fn(() => delegatedTarget)
     fallbackCtx.provide('attachments', fallbackAttachments as never)
+    fallbackCtx.provide('llm', { imageRequestTarget: bridgedImageRequestTarget } as never)
+    fallbackCtx.provide('githubCopilotPreview', {
+      nativeModelSyncSnapshot: () => ({
+        isCurrent: () => true,
+        models: [makeDescriptor('gemini-4-neon', 'openai-completions')],
+      }),
+    } as never)
     provideSettings(fallbackCtx, [{
       ns: 'llm-pi-ai',
       user: { providers: { 'github-copilot': { api: 'openai-responses', requestImageMaxDimension: 1200 } } },
@@ -662,7 +670,9 @@ describe('installNativeCopilotPayloadGuard', () => {
       }, () => (async function* (): AsyncGenerator<StreamChunk> {
         yield { type: 'finish', reason: { kind: 'stop' } }
       })()))
+      // Protocol-bridged model must NOT delegate to Core's 20 MiB imageRequestTarget:
       // 6_291_456 / 20 / 4 * 3 = 235_929; 1920x1080 clamped to maxDimension=1200 => 1200x675
+      expect(bridgedImageRequestTarget).not.toHaveBeenCalled()
       expect(fallbackAttachments.readImageRequest).toHaveBeenCalledWith(
         expect.anything(),
         { width: 1200, height: 675, maxImageBytes: 235_929, imageTargetBytes: 235_929 },

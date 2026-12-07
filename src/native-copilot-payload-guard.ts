@@ -272,11 +272,11 @@ function collectRetainedInputImages(messages: readonly RequestMessage[]): {
   return { inputMessages, retainedCount, uniqueRefs: [...refs.values()] }
 }
 
-async function isKnownTextOnlyModel(
+async function inspectModelImageCapabilities(
   ctx: Context,
   modelId: string,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<{ readonly textOnly: boolean; readonly protocolBridged: boolean }> {
   const { llmEffective } = readNamespaceProfiles(ctx)
   const routeApi = typeof llmEffective?.api === 'string' ? llmEffective.api : undefined
   const source = ctx.get('githubCopilotPreview')
@@ -289,7 +289,10 @@ async function isKnownTextOnlyModel(
     && !hasCustomTransport(llmEffective)
     && descriptor.api !== routeApi
   if (protocolBridged) {
-    return descriptor.evidence.visionSupportKnown === true && !descriptor.input.includes('image')
+    return {
+      textOnly: descriptor.evidence.visionSupportKnown === true && !descriptor.input.includes('image'),
+      protocolBridged: true,
+    }
   }
 
   const llm = ctx.get('llm')
@@ -297,7 +300,7 @@ async function isKnownTextOnlyModel(
     try {
       const info = await llm.resolveModelInfo(GITHUB_COPILOT_PROVIDER_ID, modelId, signal)
       if (info?.inputModalities !== undefined) {
-        return !info.inputModalities.includes('image')
+        return { textOnly: !info.inputModalities.includes('image'), protocolBridged: false }
       }
     } catch {
       // Fall back to metadata / settings checks when model info cannot be resolved.
@@ -305,15 +308,15 @@ async function isKnownTextOnlyModel(
   }
 
   if (descriptor !== undefined && descriptor.evidence.visionSupportKnown === true) {
-    return !descriptor.input.includes('image')
+    return { textOnly: !descriptor.input.includes('image'), protocolBridged: false }
   }
   if (Array.isArray(llmEffective?.models)) {
     const configured = llmEffective.models.find(entry => isRecord(entry) && entry.id === modelId)
     if (isRecord(configured) && Array.isArray(configured.input) && configured.input.length > 0) {
-      return !configured.input.includes('image')
+      return { textOnly: !configured.input.includes('image'), protocolBridged: false }
     }
   }
-  return false
+  return { textOnly: false, protocolBridged: false }
 }
 
 export function isVerifiedPayloadTooLargeFailure(failure: LlmFailure): boolean {
@@ -338,17 +341,20 @@ function resolveCopilotImageRequestTarget(
   modelId: string,
   ref: ImageAttachmentRef,
   budget: ResolvedCopilotImageBudget,
+  protocolBridged: boolean,
 ): ImageRequestTarget {
-  try {
-    const llm = ctx.get('llm') as {
-      imageRequestTarget?: (provider: string, model: string, image: ImageAttachmentRef) => ImageRequestTarget
-    } | undefined
-    if (llm !== undefined && typeof llm.imageRequestTarget === 'function') {
-      return llm.imageRequestTarget(GITHUB_COPILOT_PROVIDER_ID, modelId, ref)
+  if (!protocolBridged) {
+    try {
+      const llm = ctx.get('llm') as {
+        imageRequestTarget?: (provider: string, model: string, image: ImageAttachmentRef) => ImageRequestTarget
+      } | undefined
+      if (llm !== undefined && typeof llm.imageRequestTarget === 'function') {
+        return llm.imageRequestTarget(GITHUB_COPILOT_PROVIDER_ID, modelId, ref)
+      }
+    } catch {
+      // Fall back to the route image budget formula when the model is not
+      // registered in the native adapter snapshot.
     }
-  } catch {
-    // Fall back to the route image budget formula when the model is protocol-bridged
-    // or not registered in the native adapter snapshot.
   }
   const allocatedBytes = Math.floor(budget.maxRequestImageBytes / budget.requestImageBudgetCount / 4) * 3
   const maxImageBytes = Math.max(
@@ -391,7 +397,8 @@ export function installNativeCopilotPayloadGuard(
           }
           return
         }
-        textOnly = await isKnownTextOnlyModel(ctx, options.model, options.signal)
+        const capabilities = await inspectModelImageCapabilities(ctx, options.model, options.signal)
+        textOnly = capabilities.textOnly
         if (options.signal?.aborted) {
           yield {
             type: 'finish',
@@ -409,7 +416,7 @@ export function installNativeCopilotPayloadGuard(
           if (attachments !== undefined && typeof attachments.readImageRequest === 'function') {
             try {
               const prepared = await Promise.all(uniqueRefs.map(ref => {
-                const target = resolveCopilotImageRequestTarget(ctx, options.model, ref, budget)
+                const target = resolveCopilotImageRequestTarget(ctx, options.model, ref, budget, capabilities.protocolBridged)
                 return attachments.readImageRequest(ref, target, options.signal)
               }))
               if (options.signal?.aborted) {
