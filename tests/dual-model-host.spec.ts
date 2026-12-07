@@ -288,7 +288,7 @@ describe('optional dedicated planner/executor Host', () => {
   it('cleans scoped definitions on disposal without removing ordinary tools', async () => {
     const f = await fixture(); const { sessionId } = await f.seedExisting(), parent = f.agentsMap.get(sessionId)!
     await f.fiber.dispose()
-    expect(f.tools.get(DUAL_MODEL_EXECUTE_TOOL, parent)).toBeUndefined()
+    expect(() => f.tools.get(DUAL_MODEL_EXECUTE_TOOL, parent)).toThrow(/registry is unavailable/)
     expect(f.tools.getAll(await f.presets.standingKeyFor()).map(tool => tool.name)).toContain('write')
     expect(parent.cancel).toHaveBeenCalled()
   })
@@ -436,7 +436,7 @@ describe('optional dedicated planner/executor Host', () => {
     f.ctx.emit(scopeTarget(parent as unknown as CoreAgent, parent), 'agent/disposed', { agent: parent as unknown as CoreAgent })
     await Promise.resolve()
     f.ctx.set('sessionProjections', undefined)
-    await expect(f.execute(parent, 'write')).rejects.toMatchObject({ code: 'TOOL_EXECUTOR_UNAVAILABLE' })
+    await expect(f.execute(parent, 'write')).rejects.toMatchObject({ code: 'TOOL_REGISTRY_UNAVAILABLE' })
     await expect(f.publish(parent)).rejects.toThrow('DUAL_MODEL_UNSUPPORTED')
   })
   it('ignores fork-inherited root policy and refuses an own malformed policy', () => {

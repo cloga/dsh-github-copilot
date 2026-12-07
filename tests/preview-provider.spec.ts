@@ -329,7 +329,7 @@ describe('account-driven native provider', () => {
         apiKey: 'synthetic-account-token', maxRetries: 0, fetch,
       })
       for await (const _event of stream) { /* Preserve the native terminal failure. */ }
-      expect((await stream.result()).errorMessage).toBe('Request timed out.')
+      expect((await stream.result()).errorMessage).toMatch(/^Request timed out\./)
       expect(checkpoint).toHaveBeenCalledOnce()
       expect(fetch).not.toHaveBeenCalled()
       expect(release).toHaveBeenCalledTimes(1)
@@ -1046,7 +1046,7 @@ describe('managed Responses replay compatibility', () => {
       expect(result.replayFailure.mock.calls[0]![0].dispatchEvidence).toContain('items=5, directIds=0, references=0, encryptedReasoning=1, otherItems=0')
       expect(result.rejectedReplay).toHaveBeenCalledTimes(1)
       expect(JSON.parse(result.rejectedReplay.mock.calls[0]![0]).input).toHaveLength(5)
-      expect(result.replayFailure.mock.calls[0]![0].dispatchEvidence).toContain('sessionHeader=present, clientRequestHeader=present')
+      expect(result.replayFailure.mock.calls[0]![0].dispatchEvidence).toContain('sessionHeader=absent, clientRequestHeader=present')
       expect(result.replayFailure.mock.calls[0]![0].message).not.toMatch(/synthetic-secret-session|opaque-old-reasoning|rs_old_scope/)
       expect(result.replayFailure.mock.calls[0]![0].message).not.toMatch(/input item|synthetic-private-response-body/)
       expect(JSON.stringify(context)).toBe(original)

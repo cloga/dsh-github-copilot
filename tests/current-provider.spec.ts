@@ -70,16 +70,16 @@ describe('managed account route facts', () => {
 
 describe('initiating Session route selection', () => {
   it.each([undefined, {}, { currentInitiator: () => undefined },
-    { currentInitiator: () => ({ options: { provider: 'github-copilot', model: 'gpt-5.4' } }) },
+    { currentInitiator: () => ({ options: { provider: 'github-copilot', model: 'gpt-6.2-sol' } }) },
     { currentInitiator: () => ({ session: { requestHeader: () => undefined } }) },
   ])('never substitutes the global default or activation options for absent request evidence (%j)', agents => {
     const ctx = new Context()
-    const currentSelection = vi.fn(() => ({ provider: 'github-copilot', model: 'gpt-5.4' }))
+    const currentSelection = vi.fn(() => ({ provider: 'github-copilot', model: 'gpt-6.2-sol' }))
     ctx.get = ((name: string) => name === 'agents' ? agents
       : name === 'agentDefaultModel' ? { currentSelection } : undefined) as typeof ctx.get
     expect(currentChatRoute(ctx)).toBeUndefined()
-    expect(currentChatRoute(ctx, { provider: 'github-copilot', model: 'gpt-5.4' }))
-      .toMatchObject({ provider: 'github-copilot', model: 'gpt-5.4', api: 'openai-responses' })
+    expect(currentChatRoute(ctx, { provider: 'github-copilot', model: 'gpt-6.2-sol' }))
+      .toMatchObject({ provider: 'github-copilot', model: 'gpt-6.2-sol', api: 'openai-responses' })
     expect(currentSelection).not.toHaveBeenCalled()
   })
 
@@ -96,7 +96,7 @@ describe('initiating Session route selection', () => {
       const seed = { provider: 'seed-C', model: 'seed-C' }
       const a = { options: seed, session: Session.create('selection-A' as Agent['id']) } as unknown as Agent
       const b = { options: seed, session: Session.create('selection-B' as Agent['id']) } as unknown as Agent
-      const stateA = { lastUsed: null, pending: { provider: 'github-copilot', model: 'gpt-5.4' } }
+      const stateA = { lastUsed: null, pending: { provider: 'github-copilot', model: 'gpt-6.2-sol' } }
       const stateB = { lastUsed: null, pending: { provider: 'anthropic', model: 'claude-sonnet-4' } }
       const modelA = new AgentModel(() => stateA, a.session, seed)
       const modelB = new AgentModel(() => stateB, b.session, seed)
@@ -110,15 +110,15 @@ describe('initiating Session route selection', () => {
       try {
         expect(agents.withInitiator(a, () => currentChatRoute(ctx))).toBeUndefined()
         const [routeA, routeB] = await Promise.all([run(a, modelA), run(b, modelB)])
-        expect(routeA).toMatchObject({ provider: 'github-copilot', model: 'gpt-5.4' })
+        expect(routeA).toMatchObject({ provider: 'github-copilot', model: 'gpt-6.2-sol' })
         expect(routeB).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-4' })
         expect(a.options).toBe(seed)
         expect(b.options).toBe(seed)
         stateA.pending = { provider: 'github-copilot', model: 'gpt-4.1' }
         // A pending next-step switch cannot change the route of tools from the prior request.
-        expect(agents.withInitiator(a, () => currentChatRoute(ctx))?.model).toBe('gpt-5.4')
+        expect(agents.withInitiator(a, () => currentChatRoute(ctx))?.model).toBe('gpt-6.2-sol')
         expect((await run(a, modelA))?.model).toBe('gpt-4.1')
-        expect(routeA?.model).toBe('gpt-5.4')
+        expect(routeA?.model).toBe('gpt-6.2-sol')
         expect(agents.withInitiator(a, () => currentChatRoute(ctx, { provider: 'github-copilot', model: 'gpt-5.6-sol' }))?.model).toBe('gpt-5.6-sol')
         expect(currentChatRoute(ctx)).toBeUndefined()
         expect(defaultRead).not.toHaveBeenCalled()

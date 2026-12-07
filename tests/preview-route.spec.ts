@@ -2512,15 +2512,15 @@ describe('plugin-owned account Copilot route', () => {
         await new Promise<void>(resolve => { releaseToken = resolve })
         return new Response(JSON.stringify({ token: fresh, expires_at: Math.floor(Date.now() / 1000) + 3600 }))
       }
-      if (url.endsWith('/models')) return catalogResponse([MODEL, 'gpt-5.4'].map(id => catalogItem(id)))
+      if (url.endsWith('/models')) return catalogResponse([MODEL, 'gpt-6.2-sol'].map(id => catalogItem(id)))
       if (url.endsWith('/responses')) { modelRequests++; return response() }
       throw new Error('unexpected synthetic URL')
     }), true)
-    const harness = await runtime(grant({ expires: 0, availableModelIds: [MODEL, 'gpt-5.4'] }))
-    await harness.ctx.plugin(CorePiAi, { providers: { 'github-copilot': { models: [{ id: 'gpt-5.4' }] } } })
+    const harness = await runtime(grant({ expires: 0, availableModelIds: [MODEL, 'gpt-6.2-sol'] }))
+    await harness.ctx.plugin(CorePiAi, { providers: { 'github-copilot': { models: [{ id: 'gpt-6.2-sol' }] } } })
     const preview = call(harness.ctx)
     const canonical = (async () => {
-      const prepared = await harness.ctx.llm.prepareCall({ provider: 'github-copilot', model: 'gpt-5.4' })
+      const prepared = await harness.ctx.llm.prepareCall({ provider: 'github-copilot', model: 'gpt-6.2-sol' })
       const assembler = new BlockAssembler()
       for await (const chunk of prepared.stream({ ...prepared.config, messages: [] })) assembler.push(chunk)
       return assembler
@@ -2776,8 +2776,8 @@ describe('plugin-owned account Copilot route', () => {
 
   it.each([false, true])('keeps the mapped read-only path when Core offloads an image to fit its request budget', async settings => {
     const harness = await runtime(grant(), settings
-      ? { chatRequestSettings: () => ({ chatMaxRequestImageBytes: 1 }) }
-      : { maxRequestImageBytes: 1 })
+      ? { chatRequestSettings: () => ({ chatMaxRequestImageBytes: 80 }) }
+      : { maxRequestImageBytes: 80 })
     const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/+8AAAAASUVORK5CYII=', 'base64')
     type ImageRef = Extract<Message['content'][number], { type: 'image' }>['attachment']
     const attachment: ImageRef = { attachmentId: 'synthetic-offload' as ImageRef['attachmentId'], mediaType: 'image/png', bytes: data.length, width: 1, height: 1 }

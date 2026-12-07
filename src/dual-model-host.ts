@@ -363,11 +363,11 @@ export default class GitHubCopilotDualModel extends TypertRemoteService {
       const prompt = api<Prompt>(scoped, 'systemPrompt', ['section'])
       if (!tools || !prompt) fail('DUAL_MODEL_UNSUPPORTED')
       const allowed = new Set(role === 'planner' ? policy.plannerTools : policy.executorTools)
-      const available = tools.getAll(agent).map(item => item.name)
       // Restriction filters inherited capabilities; a monotonic guard also covers
       // same-Agent registrations, PTC dispatch, and future dynamic registrations.
       tools.guard(exec => allowed.has(exec.name) ? undefined : 'DUAL_MODEL_TOOL_DENIED')
       tools.setRoot(new NativeToolRegistry())
+      const available = tools.getAll(agent).map(item => item.name)
       tools.restrict({ allow: available.filter(name => allowed.has(name) && name !== DUAL_MODEL_EXECUTE_TOOL) })
       const selectedModel = role === 'planner' ? policy.plannerModel : policy.executorModel
       prompt.section({ name: 'github-copilot:dual-model-role', order: 1000,

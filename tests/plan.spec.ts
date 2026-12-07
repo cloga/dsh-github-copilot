@@ -19,7 +19,7 @@ function fakeContext(services: Record<string, unknown>): Context {
 
 const planConfig = { probe: true, probeTimeoutMs: 1_000 }
 
-function copilotContext(model = 'gpt-5.4', profile: Record<string, unknown> = {}) {
+function copilotContext(model = 'gpt-6.2-sol', profile: Record<string, unknown> = {}) {
   return fakeContext({
     agents: { currentInitiator: () => ({ session: { requestHeader: () => ({ config: { provider: 'github-copilot', model } }) } }) },
     settings: { get: () => ({ providers: { 'github-copilot': profile } }) },
@@ -36,7 +36,7 @@ describe('Copilot candidate resolution', () => {
   it('uses a Copilot Responses route without deriving gateway siblings', () => {
     expect(siblingCandidates(deepseekRoute({
       provider: 'github-copilot',
-      model: 'gpt-5.4',
+      model: 'gpt-6.2-sol',
       api: 'openai-responses',
       baseURL: 'https://api.individual.githubcopilot.com',
     }))).toEqual([{
@@ -48,7 +48,7 @@ describe('Copilot candidate resolution', () => {
   it('refuses non-Copilot routes', () => {
     expect(siblingCandidates(deepseekRoute({ provider: 'openai' }))).toEqual([])
     expect(resolveCandidates(fakeContext({
-      agents: { currentInitiator: () => ({ session: { requestHeader: () => ({ config: { provider: 'openai', model: 'gpt-5.4' } }) } }) },
+      agents: { currentInitiator: () => ({ session: { requestHeader: () => ({ config: { provider: 'openai', model: 'gpt-6.2-sol' } }) } }) },
       settings: { get: () => ({ providers: { openai: {} } }) },
     }), planConfig)).toEqual([])
   })
@@ -58,7 +58,7 @@ describe('Copilot candidate resolution', () => {
     expect(candidate).toMatchObject({
       protocol: 'openai-responses',
       baseURL: 'https://api.individual.githubcopilot.com',
-      model: 'gpt-5.4',
+      model: 'gpt-6.2-sol',
       apiKeyEnv: GITHUB_COPILOT_CREDENTIAL_KEY,
       webSearchToolType: 'web_search',
       headers: {

@@ -31,6 +31,7 @@ function owner(provider: string, id: string): Agent {
     id,
     model: { current: () => ({ provider, model }) },
     session: {
+      id,
       requestHeader: () => ({ config: { provider, model } }),
       requestContext: () => ({ provider, model }),
     },

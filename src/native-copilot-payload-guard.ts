@@ -24,7 +24,7 @@ const DEFAULT_REQUEST_IMAGE_MAX_BYTES = 1_048_576
 
 const LEADING_HTTP_STATUS = /^[45]\d\d\b/
 const PAYLOAD_TOO_LARGE_PATTERN = /\b413\b|request entity too large|payload too large|request body too large|failed to buffer the request body:\s*length limit exceeded/i
-const PAYLOAD_TOO_LARGE_CODES = new Set(['INVALID_REQUEST', 'PI_AI_ERROR', 'HTTP_413'])
+const PAYLOAD_TOO_LARGE_CODES = new Set(['INVALID_REQUEST', 'PI_AI_ERROR', 'HTTP_413', 'CONTEXT_WINDOW_EXCEEDED'])
 
 export interface ResolvedCopilotImageBudget {
   readonly maxRequestImageBytes: number

@@ -6,6 +6,7 @@ import * as ReactDOM from 'react-dom'
 import * as ReactDOMClient from 'react-dom/client'
 import * as ReactJSX from 'react/jsx-runtime'
 import * as Slots from '@deepseek-ai/dsh-client-ui-slots'
+import * as SlotsClient from '@deepseek-ai/dsh-client-ui-slots/client'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ComponentType } from 'react'
@@ -261,6 +262,7 @@ describe('verified alpha.2 session-scoped composer usage integration', () => {
         if (id === 'react-dom/client') return ReactDOMClient
         if (id === 'react/jsx-runtime') return ReactJSX
         if (id === '@deepseek-ai/dsh-client-ui-slots') return Slots
+        if (id === '@deepseek-ai/dsh-client-ui-slots/client') return SlotsClient
         if (id === '@deepseek-ai/cordis') return Cordis
         throw new Error(`Unexpected renderer external: ${id}`)
       })

@@ -77,10 +77,12 @@ async function sourceEntry(core, directory, output, tracked) {
   const options = [
     join(directory, 'src', `${stem}.ts`),
     join(directory, 'src', `${stem}.tsx`),
+    join(directory, 'src', `${stem}.js`),
     join(directory, 'src', stem, 'index.ts'),
     ...sourceStem === stem ? [] : [
       join(directory, 'src', `${sourceStem}.ts`),
       join(directory, 'src', `${sourceStem}.tsx`),
+      join(directory, 'src', `${sourceStem}.js`),
       join(directory, 'src', sourceStem, 'index.ts'),
     ],
   ]

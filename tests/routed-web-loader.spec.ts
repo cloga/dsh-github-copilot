@@ -29,6 +29,7 @@ function selection(provider: string): Agent {
     id: provider,
     model: { current: () => ({ provider, model }) },
     session: {
+      id: provider,
       requestHeader: () => ({ config: { provider, model } }),
       requestContext: () => ({ provider, model }),
     },

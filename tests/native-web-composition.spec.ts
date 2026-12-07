@@ -9,6 +9,7 @@ import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createTestSession } from './session-fixture.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
@@ -46,6 +47,7 @@ describe('native web ownership', () => {
     contexts.push(ctx)
     const mutate = vi.fn(async () => { throw new Error('unexpected fixture settings mutation') })
     const pluginSettings = { continuationDefaultHistory: [{ enabled: true, changedAt: 1 }] }
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)
       owner.plugin(SystemPrompt, {})
@@ -90,6 +92,7 @@ describe('native web ownership', () => {
   it('keeps native web tool execution for a Copilot Agent before and after plugin disposal', async () => {
     const ctx = new Context()
     contexts.push(ctx)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)
       owner.plugin(SystemPrompt, {})
