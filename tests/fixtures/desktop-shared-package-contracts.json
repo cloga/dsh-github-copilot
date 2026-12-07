@@ -190,6 +190,44 @@
         "undici": null,
         "zod": null
       }
+    },
+    {
+      "id": "desktop-0.2.3-alpha.4-signed-nightly-installer",
+      "runtimeVersion": "0.2.3-alpha.4",
+      "sourceKind": "official-signed-nightly-installer-asar-runtime-descriptor",
+      "targetSourceCommit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "sourceSha256": "cd5f2ad6080a0b7c0334b3fc74f94911ac8b2b4b87971c36ba859eea50c86ad6",
+      "sourceBytes": 4969373,
+      "packageCount": 381,
+      "auditedPackages": {
+        "@deepseek-ai/cordis": "4.2.0-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-agent-default-model": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-api-remotes": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-authorization": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-client-ui-renderer": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-client-ui-settings-models": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-client-ui-slots": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-commands": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-compaction": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-compaction-basic": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-credentials": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-launch-environment": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-llm": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-llm-pi-ai": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-scope": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-session": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-settings": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-tool-registry-native": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-typert-protocol": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-web": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-web-search-deepseek": "0.2.3-alpha.4",
+        "@deepseek-ai/schemastery": "3.20.0-alpha.3",
+        "@earendil-works/pi-ai": null,
+        "react": null,
+        "undici": null,
+        "zod": null
+      }
     }
   ]
 }

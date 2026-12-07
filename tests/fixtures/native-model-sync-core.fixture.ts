@@ -62,7 +62,7 @@ function model(id: string, overrides: Partial<AccountModelDescriptor> = {}): Acc
 
 it('syncs a confirmed snapshot and conditional route API through real native Settings and model resolution across restart using synthetic catalog proof', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const home = await mkdtemp(join(tmpdir(), 'copilot-native-sync-'))
   const dir = join(home, 'profiles', 'synthetic')
   const contexts: Context[] = []

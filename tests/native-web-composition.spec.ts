@@ -10,7 +10,7 @@ import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { Session, SessionId } from '@deepseek-ai/dsh-session'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
 import { applyWebSearchTool } from '@deepseek-ai/dsh-tool-web'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { WebRuntime } from '@deepseek-ai/dsh-web'
@@ -111,7 +111,7 @@ describe('native web ownership', () => {
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(AuthorizationService)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistryPlugin)
     await ctx.plugin(WebRuntime, { searchProvider: 'native', fetchProvider: undefined })
     let searchReady = true
     const ready = vi.fn(async () => searchReady)

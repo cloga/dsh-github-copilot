@@ -8,8 +8,8 @@ catalog, selection strategy, or agent runtime. Follow the
 
 ## Exact target and evidence
 
-Current source target: official DSH `0.2.2-rc.5` at
-`9c2670d3bce5275e0d1610272958121af87787bb`, with exact dependency versions
+Current source target: official DSH `0.2.3-alpha.4` at
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`, with exact dependency versions
 in `package.json`.
 
 Plugin `0.1.0-alpha.14.dsh.0.2.2.rc.3` at
@@ -26,22 +26,21 @@ fixtures. Do not patch Core or dependencies. The fixtures use synthetic
 credentials and local synthetic HTTP only; they prove no live account,
 endpoint, supplier behavior, publication, installation, or Desktop activation.
 
-### Official-first rc.5 review
+### Official-first `0.2.3-alpha.4` review
 
-The [official Windows nightly mirror](https://github.com/cloga/dsh-github-copilot/releases/tag/desktop-v0.2.2-rc.5)
-contains the unchanged, hash- and signature-verified installer. It is not the
-different stable-channel build. Its `dsh/desktop-runtime.json` descriptor is
-4,738,750 bytes (SHA-256
-`bc7390d0088b9a4e850e3e3bf3c4bf7e3eaf09752c0505d20b6f8215640ee0e8`)
-and lists 336 shared packages. Its peer ownership is checked against the
+The [official Windows nightly mirror](https://github.com/cloga/dsh-github-copilot/releases/tag/desktop-v0.2.3-alpha.4)
+contains the unchanged, hash- and signature-verified installer (`0.2.3-alpha.4.20261207.18`).
+Its `dsh/desktop-runtime.json` descriptor is 4,969,373 bytes (SHA-256
+`cd5f2ad6080a0b7c0334b3fc74f94911ac8b2b4b87971c36ba859eea50c86ad6`)
+and lists 381 shared packages. Its peer ownership is checked against the
 plugin manifest; this does not establish effective profile resolution, a loaded
 plugin, or a live request.
 
 | Area | Evidence and decision |
 |---|---|
-| Web search | **Partial:** [rc.5 Web](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/web/web/src/index.ts) prefers a usable native DeepSeek search backend according to the initiating model route when no backend is configured. Keep native selection; the plugin backend is available only when explicitly selected. Exact-source and published-artifact regressions must cover route preference, explicit selection and native tool context. |
-| Native adapter and reviewer | **Partial:** the native catalog/configuration, model-selection and [reviewer entry](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/experimental/auto-review/src/index.ts) are unchanged from rc.3, and pi-ai remains `1.3.0`. Retain exact rc.5 package/callback and account proof; synthetic runtime qualification is still required. |
-| Native errors and other features | **Unverified live:** rc.5 adds `CONTENT_REFUSED` to native LLM failures. Core remains the error and retry owner; the plugin does not add a fallback. Model, subagent, image and account behavior require the exact-version matrix, not a source-diff inference. |
+| Tool registries & commands | **Migrated:** `0.2.3-alpha.4` renames `@deepseek-ai/dsh-tool-executor-{native,ptc}` to `@deepseek-ai/dsh-tool-registry-{native,ptc}` (`NativeToolRegistry`, `PtcToolRegistry`, `tools.setRoot()`, `tools.getAll()`) and removes `@deepseek-ai/dsh-commands/brand` in favor of root `@deepseek-ai/dsh-commands` exports. Plugin and fixtures migrate to these public seams. |
+| Native adapter, pi-ai `1.8.0` & image policy | **Partial:** [0.2.3-alpha.4 `llm-pi-ai`](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/llm/llm-pi-ai/src/config.ts) upgrades `@earendil-works/pi-ai` to `1.8.0` (which adds optional `availableClassifierModelIds` on Copilot OAuth grants) and updates `ResolvedPiAiProviderProfile` (`requestImageBudgetCount`, `maxImageBytes`) and `ImageRequestTarget` (`maxImageBytes`, `imageTargetBytes`). [Auto review](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/experimental/auto-review/src/index.ts) still sends `temperature: 0` with `purpose: 'auto-review'`. Retain exact `0.2.3-alpha.4` package/callback and account proof. |
+| Web search | **Partial:** [0.2.3-alpha.4 Web](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/web/web/src/index.ts) keeps route-based DeepSeek search preference when no backend is configured; the plugin backend remains available only when explicitly selected. |
 
 Retire reviewer sampling or optional hosted search only after an official
 equivalent and its configuration, account isolation and migration are verified.
@@ -64,7 +63,7 @@ Neither metadata nor this source comparison proves live supplier support.
    efforts and native default semantics. Cover each protocol accepted by the
    account metadata and pinned adapter; unsupported controls fail explicitly.
    When a native `github-copilot` profile uses a route-wide `api` (required by
-   DSH `0.2.2-rc.5` whenever enabled IDs are absent from `@earendil-works/pi-ai`
+   DSH `0.2.3-alpha.4` whenever enabled IDs are absent from `@earendil-works/pi-ai`
    static catalog) and enabled models span multiple Copilot protocols (such as
    `gemini-4-neon` on `openai-completions` alongside `openai-responses` models),
    `installNativeCopilotProtocolDispatch` dispatches only the mismatched-protocol
@@ -102,7 +101,7 @@ Neither metadata nor this source comparison proves live supplier support.
    retry through another provider, or claim supplier-side support from a
    synthetic response.
 7. **Current SDK compatibility.** Pin and test the exact published pi-ai
-   version used by this candidate (`1.3.0` in `package.json`). Do not assume a
+   version used by this candidate (`1.8.0` in `package.json`). Do not assume a
    model catalog entry overrides authenticated account endpoint/capability
    evidence.
 8. **Copilot account quota.** Preserve account quota and its presentation,

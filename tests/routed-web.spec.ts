@@ -4,7 +4,7 @@ import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { applyWebSearchTool } from '@deepseek-ai/dsh-tool-web'
@@ -47,7 +47,7 @@ async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?
   const toolFiber = ctx.plugin(ToolRuntime)
   cleanup.push(toolFiber.dispose)
   await toolFiber
-  const executorFiber = ctx.plugin(NativeToolExecutor)
+  const executorFiber = ctx.plugin(NativeToolRegistryPlugin)
   cleanup.push(executorFiber.dispose)
   await executorFiber
   const isolated = ctx.isolate('web', Symbol('original-web'))

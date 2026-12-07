@@ -122,20 +122,20 @@ test('pins rc.3 source and framework artifacts without widening other compatibil
 }))
 
 test('requires the current candidate pi-ai and framework versions without substituting them', async () => withSource(async ({ root, target, manifest }) => {
-  const release = '0.2.2-rc.5'
+  const release = '0.2.3-alpha.4'
   assert.deepEqual(CANDIDATE_CORE_RELEASES[release], {
-    commit: '9c2670d3bce5275e0d1610272958121af87787bb', piAi: '1.3.0',
-    cordis: '4.1.0', loader: '1.1.0', schemastery: '3.19.0', zod: '4.6.6',
+    commit: 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8', piAi: '1.8.0',
+    cordis: '4.2.0-alpha.3', loader: '1.2.0-alpha.3', schemastery: '3.20.0-alpha.3', zod: '4.6.6',
   })
-  await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact own pi-ai 1\.3\.0/)
-  manifest.dependencies['@earendil-works/pi-ai'] = '1.3.0'
+  await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact own pi-ai 1\.8\.0/)
+  manifest.dependencies['@earendil-works/pi-ai'] = '1.8.0'
   await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
   const report = await preparePublishedCoreFixture({ root, target, release, candidate: true })
   const output = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'))
   assert.equal(report.commit, CANDIDATE_CORE_RELEASES[release].commit)
-  assert.equal(output.dependencies['@earendil-works/pi-ai'], '1.3.0')
+  assert.equal(output.dependencies['@earendil-works/pi-ai'], '1.8.0')
   assert.equal(output.dependencies.zod, '4.6.6')
-  assert.equal(output.devDependencies['@deepseek-ai/cordis-plugin-loader'], '1.1.0')
+  assert.equal(output.devDependencies['@deepseek-ai/cordis-plugin-loader'], '1.2.0-alpha.3')
   await installedFixture(target, release)
   const inspected = await inspectPublishedCoreFixture({ root: target, release, candidate: true })
   assert.equal(inspected.classIdentity, true)

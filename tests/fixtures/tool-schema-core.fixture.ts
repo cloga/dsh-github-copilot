@@ -7,8 +7,9 @@ import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import Tools, { defineTool } from '@deepseek-ai/dsh-tools'
+import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { afterEach, expect, it, vi } from 'vitest'
 import previewPlugin from '../../src/preview-route.ts'
 import {
@@ -43,7 +44,7 @@ function response(tool: boolean) {
 
 it('preserves frozen native requests and conditional tool execution while adapting managed wire schemas', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const ctx = new Context()
   contexts.push(ctx)
   const wire: Array<{ tools?: Array<{ name: string; parameters: { properties?: Record<string, unknown> } }> }> = []
@@ -99,12 +100,17 @@ it('preserves frozen native requests and conditional tool execution while adapti
     output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
     execute: async () => 'ok',
   }))
-  const condition = vi.fn(({ modelSelection }: { modelSelection: { provider: string } }) => modelSelection.provider === PREVIEW)
-  ctx.tools.register(defineTool({
+  const conditionalRegistry = new AgentToolRegistry()
+  conditionalRegistry.register(defineTool({
     name: 'conditional_echo', description: 'Conditional synthetic tool.', parameters,
     output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
     execute,
-  }), { when: condition })
+  }))
+  ctx.tools.include(conditionalRegistry)
+  const condition = vi.fn((provider: string | undefined) => provider === PREVIEW)
+  ctx.on('agent/created', ({ agent }) => {
+    conditionalRegistry.set(agent, condition(agent.model.current()?.provider) ? ['conditional_echo'] : [])
+  })
   const observed: GenerateOptions[] = []
   ctx.on('llm/stream', (options, next) => {
     expect(Object.isFrozen(options)).toBe(true)

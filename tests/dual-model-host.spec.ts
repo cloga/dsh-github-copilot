@@ -6,9 +6,9 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent as CoreAgent } from '@deepseek-ai/dsh-agent'
 import { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { NativeToolExecutor } from '@deepseek-ai/dsh-tool-executor-native'
-import { PtcExecutor } from '@deepseek-ai/dsh-tool-executor-ptc'
-import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
+import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
+import { RUN_CODE_NAME, ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GitHubCopilotDualModel, { DUAL_MODEL_NAMESPACE, DUAL_MODEL_EXECUTE_TOOL, DUAL_MODEL_POLICY_EVENT, DUAL_MODEL_PROJECTION, dualModelProjection, dualModelSessionId } from '../src/dual-model-host.ts'
@@ -31,8 +31,8 @@ async function fixture(execution: 'native' | 'ptc' = 'native') {
   const ctx = new Context(); contexts.push(ctx)
   const systemPrompt = new SystemPrompt(ctx, {})
   const tools = new ToolRuntime(ctx)
-  const defaultExecutor = execution === 'native' ? new NativeToolExecutor(ctx) : new PtcExecutor(ctx)
-  tools.setExecutor(defaultExecutor)
+  const defaultExecutor = execution === 'native' ? new NativeToolRegistry() : new PtcToolRegistry(ctx, { name: RUN_CODE_NAME })
+  tools.setRoot(defaultExecutor)
   const projections = new SessionProjectionRegistry(ctx)
   const presetKey = {}, presetScope = createScope(ctx, presetKey)
   for (const name of names) presetScope.ctx.get('tools')!.register(defineTool({ name, description: name, parameters: {},
@@ -277,7 +277,7 @@ describe('optional dedicated planner/executor Host', () => {
     const f = await fixture(); const { sessionId } = await f.seedExisting(), parent = f.agentsMap.get(sessionId)!
     await f.fiber.dispose()
     expect(f.tools.get(DUAL_MODEL_EXECUTE_TOOL, parent)).toBeUndefined()
-    expect(f.tools.schemas(await f.presets.standingKeyFor()).map(tool => tool.name)).toContain('write')
+    expect(f.tools.getAll(await f.presets.standingKeyFor()).map(tool => tool.name)).toContain('write')
     expect(parent.cancel).toHaveBeenCalled()
   })
   it('checks effective request routes and refuses picker changes rather than silently overriding them', async () => {

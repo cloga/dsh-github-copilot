@@ -1,10 +1,10 @@
 # Native Auto reviewer sampling compatibility
 
-## Canonical native route (DSH 0.2.2-rc.5)
+## Canonical native route (DSH 0.2.3-alpha.4)
 
 The same reviewer-only policy also covers `github-copilot` when the public
 Loader root, native adapter package callback, configurable-provider directory,
-settings revision and the adapter-owned public pi-ai 1.3.0 catalog prove a
+settings revision and the adapter-owned public pi-ai 1.8.0 catalog prove a
 native Responses route. The adapter and plugin may resolve separate pi-ai copies;
 protocol facts come from the adapter's copy, not an assumed equivalent plugin
 catalog. Missing exports or incomplete metadata leave the enhancement
@@ -94,7 +94,7 @@ Unqualified canonical Copilot, other providers/protocols, aliases, descendants,
 impostor callbacks and unresolved identity remain native. Unqualified reviewer
 identity reports bounded fixed-code Host diagnostics, not a broad omission
 fallback. Missing optional reviewer packages do not prevent ordinary startup.
-The `0.2.2-rc.5` candidate remains subject to its exact-source and
+The `0.2.3-alpha.4` candidate remains subject to its exact-source and
 published-artifact qualification; future versions also require qualification.
 
 The independent legacy `responsesOmitTemperature` setting remains default false.

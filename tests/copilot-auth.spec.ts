@@ -285,6 +285,7 @@ describe('GitHub Copilot credential adapter', () => {
         expires: 123456789,
         enterpriseUrl: undefined,
         availableModelIds: ['gpt-5.4', 'gpt-5-mini', 'gpt-5.4'],
+        availableClassifierModelIds: ['gpt-6-luna-decisions', 'gpt-6-luna-decisions'],
         bigintExtension: 1n,
         functionExtension() {},
         symbolExtension: Symbol('extension'),
@@ -306,6 +307,7 @@ describe('GitHub Copilot credential adapter', () => {
       access: 'opaque-copilot-token',
       expires: 123456789,
       availableModelIds: ['gpt-5.4', 'gpt-5-mini'],
+      availableClassifierModelIds: ['gpt-6-luna-decisions'],
     })
     expect(harness.current()).toEqual({
       kind: 'grant',
@@ -315,6 +317,7 @@ describe('GitHub Copilot credential adapter', () => {
         access: 'opaque-copilot-token',
         expires: 123456789,
         availableModelIds: ['gpt-5.4', 'gpt-5-mini'],
+        availableClassifierModelIds: ['gpt-6-luna-decisions'],
       },
     })
     expect(Object.getPrototypeOf(harness.current()?.payload)).toBe(Object.prototype)

@@ -187,6 +187,12 @@ assert(
       packageCount: 336,
       scope: 'signed-installer-advertised-peer-ownership-only-not-loaded-plugin',
     },
+    {
+      id: 'desktop-0.2.3-alpha.4-signed-nightly-installer',
+      sourceSha256: 'cd5f2ad6080a0b7c0334b3fc74f94911ac8b2b4b87971c36ba859eea50c86ad6',
+      packageCount: 381,
+      scope: 'signed-installer-advertised-peer-ownership-only-not-loaded-plugin',
+    },
   ]),
   'Desktop shared-package contract evidence differs',
 )
@@ -205,20 +211,20 @@ assert(
 
 const peerRange = manifest.supportedBaselines?.dsh?.peerRange
 assert(
-  peerRange === '0.2.2-rc.5',
+  peerRange === '0.2.3-alpha.4',
   'DSH peer range must admit only the exact current official target',
 )
 assert(packageJson.engines?.dsh === peerRange, 'top-level engines.dsh must declare the same host compatibility range')
 const dshBaselines = manifest.supportedBaselines?.dsh?.baselines ?? []
-assert(dshBaselines.length === 16, 'all sixteen DSH pins must remain as qualification evidence')
-assert(new Set(dshBaselines.map(entry => entry.release)).size === 16, 'DSH baseline releases must be unique')
+assert(dshBaselines.length === 17, 'all seventeen DSH pins must remain as qualification evidence')
+assert(new Set(dshBaselines.map(entry => entry.release)).size === 17, 'DSH baseline releases must be unique')
 const currentDsh = manifest.supportedBaselines.dsh
-assert(JSON.stringify(currentDsh.admittedReleases) === JSON.stringify(['0.2.2-rc.5']),
+assert(JSON.stringify(currentDsh.admittedReleases) === JSON.stringify(['0.2.3-alpha.4']),
   'only the exact current DSH release may be admitted')
-assert(currentDsh.release === '0.2.2-rc.5'
-  && currentDsh.tag === 'dsh-v0.2.2-rc.5'
-  && currentDsh.commit === '9c2670d3bce5275e0d1610272958121af87787bb',
-  'current Core target must be the exact official 0.2.2-rc.5 tag')
+assert(currentDsh.release === '0.2.3-alpha.4'
+  && currentDsh.tag === 'dsh-v0.2.3-alpha.4'
+  && currentDsh.commit === 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8',
+  'current Core target must be the exact official 0.2.3-alpha.4 tag')
 assert(
   dshBaselines.some(entry => entry.release === '0.1.1-rc.2'
     && entry.commit === 'a772dbbde82780bff2b9394427e9f0a24cafa1d5'
@@ -293,7 +299,7 @@ for (const dependency of manifest.supportedBaselines?.dsh?.packages ?? []) {
   )
 }
 
-assert(manifest.supportedBaselines.dsh.developmentRelease === '0.2.2-rc.5', 'development must use the current official API baseline')
+assert(manifest.supportedBaselines.dsh.developmentRelease === '0.2.3-alpha.4', 'development must use the current official API baseline')
 const declaredPackages = [...manifest.supportedBaselines.dsh.packages].sort()
 const actualDshPeers = Object.keys(packageJson.peerDependencies).filter(name => name.startsWith('@deepseek-ai/dsh-')).sort()
 assert(JSON.stringify(declaredPackages) === JSON.stringify(actualDshPeers), 'Core peer package inventory differs')
@@ -301,9 +307,9 @@ for (const [name, version] of Object.entries(packageJson.devDependencies)) {
   if (name.startsWith('@deepseek-ai/dsh-')) assert(version === manifest.supportedBaselines.dsh.developmentRelease, `${name} must use the exact development Core version`)
 }
 assert(packageJson.dependencies?.['@deepseek-ai/dsh-authorization'] === undefined
-  && packageJson.devDependencies['@deepseek-ai/dsh-authorization'] === '0.2.2-rc.5',
+  && packageJson.devDependencies['@deepseek-ai/dsh-authorization'] === '0.2.3-alpha.4',
   'authorization must use the Host peer at runtime and the current official development baseline')
-assert(manifest.supportedBaselines.piAi === '1.3.0', 'managed provider evidence targets exact pi-ai 1.3.0')
+assert(manifest.supportedBaselines.piAi === '1.8.0', 'managed provider evidence targets exact pi-ai 1.8.0')
 const oldCore = dshBaselines.find(entry => entry.release === '0.1.1-rc.2')
 assert(oldCore.evidenceScope === 'historical-regression-only' && oldCore.managedProviderValidation === 'not-verified', 'historical rc.2 must not claim new managed-provider validation')
 const devCore = dshBaselines.find(entry => entry.release === '0.1.2-rc.1')
@@ -621,7 +627,7 @@ assert(candidateCore?.tag === currentDsh.tag && candidateCore.commit === current
   && candidateCore.evidenceScope === 'unchanged-tagged-source-target'
   && candidateCore.standaloneNpmArtifacts === 'not-tested'
   && candidateCore.managedProviderValidation === 'not-verified',
-  '0.2.2-rc.5 must not claim unrun runtime or artifact qualification')
+  '0.2.3-alpha.4 must not claim unrun runtime or artifact qualification')
 for (const path of candidateCore.runtimeTests) await access(resolve(root, path))
 for (const path of ['tests/native-web-composition.spec.ts', 'tests/native-copilot-search.spec.ts', 'tests/dual-model-host.spec.ts', 'tests/fixtures/native-model-sync-core.fixture.ts', 'tests/fixtures/auto-review-copilot-core.fixture.ts',
   'tests/fixtures/alpha4-contracts-core.fixture.ts']) {
@@ -711,7 +717,7 @@ for (const path of [
 const workflow = (await read('.github/workflows/ci.yml')).replaceAll('\r\n', '\n')
 assertTaggedRuntimeClosure(workflow)
 assertTaggedRuntimeClosure(releaseWorkflow)
-assert(workflow.includes('commit: 9c2670d3bce5275e0d1610272958121af87787bb')
+assert(workflow.includes('commit: da0d9842537f4ce472691d53ad9467eaa5a0b0a8')
   && workflow.includes('ref: ${{ matrix.commit }}')
   && !workflow.includes('matrix.dsh.'), 'CI must gate the exact current DSH source, not historical pins')
 const publishedAdapterJob = workflow.split('\n  published-adapter:\n')[1]?.split('\n  release-ready:\n')[0] ?? ''
@@ -719,11 +725,11 @@ for (const file of ['tests/copilot-stream-liveness.spec.ts', 'tests/copilot-stre
   assert(publishedAdapterJob.includes(file) && (await read('scripts/verify-tagged-core.mjs')).includes(file),
     `managed liveness regression must run against published and tagged adapters: ${file}`)
 }
-assert(publishedAdapterJob.includes('--release 0.2.2-rc.5')
+assert(publishedAdapterJob.includes('--release 0.2.3-alpha.4')
   && publishedAdapterJob.includes('--candidate true')
-  && publishedAdapterJob.includes('DSH_PUBLISHED_CORE_RELEASE: 0.2.2-rc.5')
+  && publishedAdapterJob.includes('DSH_PUBLISHED_CORE_RELEASE: 0.2.3-alpha.4')
   && publishedAdapterJob.includes('vitest.candidate-published.config.ts')
-  && !publishedAdapterJob.includes('matrix.release'), 'published-artifact CI must target only exact DSH 0.2.2-rc.5')
+  && !publishedAdapterJob.includes('matrix.release'), 'published-artifact CI must target only exact DSH 0.2.3-alpha.4')
 const subagentClosure = "pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-subagent...'"
 for (const [path, source] of [['CI', workflow], ['Release', releaseWorkflow]]) {
   assert(source.includes(subagentClosure), `${path} must install the alpha2 native child-descriptor closure`)
@@ -731,7 +737,7 @@ for (const [path, source] of [['CI', workflow], ['Release', releaseWorkflow]]) {
 assert(workflow.includes(`working-directory: dsh-upstream\n        run: ${subagentClosure}`),
   'CI must install the native child-descriptor closure in its exact pinned Core checkout')
 for (const command of [
-  '9c2670d3bce5275e0d1610272958121af87787bb',
+  'da0d9842537f4ce472691d53ad9467eaa5a0b0a8',
   'pnpm install --frozen-lockfile',
   "pnpm install --frozen-lockfile --filter '@deepseek-ai/dsh-llm-pi-ai...'",
   'node scripts/verify-tagged-core.mjs prepare',
@@ -749,8 +755,8 @@ for (const marker of [
   "github.event_name == 'push' && github.ref == 'refs/heads/main'",
   'fetch-depth: 0',
   'scripts/release-policy.mjs --plan',
-  '9c2670d3bce5275e0d1610272958121af87787bb',
-  '--release 0.2.2-rc.5',
+  'da0d9842537f4ce472691d53ad9467eaa5a0b0a8',
+  '--release 0.2.3-alpha.4',
   'node scripts/verify-tagged-core.mjs prepare',
   'node node_modules/vitest/vitest.mjs run --config',
   'pnpm verify:upstream -- dsh-upstream',

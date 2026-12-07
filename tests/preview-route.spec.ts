@@ -524,7 +524,7 @@ describe('account-local managed runtimes', () => {
     await harness.adapter.prepareCall(PREVIEW, 'account-a-model', harness.bind('canonical'))
     await harness.adapter.prepareCall(PREVIEW, 'account-b-model', harness.bind(second))
     const fetch = vi.spyOn(globalThis, 'fetch')
-    const expected = { width: 2048, height: 2048, maxBytes: 1_048_576 }
+    const expected = { width: 2048, height: 2048, maxImageBytes: 786_432, imageTargetBytes: 786_432 }
     expect(project(a, 'account-a-model')).toEqual(expected)
     expect(() => project(a, AUTO)).toThrow('COPILOT_AUTO_RETIRED')
     expect(() => project(a, 'account-b-model')).toThrow('COPILOT_IMAGE_TARGET_MODEL_UNAVAILABLE')
@@ -2803,7 +2803,7 @@ describe('plugin-owned account Copilot route', () => {
       content: [{ type: 'image', attachment }], source: { kind: 'user' },
     })
     const first = await call(harness.ctx, { messages: [original] })
-    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5'].includes(coreRelease)) {
+    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(coreRelease)) {
       expect(first.assembler.finish).toEqual({ kind: 'stop' })
       return
     }

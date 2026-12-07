@@ -18,6 +18,7 @@ import type {} from './preview-route.ts'
 
 const GITHUB_COPILOT_SETTINGS_NAMESPACE = 'github-copilot'
 const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM = 10
+const DEFAULT_REQUEST_IMAGE_BUDGET_COUNT = 20
 const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET = 4_194_304
 const DEFAULT_REQUEST_IMAGE_MAX_BYTES = 1_048_576
 
@@ -29,6 +30,7 @@ export interface ResolvedCopilotImageBudget {
   readonly maxRequestImageBytes: number
   readonly maxRequestImages: number
   readonly imageOffloadCountQuantum: number
+  readonly requestImageBudgetCount: number
   readonly requestImagePixelBudget: number
   readonly requestImageMaxBytes: number
 }
@@ -191,6 +193,9 @@ export function resolveCopilotImageBudget(
     ? Math.min(explicitQuantum, maxRequestImages)
     : Math.min(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM, maxRequestImages)
 
+  const requestImageBudgetCount = positiveInt(llmEffective?.requestImageBudgetCount)
+    ?? positiveInt(llmUser?.requestImageBudgetCount)
+    ?? DEFAULT_REQUEST_IMAGE_BUDGET_COUNT
   const requestImagePixelBudget = positiveInt(llmEffective?.requestImagePixelBudget)
     ?? positiveInt(llmUser?.requestImagePixelBudget)
     ?? DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET
@@ -202,6 +207,7 @@ export function resolveCopilotImageBudget(
     maxRequestImageBytes,
     maxRequestImages,
     imageOffloadCountQuantum,
+    requestImageBudgetCount,
     requestImagePixelBudget,
     requestImageMaxBytes,
   })
@@ -365,7 +371,8 @@ export function installNativeCopilotPayloadGuard(
               const prepared = await Promise.all(uniqueRefs.map(ref => {
                 const target: ImageRequestTarget = {
                   ...computeRequestImageDimensions(ref.width, ref.height, budget.requestImagePixelBudget),
-                  maxBytes: budget.requestImageMaxBytes,
+                  maxImageBytes: budget.requestImageMaxBytes,
+                  imageTargetBytes: budget.requestImageMaxBytes,
                 }
                 return attachments.readImageRequest(ref, target, options.signal)
               }))

@@ -151,7 +151,7 @@ function provideSettings(ctx: Context, entries: readonly {
 }
 
 function mockAttachments(bytesByRef?: (ref: ImageAttachmentRef) => number) {
-  const readImageRequest = vi.fn(async (ref: ImageAttachmentRef, target: { width: number; height: number; maxBytes: number }): Promise<RequestImageAttachment> => {
+  const readImageRequest = vi.fn(async (ref: ImageAttachmentRef, target: { width: number; height: number; maxImageBytes: number; imageTargetBytes: number }): Promise<RequestImageAttachment> => {
     const bytes = bytesByRef ? bytesByRef(ref) : ref.bytes
     return {
       variantId: `variant:${ref.attachmentId}` as RequestImageAttachment['variantId'],
@@ -223,6 +223,7 @@ describe('resolveCopilotImageBudget', () => {
         maxRequestImageBytes: 6_291_456,
         maxRequestImages: 12,
         imageOffloadCountQuantum: 10,
+        requestImageBudgetCount: 20,
         requestImagePixelBudget: 4_194_304,
         requestImageMaxBytes: 1_048_576,
       })
@@ -265,6 +266,7 @@ describe('resolveCopilotImageBudget', () => {
         maxRequestImageBytes: 12_000_000,
         maxRequestImages: 20,
         imageOffloadCountQuantum: 20,
+        requestImageBudgetCount: 20,
         requestImagePixelBudget: 2_000_000,
         requestImageMaxBytes: 512_000,
       })
@@ -289,6 +291,7 @@ describe('resolveCopilotImageBudget', () => {
         maxRequestImageBytes: 4_000_000,
         maxRequestImages: 6,
         imageOffloadCountQuantum: 6,
+        requestImageBudgetCount: 20,
         requestImagePixelBudget: 4_194_304,
         requestImageMaxBytes: 1_048_576,
       })
@@ -317,6 +320,7 @@ describe('resolveCopilotImageBudget', () => {
         maxRequestImageBytes: 5_000_000,
         maxRequestImages: 8,
         imageOffloadCountQuantum: 8,
+        requestImageBudgetCount: 20,
         requestImagePixelBudget: 4_194_304,
         requestImageMaxBytes: 1_048_576,
       })

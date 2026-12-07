@@ -94,7 +94,7 @@ async function accountCall(api: AccountModelApi, effort?: string, headers?: Reco
   const { provider } = createAccountProvider([item], guarded, baseURL, classifierReasoningOff)
   const profile: ResolvedPiAiProviderProfile = { provider: PREVIEW, displayName: 'Account models', piProvider: provider,
     streamIdleTimeoutMs: 300_000, maxRequestImageBytes: 20_971_520, maxRequestImages: 50, imageOffloadCountQuantum: 10,
-    requestImagePixelBudget: 4_194_304, requestImageMaxBytes: 1_048_576,
+    requestImageBudgetCount: 20, requestImagePixelBudget: 4_194_304, maxImageBytes: 1_048_576,
     retryPolicy: resolveRetryPolicy(undefined, 'fixture'), configuredMaxTokens: new Map(),
     modelErrors: new Map(),
     ...headers === undefined ? {} : { headers },

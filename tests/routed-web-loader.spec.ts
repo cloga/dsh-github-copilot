@@ -18,7 +18,7 @@ const base = [
   { id: 'web', name: '@deepseek-ai/dsh-web', config: { searchProvider: 'existing-search', fetchProvider: 'existing-fetch' } },
   { id: 'system-prompt', name: '@deepseek-ai/dsh-system-prompt' },
   { id: 'tools', name: '@deepseek-ai/dsh-tools' },
-  { id: 'tool-executor-native', name: '@deepseek-ai/dsh-tool-executor-native' },
+  { id: 'tool-registry-native', name: '@deepseek-ai/dsh-tool-registry-native' },
   { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { searchMaxResults: 1, searchMaxQueries: 1, searchTimeoutMs: 7000, fetch: false } },
 ]
 
