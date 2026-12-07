@@ -129,7 +129,7 @@ async function fixture({ mountController = true } = {}) {
 
   // The current Agent owns the exported selection projection; older controllers install theirs.
   // Optional UI/file/skill plugins remain dependency-gated in this isolated ctx.
-  const controller = mountController ? new SessionController(ctx, { nativeOpen: false }, {
+  const controller = mountController ? new SessionController(ctx, {}, {
     canOpenPath: () => false, openPath: forbidden,
   }) : undefined
   const shells: AgentShell[] = []

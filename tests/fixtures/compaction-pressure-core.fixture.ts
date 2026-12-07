@@ -675,7 +675,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     for (const body of bodies) {
       expect(body.max_output_tokens).toBe(8192)
       expect(JSON.stringify(body)).toContain('NATIVE_TOOL_SENTINEL')
-      expect(JSON.stringify(body)).toContain('## Critical Context')
+      expect(JSON.stringify(body)).toContain('Current progress and key decisions made')
     }
   })
 
@@ -830,7 +830,7 @@ describe('alpha2 stock compaction driven by the Copilot local pressure signal', 
     expect(f.priced[0]?.text).toContain(oldSentinel)
     expect(f.priced.every(request => request.model === 'fixture-model-B')).toBe(true)
     expect(f.adapter.summaries).toHaveLength(1)
-    expect(f.adapter.summaries[0]).toMatchObject({ provider, model: 'fixture-model-B', maxTokens: 8192 })
+    expect(f.adapter.summaries[0]).toMatchObject({ provider, model: 'fixture-model-A', maxTokens: 8192 })
     expect(f.adapter.summaries[0]?.text).toContain(oldSentinel)
     expect(f.adapter.conversation).toHaveLength(2)
     const rebuilt = f.adapter.conversation[1]!

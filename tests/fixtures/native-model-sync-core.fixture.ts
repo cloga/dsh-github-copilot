@@ -90,7 +90,7 @@ it('syncs a confirmed snapshot and conditional route API through real native Set
     await writeFile(join(dir, 'cordis.yml'), '[]\n')
     const profile: ProfileContext = {
       name: 'synthetic', startedBundles: ['synthetic-bundle'], dir, patchPath: join(dir, 'cordis.patch.yml'),
-      installAnchor: join(home, 'package.json'), cwd: home, home, overlays: [], telemetryDisabledEnv: undefined,
+      installAnchor: join(home, 'package.json'), cwd: home, home, overlayPaths: [], telemetryDisabledEnv: undefined,
     }
     const accountModels = [
       { ...model(synced), maxInputTokens: 64_000 },

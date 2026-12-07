@@ -129,7 +129,7 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
     await ctx.plugin(Spawn, { providerName: 'spawn' })
     await ctx.plugin(ToolSubagent, { provider: 'spawn', modelSelection: true, modelDiscovery: true })
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels: [{ provider, model: model.id }] })
-    const controller = new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false })
+    const controller = new SessionController(ctx, {}, { canOpenPath: () => false })
     const catalog = await controller.modelCatalog()
     expect(catalog.groups.find(group => group.id === provider)?.models.map(entry => entry.id)).toContain(model.id)
     const { agent: parent } = await ctx.agents.create({

@@ -184,7 +184,7 @@ it('routes native Copilot children across a confirmed account switch', async () 
     const allowedModels = [...MODELS, NEW_MODEL, MISSING].map(model => ({ provider: NATIVE, model }))
     await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels })
 
-    const controller = new SessionController(ctx, { nativeOpen: false }, { canOpenPath: () => false })
+    const controller = new SessionController(ctx, {}, { canOpenPath: () => false })
     const catalog = await controller.modelCatalog()
     expect(catalog.groups.some(group => group.id === PREVIEW)).toBe(false)
     const models = catalog.groups.find(group => group.id === NATIVE)?.models

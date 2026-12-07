@@ -103,7 +103,7 @@ describe('built usage Client under the pinned Core selector and Slot error bound
     let disposeClient: (() => Promise<void>) | undefined
     let disposeOptional: (() => Promise<void>) | undefined
     try {
-      ctx.provide('modules', {})
+      ctx.provide('modules', { subscribeModules: () => () => {}, activeRecords: () => [], resolveAsset: () => undefined })
       await ctx.plugin({ inject: UiRenderer.inject, apply: UiRenderer.apply })
       await ctx.plugin({ apply(context) {
         new RemoteRoot(context); new AccountNamespace(context); new UsageRemote(context)
