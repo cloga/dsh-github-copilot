@@ -146,16 +146,22 @@ export function resolveHostPiAiSubpathUrl(
 }
 
 function findPiAiFromPeerManifest(peerManifestUrl: string): string | undefined {
-  try {
-    const realPeerManifest = normalizeManifestPath(fileURLToPath(peerManifestUrl))
-    const fromPhysical = findPackageJSON(HOST_PI_AI_PACKAGE, pathToFileURL(realPeerManifest).href)
-    if (fromPhysical !== undefined) return fromPhysical
-    const searchPaths = createRequire(realPeerManifest).resolve.paths(HOST_PI_AI_PACKAGE) ?? []
-    for (const searchPath of searchPaths) {
-      const candidate = join(searchPath, HOST_PI_AI_PACKAGE, 'package.json')
-      if (existsSync(candidate)) return candidate
-    }
-  } catch { /* fall through to direct peer URL resolution */ }
+  let realPeerManifest: string | undefined
+  try { realPeerManifest = normalizeManifestPath(fileURLToPath(peerManifestUrl)) }
+  catch { realPeerManifest = undefined }
+  if (realPeerManifest !== undefined) {
+    try {
+      const fromPhysical = findPackageJSON(HOST_PI_AI_PACKAGE, pathToFileURL(realPeerManifest).href)
+      if (fromPhysical !== undefined) return fromPhysical
+    } catch { /* fall through to createRequire lookup */ }
+    try {
+      const searchPaths = createRequire(realPeerManifest).resolve.paths(HOST_PI_AI_PACKAGE) ?? []
+      for (const searchPath of searchPaths) {
+        const candidate = join(searchPath, HOST_PI_AI_PACKAGE, 'package.json')
+        if (existsSync(candidate)) return candidate
+      }
+    } catch { /* fall through to direct peer URL resolution */ }
+  }
   try {
     return findPackageJSON(HOST_PI_AI_PACKAGE, peerManifestUrl)
   } catch {
