@@ -1,6 +1,6 @@
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire, findPackageJSON } from 'node:module'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type * as PiAiRoot from '@earendil-works/pi-ai'
 import type * as PiAiCopilot from '@earendil-works/pi-ai/providers/github-copilot'
@@ -150,6 +150,11 @@ function findPiAiFromPeerManifest(peerManifestUrl: string): string | undefined {
     const realPeerManifest = normalizeManifestPath(fileURLToPath(peerManifestUrl))
     const fromPhysical = findPackageJSON(HOST_PI_AI_PACKAGE, pathToFileURL(realPeerManifest).href)
     if (fromPhysical !== undefined) return fromPhysical
+    const searchPaths = createRequire(realPeerManifest).resolve.paths(HOST_PI_AI_PACKAGE) ?? []
+    for (const searchPath of searchPaths) {
+      const candidate = join(searchPath, HOST_PI_AI_PACKAGE, 'package.json')
+      if (existsSync(candidate)) return candidate
+    }
   } catch { /* fall through to direct peer URL resolution */ }
   try {
     return findPackageJSON(HOST_PI_AI_PACKAGE, peerManifestUrl)
@@ -314,6 +319,9 @@ async function initializeHostPiAi(): Promise<HostPiAiModules> {
 const loaded = await initializeHostPiAi()
 
 export function getHostPiAiManifestPath(): string | undefined {
+  if (process.env.VITEST === 'true') {
+    return resolveVitestManifestPath()
+  }
   return loaded.manifestPath
 }
 
