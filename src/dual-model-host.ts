@@ -181,7 +181,7 @@ export default class GitHubCopilotDualModel extends TypertRemoteService {
       if (!installed) fail('DUAL_MODEL_UNSUPPORTED')
       const result = await next(), { policy, role } = installed
       const sectionName = 'github-copilot:dual-model-role'
-      return { ...result, sections: result.sections.some(section => section.name === sectionName) ? result.sections : [...result.sections, { name: sectionName, text: roleText(policy, role) }],
+      return { ...result, sections: result.sections.some(section => section.name === sectionName) ? result.sections : [...result.sections, { name: sectionName, order: 1000, text: roleText(policy, role) }],
         variables: { ...result.variables, provider: PROVIDER, model: role === 'planner' ? policy.plannerModel : policy.executorModel } }
     }, { prepend: true })
     // Sync on rc.2 and valid as a synchronous listener in newer serial dispatch.
