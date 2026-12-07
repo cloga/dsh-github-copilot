@@ -44,6 +44,13 @@ export default defineConfig([
     fixedExtension: false,
     dts: false,
     clean: false,
+    define: {
+      'process.env.VITEST': 'undefined',
+    },
+    deps: {
+      alwaysBundle: [/^zod(?:\/|$)/u, /^undici(?:\/|$)/u],
+      neverBundle: [/^@earendil-works\/pi-ai(?:\/|$)/u],
+    },
   },
   clientBundle('dsh-github-copilot', 'lib/types/client.js'),
   {
@@ -55,5 +62,8 @@ export default defineConfig([
     fixedExtension: false,
     dts: false,
     clean: false,
+    deps: {
+      alwaysBundle: [/^zod(?:\/|$)/u],
+    },
   },
 ])

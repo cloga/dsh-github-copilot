@@ -1,11 +1,15 @@
-import { hasApi, lazyStream } from '@earendil-works/pi-ai'
 import type { Api, Model, OAuthAuth, StreamOptions, ThinkingLevelMap, TranscriptContext } from '@earendil-works/pi-ai'
 import type { AccountModelApi, AccountModelDescriptor } from './account-model-catalog.ts'
 import { classifierReasoningOffSupported } from './auto-task-classifier.ts'
 import { coreProviderView } from './pi-provider-bridge.ts'
 import type { CoreCompatibleProvider, SimpleNativeProvider } from './pi-provider-bridge.ts'
-import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
-import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from '@earendil-works/pi-ai/api/github-copilot-headers'
+import {
+  buildCopilotDynamicHeaders,
+  githubCopilotProvider,
+  hasApi,
+  hasCopilotVisionInput,
+  lazyStream,
+} from './host-pi-ai.ts'
 import { GITHUB_COPILOT_PREVIEW_PROVIDER_ID } from './copilot-identity.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import type { GitHubCopilotOAuthCredential } from './copilot-grant.ts'

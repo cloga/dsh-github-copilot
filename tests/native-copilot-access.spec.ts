@@ -45,7 +45,6 @@ async function independentCatalogFixture() {
     manifestPath: join(directory, 'adapter', 'package.json') }
   const nativePi = { name: '@earendil-works/pi-ai', version: '1.8.0', manifestPath: nativeManifest,
     manifest: { exports: { './providers/*': { import: './dist/providers/*.js' } } } }
-  const localPi = { ...nativePi, manifestPath: join(directory, 'plugin', 'package.json') }
   const fiber: { uid: number | null; runtime: { callback: typeof NativeAdapter.apply } } = {
     uid: 1, runtime: { callback: NativeAdapter.apply },
   }
@@ -67,10 +66,10 @@ async function independentCatalogFixture() {
   ctx.provide('loader', { entries: () => state.entryActive ? [entry] : [] })
   ctx.provide('pluginPackages', {
     packageOf: (name: string, importer: string) => name === adapter.name ? adapter
-      : name === nativePi.name ? importer === pathToFileURL(adapter.manifestPath).href ? nativePi : localPi
+      : name === nativePi.name && importer === pathToFileURL(adapter.manifestPath).href ? nativePi
         : undefined,
   })
-  return { ctx, model, adapter, nativePi, localPi, fiber, state, catalogPath }
+  return { ctx, model, adapter, nativePi, nativeManifest, fiber, state, catalogPath }
 }
 
 describe('native Copilot protocol qualification', () => {
@@ -175,27 +174,35 @@ describe('native Copilot protocol qualification', () => {
     }
   })
 
-  it('uses the adapter-owned catalog when native and plugin pi-ai copies have different paths', async () => {
+  it('qualifies the adapter-owned catalog without a duplicate plugin pi-ai copy when host manifest paths match', async () => {
     const fixture = await independentCatalogFixture()
     const reasons: string[] = []
-    const route = await captureNativeCopilot(fixture.ctx, code => reasons.push(code))
+    const route = await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)
     expect(reasons).toEqual([])
     expect(route?.models.get(fixture.model.id)?.api).toBe('openai-completions')
   })
 
+  it('rejects a native pi-ai copy whose manifest path differs from the plugin resolved host pi-ai', async () => {
+    const fixture = await independentCatalogFixture()
+    const reasons: string[] = []
+    const otherManifest = join(dirname(fixture.nativeManifest), 'other', 'package.json')
+    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), otherManifest)).toBeUndefined()
+    expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
+  })
+
   it('revokes an rc.5 native route when the adapter package version changes', async () => {
     const fixture = await independentCatalogFixture()
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route).toBeDefined()
     fixture.adapter.version = '0.2.2-rc.3'
     expect(() => route!.assertCurrent()).toThrow('COPILOT_NATIVE_ROUTE_CHANGED')
-    await expect(captureNativeCopilot(fixture.ctx)).resolves.toBeUndefined()
+    await expect(captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)).resolves.toBeUndefined()
   })
 
   it('exposes the proven unfiltered adapter catalog independently of the configured model list', async () => {
     const fixture = await independentCatalogFixture()
     fixture.state.profile = { models: [{ id: 'existing-custom-model' }] }
-    const snapshot = await captureNativeCopilotCatalog(fixture.ctx)
+    const snapshot = await captureNativeCopilotCatalog(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(snapshot?.catalog.get(fixture.model.id)?.api).toBe('openai-completions')
     expect(snapshot?.configuredModels?.size).toBe(0)
     fixture.state.revision += 1
@@ -209,7 +216,7 @@ describe('native Copilot protocol qualification', () => {
   ])('qualifies the explicitly configured model ID only for account attribution', async configured => {
     const fixture = await independentCatalogFixture()
     fixture.state.profile = normalizedProfile({ api: 'openai-responses', models: [configured] })
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route?.models.has(configured.id)).toBe(false)
     expect(route?.accountModelIds?.has(configured.id)).toBe(true)
     expect(route?.accountModelIds?.has('unconfigured-model')).toBe(false)
@@ -219,7 +226,7 @@ describe('native Copilot protocol qualification', () => {
 
   it('uses the proven catalog for account attribution when no model list is configured', async () => {
     const fixture = await independentCatalogFixture()
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route?.accountModelIds?.has(fixture.model.id)).toBe(true)
     expect(route?.accountModelIds?.has('unconfigured-model')).toBe(false)
   })
@@ -232,14 +239,14 @@ describe('native Copilot protocol qualification', () => {
   ])('does not qualify malformed configured model IDs for account attribution', async ({ models }) => {
     const fixture = await independentCatalogFixture()
     fixture.state.profile = { models }
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route?.accountModelIds).toBeUndefined()
   })
 
   it('does not qualify malformed native model overrides for account attribution', async () => {
     const fixture = await independentCatalogFixture()
     fixture.state.profile = { models: [{ id: 'configured-native-model' }], modelOverrides: [] }
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route?.accountModelIds).toBeUndefined()
   })
 
@@ -252,24 +259,19 @@ describe('native Copilot protocol qualification', () => {
   ])('does not qualify account evidence for custom native transport', async transport => {
     const fixture = await independentCatalogFixture()
     fixture.state.profile = { api: 'openai-responses', models: [{ id: 'configured-native-model' }], ...transport }
-    expect(await captureNativeCopilot(fixture.ctx)).toBeUndefined()
+    expect(await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)).toBeUndefined()
   })
 
   it('rejects unknown pi-ai versions and unresolvable public catalog exports', async () => {
     const fixture = await independentCatalogFixture()
     const reasons: string[] = []
     fixture.nativePi.version = '1.2.0'
-    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
+    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
     expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
     fixture.nativePi.version = '1.8.0'
-    fixture.localPi.version = '1.2.0'
-    reasons.length = 0
-    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
-    expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
-    fixture.localPi.version = '1.8.0'
     fixture.nativePi.manifest.exports['./providers/*'].import = '../../outside/*.js'
     reasons.length = 0
-    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
+    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
     expect(reasons).toContain('COPILOT_NATIVE_CATALOG_UNAVAILABLE')
   })
 
@@ -282,7 +284,7 @@ describe('native Copilot protocol qualification', () => {
         Object.assign(fixture.nativePi.manifest.exports, { './providers/a*': { import: './other/*.js' } })
       }
       const reasons: string[] = []
-      expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
+      expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
       expect(reasons).toContain('COPILOT_NATIVE_CATALOG_UNAVAILABLE')
     })
 
@@ -290,13 +292,13 @@ describe('native Copilot protocol qualification', () => {
     const fixture = await independentCatalogFixture()
     await writeFile(fixture.catalogPath, `export function getBuiltinModels() { return [{ id: ${JSON.stringify(fixture.model.id)} }] }`)
     const reasons: string[] = []
-    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code))).toBeUndefined()
+    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
     expect(reasons).toContain('COPILOT_NATIVE_MODELS_UNPROVEN')
   })
 
   it('revokes an independently resolved catalog when configuration or ownership changes', async () => {
     const fixture = await independentCatalogFixture()
-    const route = await captureNativeCopilot(fixture.ctx)
+    const route = await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route).toBeDefined()
     fixture.state.revision += 1
     expect(() => route?.assertCurrent()).toThrow('COPILOT_NATIVE_ROUTE_CHANGED')
@@ -310,7 +312,7 @@ describe('native Copilot protocol qualification', () => {
 
   it('revokes a catalog snapshot when its native Loader entry is removed', async () => {
     const fixture = await independentCatalogFixture()
-    const route = await captureNativeCopilotCatalog(fixture.ctx)
+    const route = await captureNativeCopilotCatalog(fixture.ctx, () => {}, fixture.nativeManifest)
     expect(route).toBeDefined()
     fixture.state.entryActive = false
     expect(() => route?.assertCurrent()).toThrow('COPILOT_NATIVE_ROUTE_CHANGED')

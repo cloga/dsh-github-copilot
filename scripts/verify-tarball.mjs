@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { repositoryRoot } from './agent.mjs'
+import { auditBuiltBundleImports } from './runtime-imports.mjs'
 import { readDesktopSharedPackageContracts, verifyDesktopPackageGraph } from './verify-desktop-package-graph.mjs'
 
 const MAX_BYTES = 32 * 1024 * 1024
@@ -98,8 +99,13 @@ export async function verifyTarball(path, root = repositoryRoot) {
   const desktopSharedGraphs = pkg.name === 'dsh-github-copilot'
     ? verifyDesktopPackageGraph(pkg, await readDesktopSharedPackageContracts())
     : []
+  if (pkg.name === 'dsh-github-copilot'
+    && (Object.keys(pkg.dependencies ?? {}).length > 0 || Object.keys(pkg.optionalDependencies ?? {}).length > 0)) {
+    throw new Error('Published plugin archive must declare zero runtime dependencies')
+  }
   if (baseline.package.version !== pkg.version) throw new Error('Archive baseline version mismatch')
   const required = ['cordis.patch.yml', 'README.md', 'README.zh.md', 'LICENSE', 'deployment-baseline.json',
+    ...(pkg.name === 'dsh-github-copilot' ? ['THIRD_PARTY_NOTICES.md'] : []),
     ...expected.files.filter(path => !path.includes('*') && !path.endsWith('/')),
   ]
   for (const doc of ['README.md', 'README.zh.md']) {
@@ -118,15 +124,24 @@ export async function verifyTarball(path, root = repositoryRoot) {
   for (const name of files.keys()) {
     const relative = name.slice('package/'.length)
     const allowed = ['package.json', ...required.map(path => path.replace(/^\.\//u, ''))].includes(relative)
-      || /^lib\/(?:[A-Za-z0-9_-]+\.js(?:\.map)?|types\/[a-z0-9-]+\.d\.ts)$/u.test(relative)
+      || /^lib\/(?:[A-Za-z0-9._-]+\.js(?:\.map)?|types\/[a-z0-9-]+\.d\.ts)$/u.test(relative)
       || /^docs\/images\/[a-z0-9-]+\.(?:png|gif|webp)$/u.test(relative)
     if (!allowed) throw new Error(`Unexpected file in release archive: ${relative}`)
   }
+  const builtBundles = []
   for (const [name, content] of files) {
     if (name === 'package/package.json') continue
     const relative = name.slice('package/'.length)
     const local = await readFile(resolve(root, relative))
     if (!content.equals(local)) throw new Error(`Archive differs from verified build: ${relative}`)
+    if (relative.startsWith('lib/') && relative.endsWith('.js')) {
+      builtBundles.push([relative, content.toString('utf8')])
+    }
+  }
+  const bundleAudit = auditBuiltBundleImports(builtBundles, pkg)
+  if (bundleAudit.violations.length > 0) {
+    const detail = bundleAudit.violations.map(v => `${v.file}: ${v.specifier}`).join(', ')
+    throw new Error(`Archive built bundle imports undeclared external package(s): ${detail}`)
   }
   for (const doc of ['README.md', 'README.zh.md']) {
     const source = files.get(`package/${doc}`).toString('utf8')

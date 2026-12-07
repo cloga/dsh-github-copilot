@@ -113,5 +113,11 @@ test('archive validation catches missing exports, stale builds and absent README
     data.set('.env', 'synthetic-secret')
     await save()
     await assert.rejects(verifyTarball(archive, root), /Unexpected file/)
+    data.delete('.env')
+    data.set('docs/images/example.png', 'synthetic')
+    data.set('lib/index.js', 'import { z } from "zod";\n')
+    await writeFile(join(root, 'lib/index.js'), 'import { z } from "zod";\n')
+    await save()
+    await assert.rejects(verifyTarball(archive, root), /undeclared external package/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

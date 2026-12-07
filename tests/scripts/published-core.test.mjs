@@ -16,10 +16,10 @@ async function sourceFixture() {
   await mkdir(join(root, 'tests'), { recursive: true })
   const manifest = { name: 'dsh-github-copilot', version: '0.3.1-alpha.2', type: 'module', private: true,
     scripts: { prepare: 'must-not-execute', preinstall: 'must-not-execute', test: 'must-not-execute' },
-    dependencies: { '@earendil-works/pi-ai': '1.1.0', '@deepseek-ai/dsh-authorization': release, zod: '4.4.3' },
     devDependencies: { '@deepseek-ai/dsh-llm': release, '@deepseek-ai/dsh-llm-pi-ai': release,
+      '@deepseek-ai/dsh-authorization': release,
       '@deepseek-ai/cordis': '4.0.5-alpha.2', '@deepseek-ai/cordis-plugin-loader': '1.0.6-alpha.2',
-      '@deepseek-ai/schemastery': '3.18.5-alpha.2', vitest: '^3.2.0' },
+      '@deepseek-ai/schemastery': '3.18.5-alpha.2', '@earendil-works/pi-ai': '1.1.0', zod: '4.4.3', vitest: '^3.2.0' },
     peerDependencies: { '@deepseek-ai/dsh-llm': '0.2.0-rc.2', react: '^18.2.0' },
     optionalDependencies: { '@deepseek-ai/dsh-fs': '0.2.0-rc.2' },
     pnpm: { overrides: { '@earendil-works/pi-ai': 'must-not-inherit' } }, overrides: { anything: 'must-not-inherit' } }
@@ -48,11 +48,13 @@ test('prepares only plugin inputs and exact Core requirements without executing 
   const report = await preparePublishedCoreFixture({ root, target, release })
   const output = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'))
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    if (manifest[section] === undefined) continue
     for (const [name, version] of Object.entries(manifest[section])) {
       assert.equal(output[section][name], name.startsWith('@deepseek-ai/dsh-') ? release : version)
     }
   }
-  assert.equal(output.dependencies['@earendil-works/pi-ai'], '1.1.0')
+  assert.equal(output.dependencies, undefined)
+  assert.equal(output.devDependencies['@earendil-works/pi-ai'], '1.1.0')
   assert.deepEqual(output.scripts, {})
   assert.equal(output.pnpm, undefined)
   assert.equal(output.overrides, undefined)
@@ -87,12 +89,12 @@ test('retains exact alpha.5 dependency qualification after production admission'
   const original = await readFile(join(root, 'package.json'), 'utf8')
   const report = await preparePublishedCoreFixture({ root, target, release, candidate: true })
   const output = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'))
-  assert.equal(output.dependencies['@earendil-works/pi-ai'], '1.1.0')
+  assert.equal(output.devDependencies['@earendil-works/pi-ai'], '1.1.0')
   assert.equal(output.devDependencies['@deepseek-ai/dsh-llm-pi-ai'], release)
   assert.equal(output.peerDependencies['@deepseek-ai/cordis'], '4.0.5-alpha.2')
   assert.equal(output.devDependencies['@deepseek-ai/cordis-plugin-loader'], '1.0.6-alpha.2')
   assert.equal(output.devDependencies['@deepseek-ai/schemastery'], '3.18.5-alpha.2')
-  assert.equal(output.dependencies.zod, '4.4.3')
+  assert.equal(output.devDependencies.zod, '4.4.3')
   assert.equal(report.admission, 'admitted')
   assert.equal(report.commit, CANDIDATE_CORE_RELEASES[release].commit)
   assert.equal(await readFile(join(root, 'package.json'), 'utf8'), original)
@@ -127,14 +129,15 @@ test('requires the current candidate pi-ai and framework versions without substi
     commit: 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8', piAi: '1.8.0',
     cordis: '4.2.0-alpha.3', loader: '1.2.0-alpha.3', schemastery: '3.20.0-alpha.3', zod: '4.6.6',
   })
-  await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact own pi-ai 1\.8\.0/)
-  manifest.dependencies['@earendil-works/pi-ai'] = '1.8.0'
+  await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact dev pi-ai 1\.8\.0/)
+  manifest.devDependencies['@earendil-works/pi-ai'] = '1.8.0'
   await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
   const report = await preparePublishedCoreFixture({ root, target, release, candidate: true })
   const output = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'))
   assert.equal(report.commit, CANDIDATE_CORE_RELEASES[release].commit)
-  assert.equal(output.dependencies['@earendil-works/pi-ai'], '1.8.0')
-  assert.equal(output.dependencies.zod, '4.6.6')
+  assert.equal(output.dependencies, undefined)
+  assert.equal(output.devDependencies['@earendil-works/pi-ai'], '1.8.0')
+  assert.equal(output.devDependencies.zod, '4.6.6')
   assert.equal(output.devDependencies['@deepseek-ai/cordis-plugin-loader'], '1.2.0-alpha.3')
   await installedFixture(target, release)
   const inspected = await inspectPublishedCoreFixture({ root: target, release, candidate: true })

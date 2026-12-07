@@ -58,6 +58,8 @@ export {
 } from './web-search-routing-config.ts'
 export type { WebSearchRoutingConfig } from './web-search-routing-config.ts'
 export { assertDshCompatibility, DSH_COMPATIBILITY } from './compatibility.ts'
+export { createCopilotSystemTrustAgent } from './copilot-system-trust.ts'
+export { getHostPiAiManifestPath } from './host-pi-ai.ts'
 export {
   GITHUB_COPILOT_CREDENTIAL_KEY,
   GitHubCopilotAuthorizationController,

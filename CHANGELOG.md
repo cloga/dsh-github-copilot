@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.2.dsh.0.2.3.alpha.4 (prepared)
+
+- Make `dsh-github-copilot` self-contained with zero runtime `dependencies` (#553): reuse the host's `@earendil-works/pi-ai@1.8.0` via the required `@deepseek-ai/dsh-llm-pi-ai` peer through a strictly validated loader (`src/host-pi-ai.ts`, verifying exact version, package-internal exports, and single-instance manifest parity in `src/native-copilot-access.ts`), and bundle plugin-owned `zod@4.6.6` and `undici@6.28.1` into `lib/` via `tsdown` with MIT attribution in `THIRD_PARTY_NOTICES.md`.
+- Harden built-bundle import auditing (`scripts/runtime-imports.mjs`), tarball/package-graph checks (`scripts/verify-tarball.mjs`, `scripts/verify-package.mjs`, `scripts/verify-desktop-package-graph.mjs`), and offline pinned-peer install smoke (`scripts/verify-install-smoke.mjs`) so verified `.tgz` installs require no external npm registry fetches.
+
 ## 0.1.0-alpha.1.dsh.0.2.3.alpha.4 (prepared)
 
 - Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.2.3-alpha.4` (`dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`), `@deepseek-ai/cordis@4.2.0-alpha.3`, `@deepseek-ai/schemastery@3.20.0-alpha.3`, and `@earendil-works/pi-ai@1.8.0` (#551).

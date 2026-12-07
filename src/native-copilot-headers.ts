@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-llm-pi-ai'
-import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
+import { githubCopilotProvider } from './host-pi-ai.ts'
 import { GITHUB_COPILOT_PROVIDER_ID } from './copilot-identity.ts'
 import { copilotPublicHeaders } from './preview-provider.ts'
 

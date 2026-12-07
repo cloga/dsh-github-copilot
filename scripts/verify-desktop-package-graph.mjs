@@ -58,7 +58,11 @@ export function verifyDesktopPackageGraph(manifest, contracts) {
   }
   const clientExternals = new Set(rawExternals)
   const declared = [...new Set([...Object.keys(dependencies), ...Object.keys(peers), ...clientExternals])].sort()
-  const requiredPeers = new Set(['@deepseek-ai/dsh-authorization', '@deepseek-ai/schemastery'])
+  const requiredPeers = new Set([
+    '@deepseek-ai/dsh-authorization',
+    '@deepseek-ai/dsh-llm-pi-ai',
+    '@deepseek-ai/schemastery',
+  ])
   const currentRuntimeVersion = manifest.engines?.dsh
   const currentContracts = contracts.filter(contract => contract?.runtimeVersion === currentRuntimeVersion)
   if (currentContracts.length !== 1) {

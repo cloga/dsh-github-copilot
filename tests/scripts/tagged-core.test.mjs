@@ -53,7 +53,7 @@ async function fixture(release = '0.1.3-alpha.1') {
   const target = join(base, 'scratch')
   await mkdir(join(root, 'tests'), { recursive: true })
   await mkdir(core)
-  await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'dsh-github-copilot', dependencies: {
+  await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'dsh-github-copilot', devDependencies: {
     '@earendil-works/pi-ai': release === '0.2.3-alpha.4' ? '1.8.0'
       : ['0.2.2-rc.3', '0.2.2-rc.5'].includes(release) ? '1.3.0'
       : release === '0.2.1-alpha.5' || release === '0.2.1-rc.3' ? '1.1.0' : '0.87.1',

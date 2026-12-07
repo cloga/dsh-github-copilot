@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.1.0-alpha.1.dsh.0.2.3.alpha.4"
+    "version": "0.1.0-alpha.2.dsh.0.2.3.alpha.4"
   },
   "releaseLines": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "core": "0.2.3-alpha.4",
-      "version": "0.1.0-alpha.1.dsh.0.2.3.alpha.4",
+      "version": "0.1.0-alpha.2.dsh.0.2.3.alpha.4",
       "status": "pending"
     }
   ],
@@ -704,9 +704,16 @@
       ]
     },
     "piAi": "1.8.0",
-    "runtimeDependencies": {
-      "@earendil-works/pi-ai": "1.8.0",
-      "zod": "4.6.6"
+    "runtimeDependencies": {},
+    "hostReusedDependencies": {
+      "@earendil-works/pi-ai": {
+        "version": "1.8.0",
+        "ownerPeer": "@deepseek-ai/dsh-llm-pi-ai"
+      }
+    },
+    "bundledDependencies": {
+      "zod": "4.6.6",
+      "undici": "6.28.1"
     },
     "sharedPeerDependencies": {
       "@deepseek-ai/dsh-authorization": "0.2.3-alpha.4",

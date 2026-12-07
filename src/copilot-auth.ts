@@ -4,14 +4,13 @@
  */
 
 import { symbols, type Context } from '@deepseek-ai/cordis'
-import {
-  createModels,
-  type Credential,
-  type CredentialInfo,
-  type CredentialStore,
-  type OAuthAuth,
+import type {
+  Credential,
+  CredentialInfo,
+  CredentialStore,
+  OAuthAuth,
 } from '@earendil-works/pi-ai'
-import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot'
+import { createModels, githubCopilotProvider } from './host-pi-ai.ts'
 import { GITHUB_COPILOT_CREDENTIAL_KEY, GITHUB_COPILOT_PROVIDER_ID, GITHUB_COPILOT_PREVIEW_PROVIDER_ID } from './copilot-identity.ts'
 import { normalizeGitHubCopilotOAuthCredential } from './copilot-grant.ts'
 import type { GitHubCopilotOAuthCredential } from './copilot-grant.ts'

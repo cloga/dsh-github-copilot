@@ -5,9 +5,15 @@ import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-settings'
 import { pathToFileURL } from 'node:url'
 import { DSH_COMPATIBILITY } from './compatibility.ts'
+import {
+  getHostPiAiManifestPath,
+  HOST_PI_AI_PACKAGE,
+  HOST_PI_AI_VERSION,
+  sameManifestPath,
+} from './host-pi-ai.ts'
 
 const NATIVE = '@deepseek-ai/dsh-llm-pi-ai'
-const PI = '@earendil-works/pi-ai'
+const PI = HOST_PI_AI_PACKAGE
 export const NATIVE_COPILOT = 'github-copilot'
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -140,7 +146,9 @@ export interface NativeCopilotCatalogSnapshot {
  * No credential, discovery, settings write or private adapter registry access.
  */
 export async function captureNativeCopilotCatalog(
-  ctx: Context, diagnose: (code: string) => void = () => {},
+  ctx: Context,
+  diagnose: (code: string) => void = () => {},
+  hostPiManifestPath: string | undefined = getHostPiAiManifestPath(),
 ): Promise<NativeCopilotCatalogSnapshot | undefined> {
   const unproven = (code: string) => { diagnose(code); return undefined }
   const llm = ctx.get('llm')
@@ -163,12 +171,12 @@ export async function captureNativeCopilotCatalog(
   const importedOwner = packages.packageOf(NATIVE, import.meta.url)
   if (owner?.version !== DSH_COMPATIBILITY.release || owner.manifestPath !== importedOwner?.manifestPath) return unproven('COPILOT_NATIVE_PACKAGE_UNPROVEN')
   const nativePi = packages.packageOf(PI, pathToFileURL(owner.manifestPath).href)
-  const localPi = packages.packageOf(PI, import.meta.url)
-  if (nativePi?.name !== PI || nativePi.version !== '1.8.0'
-    || localPi?.name !== PI || localPi.version !== '1.8.0') return unproven('COPILOT_NATIVE_PI_UNPROVEN')
+  if (nativePi?.name !== PI || nativePi.version !== HOST_PI_AI_VERSION
+    || hostPiManifestPath === undefined || !sameManifestPath(nativePi.manifestPath, hostPiManifestPath)) {
+    return unproven('COPILOT_NATIVE_PI_UNPROVEN')
+  }
   const ownerPath = owner.manifestPath
   const nativePiPath = nativePi.manifestPath
-  const localPiPath = localPi.manifestPath
   const view = () => settings.describe({ redactSecrets: true }).find(value => value.ns === directory.settingsNs)
   const captured = view()
   if (!captured || !record(captured.value) || !record(captured.value.providers)) return unproven('COPILOT_NATIVE_SETTINGS_UNPROVEN')
@@ -204,14 +212,13 @@ export async function captureNativeCopilotCatalog(
     const nativeOwner = currentPackages.packageOf(NATIVE, base)
     const importedOwner = currentPackages.packageOf(NATIVE, import.meta.url)
     const nativeCatalog = currentPackages.packageOf(PI, pathToFileURL(ownerPath).href)
-    const pluginCatalog = currentPackages.packageOf(PI, import.meta.url)
     return fiber.uid !== null && entry.fiber?.ctx.fiber === fiber
       && fiber.runtime?.callback === module.apply && entry.options.name === NATIVE
       && currentSettings.describe({ redactSecrets: true }).find(value => value.ns === directory.settingsNs)?.revision === captured.revision
       && nativeOwner?.manifestPath === ownerPath && nativeOwner.version === DSH_COMPATIBILITY.release
       && importedOwner?.manifestPath === ownerPath && importedOwner.version === DSH_COMPATIBILITY.release
-      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === '1.8.0'
-      && pluginCatalog?.manifestPath === localPiPath && pluginCatalog.version === '1.8.0'
+      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === HOST_PI_AI_VERSION
+      && sameManifestPath(nativeCatalog.manifestPath, hostPiManifestPath)
       && currentLlm.listProviders().some(value => value.id === NATIVE_COPILOT)
   }
   if (!current()) return unproven('COPILOT_NATIVE_SNAPSHOT_REVOKED')
@@ -227,9 +234,11 @@ export async function captureNativeCopilotCatalog(
 }
 
 export async function captureNativeCopilot(
-  ctx: Context, diagnose: (code: string) => void = () => {},
+  ctx: Context,
+  diagnose: (code: string) => void = () => {},
+  hostPiManifestPath?: string,
 ): Promise<NativeCopilotSnapshot | undefined> {
-  const snapshot = await captureNativeCopilotCatalog(ctx, diagnose)
+  const snapshot = await captureNativeCopilotCatalog(ctx, diagnose, hostPiManifestPath)
   if (snapshot === undefined) return undefined
   if (snapshot.configuredModels === undefined) {
     diagnose('COPILOT_NATIVE_MODELS_UNPROVEN')

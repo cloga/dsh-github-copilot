@@ -50,7 +50,7 @@ const sections = ['dependencies', 'devDependencies', 'optionalDependencies', 'pe
 const rootFiles = ['tsconfig.json', 'tsconfig.tests.json', 'tsdown.config.ts', 'vitest.config.ts', 'cordis.patch.yml',
   'vitest.auto-review-published.config.ts',
   'vitest.candidate-published.config.ts', 'tsconfig.candidate-tests.json',
-  'README.md', 'README.zh.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE',
+  'README.md', 'README.zh.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
   'deployment-baseline.json', 'agent-contract.json']
 const excluded = new Set(['node_modules', 'lib', 'artifacts', 'coverage', 'tmp', 'dist'])
 const extensions = new Set(['.ts', '.tsx', '.js', '.mjs', '.json', '.md', '.yaml', '.yml', '.jsonl'])
@@ -95,8 +95,10 @@ async function collectTree(root, path, paths) {
   } else if (info.isFile() && extensions.has(extname(path).toLowerCase())) paths.push(relative(root, path))
 }
 function fixtureManifest(original, release, piAi, candidate) {
-  if (original.name !== 'dsh-github-copilot' || original.dependencies?.['@earendil-works/pi-ai'] !== piAi) {
-    throw new Error(`fixture requires this plugin and its exact own pi-ai ${piAi} dependency`)
+  if (original.name !== 'dsh-github-copilot'
+    || original.dependencies?.['@earendil-works/pi-ai'] !== undefined
+    || original.devDependencies?.['@earendil-works/pi-ai'] !== piAi) {
+    throw new Error(`fixture requires this plugin and its exact dev pi-ai ${piAi} pin (reused from host peer at runtime)`)
   }
   const manifest = { ...original, private: true, scripts: {} }
   for (const section of sections) {
@@ -110,8 +112,8 @@ function fixtureManifest(original, release, piAi, candidate) {
     '@deepseek-ai/dsh-experimental-auto-review': release,
     '@deepseek-ai/dsh-permission-presets': release,
     '@deepseek-ai/dsh-user-approval': release,
+    '@earendil-works/pi-ai': piAi,
   }
-  manifest.dependencies = { ...manifest.dependencies, '@earendil-works/pi-ai': piAi }
   if (CANDIDATE_CORE_RELEASES[release] !== undefined) {
     const target = CANDIDATE_CORE_RELEASES[release]
     for (const section of ['devDependencies', 'peerDependencies']) {
@@ -119,7 +121,7 @@ function fixtureManifest(original, release, piAi, candidate) {
         '@deepseek-ai/cordis': target.cordis, '@deepseek-ai/schemastery': target.schemastery }
     }
     manifest.devDependencies['@deepseek-ai/cordis-plugin-loader'] = target.loader
-    manifest.dependencies.zod = target.zod
+    manifest.devDependencies.zod = target.zod
   }
   // The fixture owns only top-level requirements, never Core's transitive SDK resolution.
   for (const key of ['overrides', 'resolutions', 'pnpm', 'bundledDependencies', 'bundleDependencies', 'workspaces']) delete manifest[key]
@@ -162,7 +164,7 @@ export async function preparePublishedCoreFixture({ root, target, release, candi
   const report = { schemaVersion: 1, kind: 'published-core-fixture', root: destination, release, candidate,
     commit: CANDIDATE_CORE_RELEASES[release].commit,
     admission: PUBLISHED_CORE_RELEASES.includes(release) ? 'admitted' : 'not-admitted',
-    files: paths.length + 1, ownPi: manifest.dependencies['@earendil-works/pi-ai'],
+    files: paths.length + 1, ownPi: manifest.devDependencies['@earendil-works/pi-ai'],
     coreDependencies: Object.fromEntries(sections.flatMap(section => Object.entries(manifest[section] ?? {})
       .filter(([name]) => name.startsWith('@deepseek-ai/dsh-')))),
     executed: { install: false, build: false, tests: false },
@@ -193,7 +195,9 @@ export async function inspectPublishedCoreFixture({ root, release, candidate = f
   const fixture = await physicalDirectory(root)
   const anchor = join(fixture, 'package.json')
   const manifest = JSON.parse(await readFile(anchor, 'utf8'))
-  if (manifest.name !== 'dsh-github-copilot' || manifest.dependencies?.['@earendil-works/pi-ai'] !== piAi) {
+  if (manifest.name !== 'dsh-github-copilot'
+    || manifest.dependencies?.['@earendil-works/pi-ai'] !== undefined
+    || manifest.devDependencies?.['@earendil-works/pi-ai'] !== piAi) {
     throw new Error('not a prepared plugin fixture')
   }
   const names = [...new Set(sections.flatMap(section => Object.keys(manifest[section] ?? {})))]

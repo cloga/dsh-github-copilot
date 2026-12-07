@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import { Agent } from 'undici'
+import type { Agent } from 'undici'
 import type {} from '@deepseek-ai/dsh-settings'
 import type {} from './copilot-usage-remote.ts'
 import { copilotAccountKey } from './account-model-auth.ts'
