@@ -188,7 +188,7 @@ jobs:
           check tooling node --test tests/scripts/upstream-adapt.test.mjs
           check smoke pnpm verify:package
           if [[ "$failed" == 0 ]]; then
-            check pack pnpm pack --ignore-scripts --pack-destination artifacts
+            check pack pnpm pack --config.ignore-scripts=true --pack-destination artifacts
             if [[ "$failed" == 0 ]]; then
               version="$(node -p "require('./package.json').version")"
               check tarball pnpm verify:tarball -- "artifacts/dsh-github-copilot-$version.tgz"
