@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { assertTaggedRuntimeClosure } from './tagged-runtime-closure.mjs'
 import { validatePublicPackage } from './publish-npm.mjs'
-import { assertDshVersionIdentity, assertReleaseLines } from './release-policy.mjs'
+import { assertDshVersionIdentity, assertReleaseLines, PLUGIN_DISPLAY_NAME, usesCleanReleaseVersioning } from './release-policy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -104,6 +104,7 @@ const releaseAsset = `dsh-github-copilot-${packageJson.version}.tgz`
 const releaseBaseUrl = `https://github.com/cloga/dsh-github-copilot/releases/download/${releaseTag}`
 const releaseUrl = `${releaseBaseUrl}/${releaseAsset}`
 const releaseChecksumUrl = `${releaseBaseUrl}/SHA256SUMS`
+const displayLocale = 'locale/en.json'
 
 assert(manifest.schemaVersion === 1, 'schemaVersion must be 1')
 assert(manifest.baseline?.kind === 'standalone-dsh-plugin', 'standalone ownership marker is missing')
@@ -111,12 +112,21 @@ assert(manifest.baseline?.source === 'https://github.com/cloga/dsh-github-copilo
 assert(manifest.package?.name === packageJson.name, 'package name differs')
 assert(manifest.package?.version === packageJson.version, 'package version differs')
 validatePublicPackage(packageJson)
+if (usesCleanReleaseVersioning(packageJson.version)) {
+  assert(packageJson.exports?.[`./${displayLocale}`] === `./${displayLocale}` && packageJson.files.includes(displayLocale),
+    'DSH plugin display locale must be exported and packed')
+  assert((await readJson(displayLocale)).meta?.title === PLUGIN_DISPLAY_NAME
+    && packageJson.description.startsWith(`${PLUGIN_DISPLAY_NAME}:`), 'Plugin display metadata differs')
+}
 assert(manifest.evidence?.kind === 'source-and-synthetic-test-inventory', 'evidence scope must distinguish local inventory from live proof')
 assert(manifest.evidence.peerRangeMeaning === 'package-admission-not-runtime-validation', 'peer admission must not claim every Core runtime is validated')
 for (const limit of ['live-discovery', 'live-model-transport', 'all-admitted-core-versions', 'published-release', 'local-upgrade']) {
   assert(manifest.evidence.doesNotProve?.includes(limit), `evidence limit is missing: ${limit}`)
 }
 for (const [path, content] of [['README.md', readme], ['README.zh.md', readmeZh]]) {
+  if (usesCleanReleaseVersioning(packageJson.version)) {
+    assert(content.split(/\r?\n/, 1)[0] === `# ${PLUGIN_DISPLAY_NAME}`, `${path} plugin display title differs`)
+  }
   const urls = content.match(/https:\/\/github\.com\/cloga\/dsh-github-copilot\/releases\/download\/v[^\s/)]+\/[^\s)]+/g) ?? []
   assert(urls.filter(url => url === releaseUrl).length === 2, `${path} must use the current tarball URL for install and verification`)
   assert(urls.filter(url => url === releaseChecksumUrl).length === 1, `${path} checksum URL differs from package version`)
@@ -678,6 +688,7 @@ for (const symbol of manifest.requiredExports?.['.'] ?? []) {
   assert(index.includes(symbol), `root export ${symbol} is missing`)
 }
 const expectedExportSubpaths = ['.', './client', './remote', './routed-web', './web-delegate', './manual-compaction-recovery', './deployment-baseline.json', './package.json']
+if (usesCleanReleaseVersioning(packageJson.version)) expectedExportSubpaths.push(`./${displayLocale}`)
 const declaredExportSubpaths = Object.keys(manifest.requiredExports ?? {}).sort()
 const packageExportSubpaths = Object.keys(packageJson.exports ?? {}).sort()
 assert(JSON.stringify(declaredExportSubpaths) === JSON.stringify([...expectedExportSubpaths].sort()), 'required export inventory differs')
@@ -792,7 +803,7 @@ for (const marker of [
   'scripts/prepare-release-artifact.mjs',
   'scripts/publish-npm.mjs',
   'id-token: write',
-  'npm@11.5.1',
+  'npm@11.21.0',
 ]) {
   assert(releaseWorkflow.includes(marker), `Release workflow is missing ${marker}`)
 }

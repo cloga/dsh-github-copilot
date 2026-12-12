@@ -115,6 +115,34 @@ test('fresh publication creates an annotated exact-SHA tag, drafts, uploads, the
   assert.equal(api.state.release.immutable, true)
 })
 
+test('clean plugin release declares its display name, exact host and pinned npm install spec', async () => {
+  const next = '0.5.0-alpha.1'
+  const core = '0.2.3-alpha.4'
+  const nextTar = `${name}-${next}.tgz`
+  const release = {
+    ...draft(), tag_name: `v${next}`, draft: false, immutable: true,
+    name: `GitHub Copilot for DSH v${next} (for DSH ${core})`,
+    body: `Package: \`${name}\`\n\nVersion: \`${next}\`\n\nDSH host: \`${core}\`\n\nnpm install ${name}@${next}`,
+  }
+  const nextFiles = [
+    { name: nextTar, data: tarball },
+    { name: 'SHA256SUMS', data: Buffer.from(`${hash(tarball)}  ${nextTar}\n`) },
+  ]
+  const fetch = async (url, options) => {
+    assert.equal(options.method, 'GET')
+    if (url.endsWith(`/git/ref/tags/v${next}`)) return reply(200, { ...annotatedRef(), ref: `refs/tags/v${next}` })
+    if (url.endsWith(`/git/tags/${tagSha}`)) return reply(200, { ...annotation(), tag: `v${next}`, message: `Release v${next}` })
+    if (url.endsWith(`/releases/tags/v${next}`)) return reply(200, release)
+    if (url.includes('/releases/7/assets?')) return reply(200, nextFiles.map(asset))
+    assert.fail(`Unexpected request: ${url}`)
+  }
+  const options = { ...inputs(fetch), version: next, dshVersion: core, files: nextFiles }
+  assert.equal((await publishRelease(options)).immutable, true)
+  release.name = `${name} ${next}`
+  await assert.rejects(publishRelease(options), /metadata/)
+  await assert.rejects(publishRelease({ ...options, dshVersion: '^0.2.3-alpha.4' }), /SemVer/)
+})
+
 test('source-bound release notes are exact on creation and read-only reconciliation', async () => {
   const notes = 'Upgrade from the preceding stable release; synthetic refresh regression is fixed.'
   const api = github({ notes })

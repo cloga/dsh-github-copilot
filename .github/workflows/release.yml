@@ -159,7 +159,7 @@ jobs:
         shell: bash
         run: node scripts/publish-release.mjs "${RELEASE_TAG#v}"
       - name: Install pinned OIDC-capable npm CLI
-        run: npm install --global npm@11.5.1 --registry=https://registry.npmjs.org/ --ignore-scripts
+        run: npm install --global npm@11.21.0 --registry=https://registry.npmjs.org/ --ignore-scripts
       - name: Publish the same verified archive to npm and verify integrity
         env:
           RELEASE_ARTIFACT_SOURCE: ${{ steps.artifact.outputs.artifact_source }}
