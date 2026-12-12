@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   HOST_PI_AI_PACKAGE,
+  HOST_PI_AI_SUPPORTED_VERSIONS,
   HOST_PI_AI_VERSION,
+  isSupportedHostPiAiVersion,
   loadHostPiAi,
   loadHostPiAiFromManifest,
   resolveHostPiAiManifest,
@@ -73,10 +75,10 @@ async function createMockPeerLayout(options: {
 }
 
 describe('host pi-ai loader', () => {
-  it('resolves and loads the real host @earendil-works/pi-ai@1.8.0 via @deepseek-ai/dsh-llm-pi-ai', async () => {
+  it('resolves and loads the real allowlisted host @earendil-works/pi-ai via @deepseek-ai/dsh-llm-pi-ai', async () => {
     const resolved = resolveHostPiAiManifest()
     expect(resolved.manifest.name).toBe(HOST_PI_AI_PACKAGE)
-    expect(resolved.manifest.version).toBe(HOST_PI_AI_VERSION)
+    expect(isSupportedHostPiAiVersion(resolved.manifest.version)).toBe(true)
     const loaded = await loadHostPiAi()
     expect(sameManifestPath(loaded.manifestPath!, resolved.manifestPath)).toBe(true)
     expect(typeof loaded.root.createModels).toBe('function')
@@ -93,11 +95,14 @@ describe('host pi-ai loader', () => {
     expect(typeof loaded.estimate.estimateMessageTokens).toBe('function')
   })
 
-  it('loads all five required subpaths from a validated peer-owned pi-ai@1.8.0 layout', async () => {
-    const fixture = await createMockPeerLayout()
-    const loaded = await loadHostPiAi(pathToFileURL(fixture.peerManifest).href)
-    expect(sameManifestPath(loaded.manifestPath!, fixture.piManifest)).toBe(true)
-    expect(loaded.copilot.githubCopilotProvider()).toEqual({ id: 'github-copilot' })
+  it('loads all five required subpaths from validated peer-owned pi-ai@1.8.0 and pi-ai@1.9.0 layouts', async () => {
+    for (const version of HOST_PI_AI_SUPPORTED_VERSIONS) {
+      expect(isSupportedHostPiAiVersion(version)).toBe(true)
+      const fixture = await createMockPeerLayout({ piVersion: version })
+      const loaded = await loadHostPiAi(pathToFileURL(fixture.peerManifest).href)
+      expect(sameManifestPath(loaded.manifestPath!, fixture.piManifest)).toBe(true)
+      expect(loaded.copilot.githubCopilotProvider()).toEqual({ id: 'github-copilot' })
+    }
   })
 
   it('prefers the physical peer-owned pi-ai over a sibling devDependency when the peer is symlinked', async () => {
@@ -117,14 +122,17 @@ describe('host pi-ai loader', () => {
     expect(resolved.manifest.version).toBe(HOST_PI_AI_VERSION)
   })
 
-  it('rejects missing pi-ai, mismatched package names, and non-1.8.0 versions', async () => {
+  it('rejects missing pi-ai, mismatched package names, and unsupported versions outside 1.8.0/1.9.0', async () => {
     const missing = await createMockPeerLayout({ omitPi: true })
     expect(() => resolveHostPiAiManifest(pathToFileURL(missing.peerManifest).href))
       .toThrow('COPILOT_HOST_PI_AI_UNAVAILABLE')
 
-    const wrongVersion = await createMockPeerLayout({ piVersion: '1.7.0' })
-    expect(() => resolveHostPiAiManifest(pathToFileURL(wrongVersion.peerManifest).href))
-      .toThrow('COPILOT_HOST_PI_AI_VERSION_MISMATCH')
+    for (const unsupported of ['1.7.0', '1.10.0', '2.0.0']) {
+      expect(isSupportedHostPiAiVersion(unsupported)).toBe(false)
+      const wrongVersion = await createMockPeerLayout({ piVersion: unsupported })
+      expect(() => resolveHostPiAiManifest(pathToFileURL(wrongVersion.peerManifest).href))
+        .toThrow('COPILOT_HOST_PI_AI_VERSION_MISMATCH')
+    }
 
     const wrongName = await createMockPeerLayout({ piName: '@earendil-works/other' })
     expect(() => resolveHostPiAiManifest(pathToFileURL(wrongName.peerManifest).href))

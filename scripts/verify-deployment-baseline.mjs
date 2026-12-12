@@ -152,6 +152,12 @@ for (const [dependency, info] of Object.entries(manifest.supportedBaselines?.hos
   assert(packageJson.dependencies?.[dependency] === undefined
     && packageJson.optionalDependencies?.[dependency] === undefined, `${dependency} must not be a private runtime dependency`)
   assert(packageJson.devDependencies?.[dependency] === info.version, `${dependency} host-reused version differs`)
+  if (dependency === '@earendil-works/pi-ai') {
+    assert(
+      JSON.stringify(info.runtimeSupportedVersions) === JSON.stringify(['1.8.0', '1.9.0']),
+      `${dependency} host-reused runtimeSupportedVersions must match ['1.8.0', '1.9.0']`,
+    )
+  }
   assert(typeof packageJson.peerDependencies?.[info.ownerPeer] === 'string', `${dependency} owner peer ${info.ownerPeer} is missing`)
   assert(packageJson.peerDependenciesMeta?.[info.ownerPeer]?.optional !== true, `${dependency} owner peer ${info.ownerPeer} must be required`)
 }
