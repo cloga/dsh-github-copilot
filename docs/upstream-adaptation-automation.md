@@ -8,15 +8,16 @@ selection. `include_prerelease` defaults to `true`; `dry_run` defaults to
 `false`.
 
 1. Enumerate official Core tags without downgrading from `package.json`'s exact
-   host; an explicit target probes only that tag. Require the exact tag/commit,
-   the official npm `@deepseek-ai/dsh-llm-pi-ai` tarball and a corresponding
-   Windows x64 installer. Verify the npm SHA-512 and the official Desktop
-   stable/nightly feed SHA-512 when advertised. For older tags no longer in
-   the feeds, probe the same official versioned CDN paths; require a valid
-   DeepSeek Authenticode signature for a surviving installer. HTTP 404 skips
+   host; an explicit target probes only that tag. Resolve tag provenance
+   from the official GitHub repository to an exact commit, without claiming a
+   Git tag signature. Verify the official npm `@deepseek-ai/dsh-llm-pi-ai`
+   tarball SHA-512, the Windows x64 stable/nightly feed SHA-512 when
+   advertised, and the installer’s DeepSeek Authenticode signature even on
+   dry runs. For older tags no longer in the feeds, probe the same official
+   versioned CDN paths and require the same signer. HTTP 404 skips
    that artifact; a transient error, signature or hash mismatch fails closed.
    An unavailable manual target does not fall back.
-2. For a newer candidate outside dry run, check Authenticode and reuse Windows
+2. For a newer candidate outside dry run, reuse Windows
    Ops' pinned extractor and ASAR reader. Never execute an installer. Project
    the descriptor into `tests/fixtures/desktop-shared-package-contracts.json`,
    synchronize `package.json` and generate `pnpm-lock.yaml` on the runner using
@@ -25,7 +26,10 @@ selection. `include_prerelease` defaults to `true`; `dry_run` defaults to
 3. Check the unchanged qualified base and then the frozen candidate on
    Windows and Linux. The candidate checks the exact Core checkout and
    Desktop package graph, source/test types, build, unit/tooling tests, import
-   smoke and archive shape. Candidate packing skips the release-only hooks
+   smoke and archive shape. The one Vitest assertion that compares the
+   package to the old qualified baseline runs on the unchanged base and in
+   normal PR CI; the other Vitest cases also run on the candidate.
+   Candidate packing skips the release-only hooks
    after building; protected PR CI and release workflows still run their normal
    pinned gates. Reports bind the base and staged Git tree to numeric exit
    codes. Install, artifact, runner and mismatched-report failures stop before

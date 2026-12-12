@@ -158,6 +158,7 @@ async function verifiedDownload(url, expected, { bytes, max, output } = {}) {
 }
 
 async function resolveUpstream({ target, output, installerPath, includePrerelease }) {
+  if (!installerPath || process.platform !== 'win32') throw new Error('Signed Desktop discovery requires a Windows scratch installer path')
   const baseline = JSON.parse(await readFile('package.json', 'utf8')).engines.dsh
   const installers = []
   for (const channel of channels) {
@@ -192,19 +193,16 @@ async function resolveUpstream({ target, output, installerPath, includePrereleas
         const available = await fetch(installer.url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(30000) })
         if (available.status === 404) return null
         if (!available.ok) throw new Error(`HTTP ${available.status} from official Desktop installer`)
-        if (!installerPath || process.platform !== 'win32') throw new Error('Historical installer verification needs a Windows scratch path')
       }
       const downloaded = await verifiedDownload(installer.url, installer.sha512, {
-        bytes: installer.bytes, max: maxInstaller, output: historical || version !== baseline ? installerPath : undefined,
+        bytes: installer.bytes, max: maxInstaller, output: installerPath,
       })
       if (!downloaded) return null
-      if (historical) {
-        try {
-          verifyInstallerSignature(installerPath)
-        } catch (error) {
-          await rm(installerPath)
-          throw error
-        }
+      try {
+        verifyInstallerSignature(installerPath)
+      } catch (error) {
+        await rm(installerPath)
+        throw error
       }
       return { tag, commit, npmIntegrity: integrity, installer: {
         ...installer, ...downloaded, proof: historical ? 'official-authenticode' : 'feed-sha512',

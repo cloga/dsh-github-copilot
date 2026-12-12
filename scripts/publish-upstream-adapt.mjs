@@ -84,7 +84,8 @@ function proposalBody(plan, state, reports, packageDiff, runUrl, base, head) {
     + `${reportText}\n\nContract and lockfile change: \`${contractPath}\`, \`package.json\`, \`pnpm-lock.yaml\`.\n\n`
     + `\`\`\`text\n${packageDiff}\n\`\`\`\n\n`
     + 'Reproduce on the exact candidate head in an authorized runner: '
-    + '`pnpm install --frozen-lockfile --ignore-scripts`, `pnpm typecheck`, `pnpm typecheck:tests`, `pnpm build`, `pnpm test`, `pnpm verify:package`, '
+    + '`pnpm install --frozen-lockfile --ignore-scripts`, `pnpm typecheck`, `pnpm typecheck:tests`, `pnpm build`, '
+    + '`pnpm test` with the workflow’s provisional test-name filter, `pnpm verify:package`, '
     + '`pnpm pack --config.ignore-scripts=true --pack-destination artifacts`, and `pnpm verify:tarball -- <packed-tgz>`. '
     + 'Use the failing stage logs for the affected source/test file list; run the ordinary exact-host CI gates before review.')
   body = replaceSectionBody(body, '### Acceptance evidence', 'No live acceptance pilot; see the exact candidate runner logs.')
