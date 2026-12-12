@@ -10,7 +10,15 @@ import type * as PiAiEstimate from '@earendil-works/pi-ai/utils/estimate'
 
 export const HOST_PI_AI_PACKAGE = '@earendil-works/pi-ai'
 export const HOST_PI_AI_VERSION = '1.8.0'
+export const HOST_PI_AI_SUPPORTED_VERSIONS = Object.freeze(['1.8.0', '1.9.0'] as const)
 export const HOST_PI_AI_PEER = '@deepseek-ai/dsh-llm-pi-ai'
+
+export type HostPiAiSupportedVersion = typeof HOST_PI_AI_SUPPORTED_VERSIONS[number]
+
+export function isSupportedHostPiAiVersion(version: unknown): version is HostPiAiSupportedVersion {
+  return typeof version === 'string'
+    && (HOST_PI_AI_SUPPORTED_VERSIONS as readonly string[]).includes(version)
+}
 
 export const HOST_PI_AI_SUBPATHS = Object.freeze([
   '.',
@@ -186,8 +194,8 @@ function resolvePeerManifestUrl(): string {
 }
 
 /**
- * Resolve and validate the host `@earendil-works/pi-ai@1.8.0` manifest owned by
- * the `@deepseek-ai/dsh-llm-pi-ai` peer.
+ * Resolve and validate the host `@earendil-works/pi-ai` (`1.8.0` or `1.9.0`)
+ * manifest owned by the `@deepseek-ai/dsh-llm-pi-ai` peer.
  */
 export function resolveHostPiAiManifest(peerManifestUrl?: string): HostPiAiManifest {
   const adapterManifestUrl = peerManifestUrl ?? resolvePeerManifestUrl()
@@ -197,9 +205,11 @@ export function resolveHostPiAiManifest(peerManifestUrl?: string): HostPiAiManif
   }
   const normalizedPath = normalizeManifestPath(piManifestPath)
   const manifest = readJsonFile(normalizedPath)
-  if (!isRecord(manifest) || manifest.name !== HOST_PI_AI_PACKAGE || manifest.version !== HOST_PI_AI_VERSION) {
+  if (!isRecord(manifest) || manifest.name !== HOST_PI_AI_PACKAGE || !isSupportedHostPiAiVersion(manifest.version)) {
     const foundVersion = isRecord(manifest) && typeof manifest.version === 'string' ? manifest.version : 'unknown'
-    throw new Error(`COPILOT_HOST_PI_AI_VERSION_MISMATCH: expected ${HOST_PI_AI_PACKAGE}@${HOST_PI_AI_VERSION}, found ${foundVersion}`)
+    throw new Error(
+      `COPILOT_HOST_PI_AI_VERSION_MISMATCH: expected ${HOST_PI_AI_PACKAGE}@(${HOST_PI_AI_SUPPORTED_VERSIONS.join('|')}), found ${foundVersion}`,
+    )
   }
   return { manifestPath: normalizedPath, manifest }
 }
@@ -213,8 +223,10 @@ function requireFunction<T>(module: unknown, name: string, subpath: HostPiAiSubp
 
 /** Load and verify all five required subpaths from a validated host pi-ai manifest. */
 export async function loadHostPiAiFromManifest(manifestPath: string, manifest: Readonly<Record<string, unknown>>): Promise<HostPiAiModules> {
-  if (manifest.name !== HOST_PI_AI_PACKAGE || manifest.version !== HOST_PI_AI_VERSION) {
-    throw new Error(`COPILOT_HOST_PI_AI_VERSION_MISMATCH: expected ${HOST_PI_AI_PACKAGE}@${HOST_PI_AI_VERSION}`)
+  if (manifest.name !== HOST_PI_AI_PACKAGE || !isSupportedHostPiAiVersion(manifest.version)) {
+    throw new Error(
+      `COPILOT_HOST_PI_AI_VERSION_MISMATCH: expected ${HOST_PI_AI_PACKAGE}@(${HOST_PI_AI_SUPPORTED_VERSIONS.join('|')})`,
+    )
   }
   const urls = Object.fromEntries(
     HOST_PI_AI_SUBPATHS.map(subpath => [subpath, resolveHostPiAiSubpathUrl(manifestPath, manifest.exports, subpath)]),

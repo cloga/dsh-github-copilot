@@ -20,18 +20,18 @@
 
 ## 快速开始
 
-1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.3-alpha.4`）并下载校验适配 DSH `0.2.3-alpha.4` 的自包含发布包（零外部运行时 `dependencies`：通过 `@deepseek-ai/dsh-llm-pi-ai` 复用宿主 `@earendil-works/pi-ai@1.8.0`，并将 `zod`/`undici` 打包进插件并附 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)）：
+1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.3-alpha.4`）并下载校验适配 DSH `0.2.3-alpha.4` 的自包含发布包（零外部运行时 `dependencies`：通过 `@deepseek-ai/dsh-llm-pi-ai` 复用宿主 `@earendil-works/pi-ai` `1.8.0` 或 `1.9.0`，并将 `zod`/`undici` 打包进插件并附 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)）：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.3.alpha.4.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. 安装到目标 profile（Desktop 原生包管理器及内置 CLI 与独立 profile 维护不同，见 [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) 与 [独立 profile 维护](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)）：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.3.alpha.4.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
 ```
 
 3. 打开**设置 → 模型**，配置原生 **GitHub Copilot** 并登录，点击 **Manage → Model preferences → Sync models** 同步模型，即可在对话和原生子代理中直接使用。

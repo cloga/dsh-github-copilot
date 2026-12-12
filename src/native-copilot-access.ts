@@ -8,7 +8,7 @@ import { DSH_COMPATIBILITY } from './compatibility.ts'
 import {
   getHostPiAiManifestPath,
   HOST_PI_AI_PACKAGE,
-  HOST_PI_AI_VERSION,
+  isSupportedHostPiAiVersion,
   sameManifestPath,
 } from './host-pi-ai.ts'
 
@@ -171,12 +171,13 @@ export async function captureNativeCopilotCatalog(
   const importedOwner = packages.packageOf(NATIVE, import.meta.url)
   if (owner?.version !== DSH_COMPATIBILITY.release || owner.manifestPath !== importedOwner?.manifestPath) return unproven('COPILOT_NATIVE_PACKAGE_UNPROVEN')
   const nativePi = packages.packageOf(PI, pathToFileURL(owner.manifestPath).href)
-  if (nativePi?.name !== PI || nativePi.version !== HOST_PI_AI_VERSION
+  if (nativePi?.name !== PI || !isSupportedHostPiAiVersion(nativePi.version)
     || hostPiManifestPath === undefined || !sameManifestPath(nativePi.manifestPath, hostPiManifestPath)) {
     return unproven('COPILOT_NATIVE_PI_UNPROVEN')
   }
   const ownerPath = owner.manifestPath
   const nativePiPath = nativePi.manifestPath
+  const nativePiVersion = nativePi.version
   const view = () => settings.describe({ redactSecrets: true }).find(value => value.ns === directory.settingsNs)
   const captured = view()
   if (!captured || !record(captured.value) || !record(captured.value.providers)) return unproven('COPILOT_NATIVE_SETTINGS_UNPROVEN')
@@ -217,7 +218,7 @@ export async function captureNativeCopilotCatalog(
       && currentSettings.describe({ redactSecrets: true }).find(value => value.ns === directory.settingsNs)?.revision === captured.revision
       && nativeOwner?.manifestPath === ownerPath && nativeOwner.version === DSH_COMPATIBILITY.release
       && importedOwner?.manifestPath === ownerPath && importedOwner.version === DSH_COMPATIBILITY.release
-      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === HOST_PI_AI_VERSION
+      && nativeCatalog?.manifestPath === nativePiPath && nativeCatalog.version === nativePiVersion
       && sameManifestPath(nativeCatalog.manifestPath, hostPiManifestPath)
       && currentLlm.listProviders().some(value => value.id === NATIVE_COPILOT)
   }

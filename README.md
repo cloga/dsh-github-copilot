@@ -20,18 +20,18 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 
 ## Quick Start
 
-1. Check release mapping (`node scripts/select-core-release.mjs 0.2.3-alpha.4`) and download the verified self-contained archive for DSH `0.2.3-alpha.4` (zero external runtime `dependencies`; reuses host `@earendil-works/pi-ai@1.8.0` via `@deepseek-ai/dsh-llm-pi-ai` and bundles `zod`/`undici` with notices in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)):
+1. Check release mapping (`node scripts/select-core-release.mjs 0.2.3-alpha.4`) and download the verified self-contained archive for DSH `0.2.3-alpha.4` (zero external runtime `dependencies`; reuses host `@earendil-works/pi-ai` `1.8.0` or `1.9.0` via `@deepseek-ai/dsh-llm-pi-ai` and bundles `zod`/`undici` with notices in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)):
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.3.alpha.4.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. Install into your target profile (Desktop's native package manager and bundled CLI differ from standalone profiles; see [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) and [standalone maintenance](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)):
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.2.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.2.dsh.0.2.3.alpha.4.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
 ```
 
 3. Open **Settings → Models**, configure native **GitHub Copilot**, sign in, run **Manage → Model preferences → Sync models**, and select any synced Copilot model in Chat or native subagents.

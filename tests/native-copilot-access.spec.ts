@@ -262,12 +262,26 @@ describe('native Copilot protocol qualification', () => {
     expect(await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)).toBeUndefined()
   })
 
+  it('qualifies host pi-ai@1.9.0 alongside 1.8.0 and revokes on mid-flight pi-ai version drift', async () => {
+    const fixture = await independentCatalogFixture()
+    fixture.nativePi.version = '1.9.0'
+    const reasons: string[] = []
+    const route = await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)
+    expect(reasons).toEqual([])
+    expect(route?.models.get(fixture.model.id)?.api).toBe('openai-completions')
+    fixture.nativePi.version = '1.8.0'
+    expect(() => route!.assertCurrent()).toThrow('COPILOT_NATIVE_ROUTE_CHANGED')
+  })
+
   it('rejects unknown pi-ai versions and unresolvable public catalog exports', async () => {
     const fixture = await independentCatalogFixture()
     const reasons: string[] = []
-    fixture.nativePi.version = '1.2.0'
-    expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
-    expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
+    for (const unsupported of ['1.2.0', '1.10.0']) {
+      fixture.nativePi.version = unsupported
+      reasons.length = 0
+      expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
+      expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
+    }
     fixture.nativePi.version = '1.8.0'
     fixture.nativePi.manifest.exports['./providers/*'].import = '../../outside/*.js'
     reasons.length = 0

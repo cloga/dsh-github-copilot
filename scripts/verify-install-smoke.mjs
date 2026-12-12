@@ -201,10 +201,11 @@ assert.ok(adapterManifest, '@deepseek-ai/dsh-llm-pi-ai peer must resolve')
 const expectedHostPi = findPackageJSON('@earendil-works/pi-ai', pathToFileURL(await realpath(adapterManifest)).href)
 assert.ok(expectedHostPi, 'host pi-ai must resolve from @deepseek-ai/dsh-llm-pi-ai')
 assert.equal(await realpath(hostPiPath), await realpath(expectedHostPi),
-  'plugin must reuse the exact host pi-ai@1.8.0 instance owned by @deepseek-ai/dsh-llm-pi-ai')
+  'plugin must reuse the exact allowlisted host pi-ai (1.8.0 or 1.9.0) instance owned by @deepseek-ai/dsh-llm-pi-ai')
 const hostPiManifest = JSON.parse(await readFile(hostPiPath, 'utf8'))
 assert.equal(hostPiManifest.name, '@earendil-works/pi-ai')
-assert.equal(hostPiManifest.version, '1.8.0')
+assert.ok(['1.8.0', '1.9.0'].includes(hostPiManifest.version),
+  'host pi-ai version must be allowlisted (1.8.0 or 1.9.0): ' + hostPiManifest.version)
 
 for (const name of ['@earendil-works/pi-ai', 'zod', 'undici']) {
   assert.throws(() => findPackageJSON(name, pathToFileURL(pkgPath).href),
@@ -390,7 +391,8 @@ export async function verifyInstalledPlugin({ archive, hostModules }) {
     const negative = []
     for (const [suffix, piVersion, expectedCode] of [
       ['missing-host-pi-ai', undefined, 'COPILOT_HOST_PI_AI_UNAVAILABLE'],
-      ['mismatched-host-pi-ai', '1.7.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
+      ['older-host-pi-ai', '1.7.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
+      ['newer-host-pi-ai', '1.10.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
     ]) {
       const directory = join(scratch, `host-peer-${suffix}`)
       const sourceDirectory = join(directory, 'directory-link-source')

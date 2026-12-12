@@ -5,6 +5,10 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.1.0-alpha.3.dsh.0.2.3.alpha.4 (prepared)
+
+- Allow the host-reused `@earendil-works/pi-ai` loader (`src/host-pi-ai.ts`) and native catalog qualification (`src/native-copilot-access.ts`) to accept verified host `@earendil-works/pi-ai@1.9.0` alongside `1.8.0` via an explicit bounded allowlist (`HOST_PI_AI_SUPPORTED_VERSIONS = ['1.8.0', '1.9.0']`), restoring compatibility with DSH `0.2.3-alpha.4` nightly Desktop builds (`0.2.3-alpha.4.20261211.22`) that bundle `pi-ai@1.9.0` while preserving exact single-instance manifest parity, captured-version drift revocation, strict `exports` validation, and rejection of unsupported versions (`#555`).
+
 ## 0.1.0-alpha.2.dsh.0.2.3.alpha.4 (prepared)
 
 - Make `dsh-github-copilot` self-contained with zero runtime `dependencies` (#553): reuse the host's `@earendil-works/pi-ai@1.8.0` via the required `@deepseek-ai/dsh-llm-pi-ai` peer through a strictly validated loader (`src/host-pi-ai.ts`, verifying exact version, package-internal exports, and single-instance manifest parity in `src/native-copilot-access.ts`), and bundle plugin-owned `zod@4.6.6` and `undici@6.28.1` into `lib/` via `tsdown` with MIT attribution in `THIRD_PARTY_NOTICES.md`.

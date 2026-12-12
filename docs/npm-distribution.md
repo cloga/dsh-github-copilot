@@ -25,10 +25,11 @@ ships the exact signed package):
 
 - **Reuse host/shared packages**: DSH Core, Cordis, and Schemastery remain
   exact `peerDependencies`, `react` remains a `dsh.client.external` singleton,
-  and `@earendil-works/pi-ai@1.8.0` is resolved at runtime from the required
-  `@deepseek-ai/dsh-llm-pi-ai` peer via `src/host-pi-ai.ts` (enforcing exact
-  version, safe package-internal `exports` without traversal/symlink escape,
-  and single-instance manifest parity in `src/native-copilot-access.ts`).
+  and `@earendil-works/pi-ai` (bounded allowlist `1.8.0` or `1.9.0`, `#555`) is
+  resolved at runtime from the required `@deepseek-ai/dsh-llm-pi-ai` peer via
+  `src/host-pi-ai.ts` (enforcing exact allowlisted version, safe
+  package-internal `exports` without traversal/symlink escape, and
+  single-instance manifest/version parity in `src/native-copilot-access.ts`).
 - **Bundle non-shared plugin runtime libraries**: Pure-JS plugin-owned
   libraries (`zod@4.6.6` and `undici@6.28.1`) are bundled directly into `lib/`
   by `tsdown` and attributed in `THIRD_PARTY_NOTICES.md`. All three packages
