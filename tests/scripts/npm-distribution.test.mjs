@@ -181,6 +181,36 @@ test('host dist-tag failures are not retried and existing published bytes are on
   assert.equal(attempts, 1)
 })
 
+test('clean releases cannot lower a mapped cross-host channel or reconcile a regressed pointer', async () => {
+  const next = '0.5.0-alpha.1'
+  const core = '0.2.3-alpha.4'
+  const newerCore = '0.2.3-alpha.5'
+  const olderCore = '0.2.1-alpha.4'
+  const baseline = {
+    package: { name, version: next },
+    supportedBaselines: { dsh: { release: core, baselines: [core, newerCore, olderCore].map(release => ({ release })) } },
+    releaseLines: [
+      { core, version: next, status: 'pending' },
+      { core: newerCore, version: '0.6.0-alpha.1', status: 'published' },
+      { core: olderCore, version: '0.4.2-alpha.16', status: 'published' },
+    ],
+  }
+  const api = {
+    ...options({}), baseline,
+    manifest: { ...manifest(), version: next, engines: { dsh: core } },
+    readPackage: async () => ({ name, 'dist-tags': { alpha: '0.6.0-alpha.1' } }),
+    readVersion: async () => null,
+    publish: async () => assert.fail('must not write the main channel'),
+    addTag: async () => assert.fail('must not write the host tag'),
+  }
+  await assert.rejects(publishNpm(api), /Refusing to lower/)
+  await assert.rejects(publishNpm({
+    ...api, allowPublish: false,
+    readPackage: async () => ({ name, 'dist-tags': { alpha: '0.4.2-alpha.16', [`dsh-${core}`]: next } }),
+    readVersion: async () => ({ name, version: next, engines: { dsh: core }, dist: { integrity: sri } }),
+  }), /dist-tag is stranded/)
+})
+
 test('successful publication waits for delayed version and dist-tag visibility without another write', async () => {
   const clock = virtualClock()
   const calls = []
@@ -432,6 +462,12 @@ test('independent Core line publishes original bytes across a known historical g
   assert.equal(calls[0][3], 'alpha')
   tag = '0.4.2-alpha.16'
   assert.equal((await publishNpm(api)).reconciled, true)
+  assert.equal(calls.length, 1)
+  tag = '0.5.0-alpha.1'
+  assert.equal((await publishNpm({
+    ...api, allowPublish: false,
+    readTaggedVersion: async version => ({ name, version, engines: { dsh: '0.2.3-alpha.4' } }),
+  })).reconciled, true)
   assert.equal(calls.length, 1)
   existing = null
   tag = '0.1.0-alpha.2.dsh.0.2.1.alpha.5'

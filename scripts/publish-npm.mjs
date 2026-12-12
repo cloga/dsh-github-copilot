@@ -92,17 +92,20 @@ export async function publishNpm({
     const tagged = await readTaggedVersion(current)
     check(tagged?.name === NAME && tagged.version === current && typeof tagged.engines?.dsh === 'string',
       'Tagged npm version has no verified exact Core metadata')
-    // Published pointers may predate the new target's numeric version scheme.
-    const previous = parseVersion(current)
-    const core = parseVersion(tagged.engines.dsh)
-    const suffix = ['dsh', core.major.toString(), core.minor.toString(), core.patch.toString(), ...core.prerelease].join('.')
-    check(previous.build.length === 0 && core.build.length === 0
-      && previous.prerelease[0] === 'alpha' && /^[1-9]\d*$/.test(previous.prerelease[1] ?? '')
-      && previous.prerelease.slice(2).join('.') === suffix,
-    'Tagged npm version suffix differs from its verified exact Core metadata')
+    if (usesCleanReleaseVersioning(current)) {
+      dshHostTag(tagged.engines.dsh)
+    } else {
+      const previous = parseVersion(current)
+      const taggedCore = parseVersion(tagged.engines.dsh)
+      const suffix = ['dsh', taggedCore.major.toString(), taggedCore.minor.toString(), taggedCore.patch.toString(), ...taggedCore.prerelease].join('.')
+      check(previous.build.length === 0 && taggedCore.build.length === 0
+        && previous.prerelease[0] === 'alpha' && /^[1-9]\d*$/.test(previous.prerelease[1] ?? '')
+        && previous.prerelease.slice(2).join('.') === suffix,
+      'Tagged npm version suffix differs from its verified exact Core metadata')
+    }
     currentLine = { version: current, core: tagged.engines.dsh, status: 'published' }
   }
-  const differentCore = currentLine !== undefined && currentLine.core !== manifest.engines?.dsh
+  const differentHistoricalCore = !clean && currentLine !== undefined && currentLine.core !== core
   if (current !== undefined) {
     parseVersion(current)
     const currentTag = distributionTag(current)
@@ -115,7 +118,7 @@ export async function publishNpm({
   const report = reconciled => ({ state: 'published', version, tag, integrity: expected, reconciled, ...(hostTag ? { hostTag } : {}) })
   if (existing !== null) {
     verify(existing)
-    check(current !== undefined && (differentCore || compareVersions(current, version) >= 0),
+    check(current !== undefined && (differentHistoricalCore || compareVersions(current, version) >= 0),
       'npm version exists but dist-tag is stranded; maintainer must review before repairing the tag')
     if (hostTag) {
       const pointed = tags[hostTag]
@@ -127,7 +130,7 @@ export async function publishNpm({
   }
   check(allowPublish, 'Recovered release archive requires read-only npm reconciliation; missing version is not permission to publish')
   check(current === undefined || compareVersions(current, version) < 0
-    || (differentCore && currentLine.status === 'published'),
+    || (differentHistoricalCore && currentLine.status === 'published'),
     'Refusing to lower or overwrite a newer registry dist-tag')
   const previousHost = hostTag ? tags[hostTag] : undefined
   if (hostTag) {

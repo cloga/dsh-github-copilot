@@ -20,6 +20,9 @@
 
 ## 快速开始
 
+请使用精确宿主选择器返回的安装包，以及同一 Release 的 `SHA256SUMS`。
+若新版尚在发布、选择器返回上一版，请使用上一版。以下命令仅适用于选择器返回 `0.5.0-alpha.1` 的情况。
+
 1. 核对版本映射（`node scripts/select-core-release.mjs 0.2.3-alpha.4`）并下载校验适配 DSH `0.2.3-alpha.4` 的自包含发布包（零外部运行时 `dependencies`：通过 `@deepseek-ai/dsh-llm-pi-ai` 复用宿主 `@earendil-works/pi-ai` `1.8.0` 或 `1.9.0`，并将 `zod`/`undici` 打包进插件并附 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)）：
 
 ```sh

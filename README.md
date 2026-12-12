@@ -20,6 +20,10 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 
 ## Quick Start
 
+Use the exact-host selector's returned archive and the `SHA256SUMS` from that
+same release. If it selects the previous version while publication is pending,
+use that release instead. The commands below apply when it selects `0.5.0-alpha.1`.
+
 1. Check release mapping (`node scripts/select-core-release.mjs 0.2.3-alpha.4`) and download the verified self-contained archive for DSH `0.2.3-alpha.4` (zero external runtime `dependencies`; reuses host `@earendil-works/pi-ai` `1.8.0` or `1.9.0` via `@deepseek-ai/dsh-llm-pi-ai` and bundles `zod`/`undici` with notices in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)):
 
 ```sh
