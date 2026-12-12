@@ -1,0 +1,284 @@
+name: Upstream DSH adaptation
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: Exact official DSH version (blank selects the latest)
+        type: string
+        required: false
+      dry_run:
+        description: Verify artifacts and report the plan without generating or publishing a candidate
+        type: boolean
+        default: false
+      include_prerelease:
+        description: Allow alpha, beta, and release candidates
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-dsh-adaptation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref_name == github.event.repository.default_branch && github.repository == 'cloga/dsh-github-copilot'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      candidate: ${{ steps.discover.outputs.candidate }}
+      commit: ${{ steps.discover.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify official tag, npm artifact and Desktop installer
+        id: discover
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          INCLUDE_PRERELEASE: ${{ github.event_name == 'schedule' || inputs.include_prerelease }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP upstream-adapt
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $args = @('--output', (Join-Path $root plan.json))
+          if ($env:TARGET_VERSION) { $args += @('--target', $env:TARGET_VERSION) }
+          if ($env:INCLUDE_PRERELEASE -eq 'false') { $args += '--stable-only' }
+          $args += @('--installer', (Join-Path $root installer.exe))
+          node scripts/resolve-verifiable-upstream.mjs @args
+          if ($LASTEXITCODE -ne 0) { throw 'Official upstream probe failed' }
+          $p = Get-Content (Join-Path $root plan.json) -Raw | ConvertFrom-Json
+          $candidate = $p.kind -eq 'candidate' -and $env:DRY_RUN -ne 'true'
+          "candidate=$($candidate.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "commit=$($p.commit)" >> $env:GITHUB_OUTPUT
+          $verdict = if ($p.kind -eq 'current') { 'Already at the latest verifiable version.' } elseif (!$candidate) { 'Dry run: sync, verify and rolling PR writes not run.' } else { 'Generating candidate on the runner.' }
+          "DSH $($p.tag) ($($p.commit)): $verdict" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/checkout@v6
+        if: steps.discover.outputs.candidate == 'true'
+        with:
+          repository: cloga/dsh-windows-ops
+          ref: 75aed230850d3f9da498abf3a873c07c3db29e72
+          path: upstream-ops-tools
+          persist-credentials: false
+      - name: Extract signed installer as data and project the Desktop shared-package contract
+        id: extract
+        if: steps.discover.outputs.candidate == 'true'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP upstream-adapt
+          $installer = Join-Path $root installer.exe
+          $plan = Get-Content (Join-Path $root plan.json) -Raw | ConvertFrom-Json
+          node --input-type=module -e "import { verifyInstallerSignature } from './scripts/resolve-verifiable-upstream.mjs'; verifyInstallerSignature(process.argv[1])" $installer
+          if ($LASTEXITCODE -ne 0) { throw 'Official Desktop installer signature validation failed' }
+          node upstream-ops-tools/tools/native-asar-extract.mjs --seven-zip (Join-Path $env:ProgramFiles '7-Zip/7z.exe') --installer $installer --installer-bytes $plan.installer.bytes --installer-sha256 $plan.installer.sha256 --work-root $root
+          if ($LASTEXITCODE -ne 0) { throw 'Official Desktop archive extraction failed' }
+          node scripts/upstream-adapt.mjs --plan (Join-Path $root plan.json) --archive (Join-Path $root 'application/resources/app.asar') --ops upstream-ops-tools
+          if ($LASTEXITCODE -ne 0) { throw 'Official Desktop contract projection failed' }
+      - uses: pnpm/action-setup@v6
+        if: steps.discover.outputs.candidate == 'true'
+      - name: Resolve exact versions and stage only the sync inputs
+        id: lock
+        if: steps.discover.outputs.candidate == 'true'
+        shell: pwsh
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts --strict-peer-dependencies
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate lockfile resolution failed' }
+          $patch = Join-Path $env:RUNNER_TEMP 'upstream-adapt/candidate.patch'
+          git -c core.autocrlf=input add -- package.json pnpm-lock.yaml tests/fixtures/desktop-shared-package-contracts.json
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate staging failed' }
+          git diff --cached --check
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate diff validation failed' }
+          git diff --cached --binary "--output=$patch"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate patch generation failed' }
+      - uses: actions/upload-artifact@v4
+        if: steps.discover.outputs.candidate == 'true'
+        with:
+          name: upstream-candidate
+          path: |
+            ${{ runner.temp }}/upstream-adapt/candidate.patch
+            ${{ runner.temp }}/upstream-adapt/plan.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Summarize preparation outcome
+        if: always()
+        shell: pwsh
+        env:
+          DISCOVERY_STATUS: ${{ steps.discover.outcome }}
+          EXTRACT_STATUS: ${{ steps.extract.outcome }}
+          LOCK_STATUS: ${{ steps.lock.outcome }}
+        run: |
+          "- Discovery: $env:DISCOVERY_STATUS; Desktop contract extraction: $env:EXTRACT_STATUS; lockfile generation: $env:LOCK_STATUS" >> $env:GITHUB_STEP_SUMMARY
+
+  validate:
+    needs: prepare
+    if: needs.prepare.outputs.candidate == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            key: windows
+          - os: ubuntu-latest
+            key: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: dsh-upstream
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-candidate
+          path: ${{ runner.temp }}/upstream-adapt
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify frozen qualification on the unchanged base
+        shell: bash
+        run: |
+          node scripts/verify-agent-contract.mjs
+          node scripts/verify-deployment-baseline.mjs
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm test:scripts
+      - name: Apply candidate
+        id: apply
+        shell: bash
+        run: node scripts/upstream-adapt.mjs --apply "$RUNNER_TEMP/upstream-adapt/candidate.patch" > "$RUNNER_TEMP/upstream-adapt/proof.json"
+      - name: Install frozen candidate without lifecycle scripts
+        id: install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Collect independent candidate check outcomes
+        id: checks
+        shell: bash
+        run: |
+          failed=0
+          rows=()
+          check() {
+            local stage="$1" result
+            shift
+            echo "::group::$stage"
+            if "$@"; then result=0; else result=$?; failed=1; fi
+            echo "::endgroup::"
+            rows+=("$stage" "$result")
+          }
+          check candidate node scripts/upstream-adapt.mjs --plan "$RUNNER_TEMP/upstream-adapt/plan.json" --source dsh-upstream
+          check types pnpm typecheck
+          check test-types pnpm typecheck:tests
+          check build pnpm build
+          check tests pnpm test
+          check tooling node --test tests/scripts/upstream-adapt.test.mjs
+          check smoke pnpm verify:package
+          if [[ "$failed" == 0 ]]; then
+            check pack pnpm pack --ignore-scripts --pack-destination artifacts
+            if [[ "$failed" == 0 ]]; then
+              version="$(node -p "require('./package.json').version")"
+              check tarball pnpm verify:tarball -- "artifacts/dsh-github-copilot-$version.tgz"
+            else
+              rows+=(tarball null)
+            fi
+          else
+            rows+=(pack null tarball null)
+          fi
+          git diff --exit-code --quiet
+          test "$(git write-tree)" = "$(node -p 'require(process.argv[1]).tree' "$RUNNER_TEMP/upstream-adapt/proof.json")"
+          node -e 'const [out,...rows]=process.argv.slice(1); const result={}; for(let i=0;i<rows.length;i+=2) result[rows[i]]=JSON.parse(rows[i+1]); require("node:fs").writeFileSync(out,JSON.stringify(result)+"\n"); console.log(result)' "$RUNNER_TEMP/upstream-adapt/checks.json" "${rows[@]}"
+      - name: Record exact candidate tree and platform outcome
+        if: always()
+        shell: pwsh
+        env:
+          PLATFORM: ${{ matrix.key }}
+          APPLY_STATUS: ${{ steps.apply.outcome }}
+          INSTALL_STATUS: ${{ steps.install.outcome }}
+          CHECK_STATUS: ${{ steps.checks.outcome }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP upstream-adapt
+          New-Item -Force -ItemType Directory -Path $root | Out-Null
+          $report = @{ apply = $env:APPLY_STATUS; install = $env:INSTALL_STATUS; execute = $env:CHECK_STATUS }
+          if ($env:APPLY_STATUS -eq 'success') {
+            $proof = Get-Content (Join-Path $root proof.json) -Raw | ConvertFrom-Json
+            $report.base = $proof.base
+            $report.tree = $proof.tree
+          }
+          if ($env:CHECK_STATUS -eq 'success') {
+            $report.checks = Get-Content (Join-Path $root checks.json) -Raw | ConvertFrom-Json
+          }
+          $report | ConvertTo-Json -Depth 4 -Compress | Set-Content -Encoding utf8 (Join-Path $root "$($env:PLATFORM).json")
+          "- $env:PLATFORM candidate: patch=$env:APPLY_STATUS; frozen install=$env:INSTALL_STATUS; validation execution=$env:CHECK_STATUS" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-validation-${{ matrix.key }}
+          path: ${{ runner.temp }}/upstream-adapt/${{ matrix.key }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [prepare, validate]
+    if: needs.prepare.outputs.candidate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Require the repository-scoped publisher App
+        env:
+          UPSTREAM_ADAPT_APP_ID: ${{ vars.UPSTREAM_ADAPT_APP_ID }}
+          UPSTREAM_ADAPT_APP_PRIVATE_KEY: ${{ secrets.UPSTREAM_ADAPT_APP_PRIVATE_KEY }}
+        run: |
+          if [[ ! "$UPSTREAM_ADAPT_APP_ID" =~ ^[0-9]+$ || -z "$UPSTREAM_ADAPT_APP_PRIVATE_KEY" ]]; then
+            echo "::error::Configure the repository-scoped upstream adaptation App before publishing. Nothing has been pushed."
+            exit 1
+          fi
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.UPSTREAM_ADAPT_APP_ID }}
+          private-key: ${{ secrets.UPSTREAM_ADAPT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-candidate
+          path: ${{ runner.temp }}/upstream-adapt/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-validation-windows
+          path: ${{ runner.temp }}/upstream-adapt/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-validation-linux
+          path: ${{ runner.temp }}/upstream-adapt/linux
+      - name: Create or update the rolling PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/publish-upstream-adapt.mjs "$RUNNER_TEMP/upstream-adapt"
