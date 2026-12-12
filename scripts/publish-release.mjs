@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { assertCleanReleaseVersion, dshHostTag, PLUGIN_DISPLAY_NAME, usesCleanReleaseVersioning } from './release-policy.mjs'
 
 const REPOSITORY = 'cloga/dsh-github-copilot'
 const PACKAGE_NAME = 'dsh-github-copilot'
@@ -46,13 +47,22 @@ function validateInputs({ repository, token, sha, version, files }) {
  * Writes are never retried (except a ref POST 422 is reconciled with one exact GET).
  * An uncertain write fails closed; a later invocation reconciles remote state with GETs.
  */
-export async function publishRelease({ repository, token, sha, version, files, notes, fetch: fetchImpl = globalThis.fetch }) {
+export async function publishRelease({ repository, token, sha, version, dshVersion, files, notes, fetch: fetchImpl = globalThis.fetch }) {
   const assets = validateInputs({ repository, token, sha, version, files })
   check(notes === undefined || typeof notes === 'string' && notes.trim().length > 0
     && Buffer.byteLength(notes, 'utf8') <= 16 * 1024 && !notes.includes('\0'), 'Invalid source-bound release notes')
   check(typeof fetchImpl === 'function', 'A fetch implementation is required')
   const tag = `v${version}`
-  const body = notes === undefined ? `Release ${tag}.` : `Release ${tag}.\n\n${notes.trim()}`
+  const clean = usesCleanReleaseVersioning(version)
+  if (clean) {
+    assertCleanReleaseVersion(version)
+    dshHostTag(dshVersion)
+  }
+  const title = clean ? `${PLUGIN_DISPLAY_NAME} ${tag} (for DSH ${dshVersion})` : `${PACKAGE_NAME} ${version}`
+  const overview = clean
+    ? `Package: \`${PACKAGE_NAME}\`\n\nVersion: \`${version}\`\n\nDSH host: \`${dshVersion}\`\n\nnpm install ${PACKAGE_NAME}@${version}`
+    : `Release ${tag}.`
+  const body = notes === undefined ? overview : `${overview}\n\n${notes.trim()}`
   const prerelease = isPrerelease(version)
   const base = `https://api.github.com/repos/${repository}`
   const refPath = `/git/ref/tags/${tag}`
@@ -141,7 +151,7 @@ export async function publishRelease({ repository, token, sha, version, files, n
   function validateRelease(release, id) {
     check(release && Number.isSafeInteger(release.id) && release.id > 0 && (id === undefined || release.id === id)
       && release.tag_name === tag && release.target_commitish === sha
-      && release.name === `${PACKAGE_NAME} ${version}` && release.body === body
+      && release.name === title && release.body === body
       && typeof release.draft === 'boolean' && release.prerelease === prerelease,
     'Release metadata does not exactly match the expected version, commit, title, body, and prerelease state')
     check(!release.draft || release.immutable !== true, 'Draft release must remain mutable')
@@ -157,7 +167,7 @@ export async function publishRelease({ repository, token, sha, version, files, n
   if (!release) {
     ;({ data: release } = await request('POST', '/releases', {
       statuses: [201],
-      body: { tag_name: tag, target_commitish: sha, name: `${PACKAGE_NAME} ${version}`, body, draft: true, prerelease },
+      body: { tag_name: tag, target_commitish: sha, name: title, body, draft: true, prerelease },
     }))
     check(release?.draft === true, 'GitHub did not create a draft; refusing asset writes')
   }
@@ -224,7 +234,7 @@ export async function loadReleaseInputs({
   let manifest
   try { manifest = JSON.parse(await read(join(directory, 'package.json'), 'utf8')) } catch { throw new Error('Cannot read package.json') }
   check(manifest?.name === 'dsh-github-copilot' && isVersion(manifest.version) && manifest.version === expectedVersion,
-    'package.json must identify dsh-github-copilot at the exact expected stable version')
+    'package.json must identify dsh-github-copilot at the exact expected version')
   let notes
   if (manifest.releaseNotes !== undefined) {
     check(manifest.releaseNotes === 'CHANGELOG.md', 'Release notes must use the tracked CHANGELOG.md')
@@ -254,6 +264,7 @@ export async function loadReleaseInputs({
     files.push({ name, data })
   }
   const inputs = { repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, sha: head, version: manifest.version, files,
+    ...usesCleanReleaseVersioning(manifest.version) ? { dshVersion: manifest.engines?.dsh } : {},
     ...notes === undefined ? {} : { notes } }
   validateInputs(inputs)
   return inputs

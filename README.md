@@ -1,12 +1,12 @@
-# dsh-github-copilot
+# GitHub Copilot for DSH
 
 [![CI](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/cloga/dsh-github-copilot)](https://github.com/cloga/dsh-github-copilot/releases)
+[Plugin release v0.5.0-alpha.1](https://github.com/cloga/dsh-github-copilot/releases/tag/v0.5.0-alpha.1)
 [![License](https://img.shields.io/github/license/cloga/dsh-github-copilot)](./LICENSE)
 
 **English** | [简体中文](./README.zh.md)
 
-Plugin-only GitHub Copilot enhancement for DeepSeek Harness (DSH `0.2.3-alpha.4`).
+The `dsh-github-copilot` npm package adds GitHub Copilot to DeepSeek Harness (DSH `0.2.3-alpha.4`).
 It attaches directly to DSH's native `github-copilot` provider via published public APIs—no Core patches, external gateway, or second model provider.
 
 ## Key Features
@@ -20,23 +20,29 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 
 ## Quick Start
 
+Use the exact-host selector's returned archive and the `SHA256SUMS` from that
+same release. If it selects the previous version while publication is pending,
+use that release instead. The commands below apply when it selects `0.5.0-alpha.1`.
+
 1. Check release mapping (`node scripts/select-core-release.mjs 0.2.3-alpha.4`) and download the verified self-contained archive for DSH `0.2.3-alpha.4` (zero external runtime `dependencies`; reuses host `@earendil-works/pi-ai` `1.8.0` or `1.9.0` via `@deepseek-ai/dsh-llm-pi-ai` and bundles `zod`/`undici` with notices in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)):
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.5.0-alpha.1/dsh-github-copilot-0.5.0-alpha.1.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.5.0-alpha.1/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. Install into your target profile (Desktop's native package manager and bundled CLI differ from standalone profiles; see [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) and [standalone maintenance](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)):
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.1.0-alpha.3.dsh.0.2.3.alpha.4/dsh-github-copilot-0.1.0-alpha.3.dsh.0.2.3.alpha.4.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.5.0-alpha.1/dsh-github-copilot-0.5.0-alpha.1.tgz
 ```
 
 3. Open **Settings → Models**, configure native **GitHub Copilot**, sign in, run **Manage → Model preferences → Sync models**, and select any synced Copilot model in Chat or native subagents.
 
 ## Notes & Documentation
+
+Starting with `0.5.0-alpha.1`, new releases use increasing SemVer without a DSH suffix. `alpha` selects the shared prerelease channel, while `dsh-0.2.3-alpha.4` selects this exact host's track. Check the resolved version's `engines.dsh` before installing; `latest` remains stable-only. Hosts can have separate minor tracks such as `0.5.x` and `0.6.x`, but a release never moves a dist-tag backward. See [distribution and installation](./docs/npm-distribution.md).
 
 - **Scope & uninstalling**: DSH owns Auto, tools, history, and Usage; HydraFusion is out of scope. Removing the plugin unregisters its UI, header/protocol hooks, and `github-copilot-hosted` search without deleting native OAuth credentials, settings, or history. Switch Web search off `github-copilot-hosted` before removal; mixed-protocol or ID-only models left under a single native route `api` may need re-syncing after unload. Installation does not automatically run this preflight (`scripts/check-search-composition.mjs` checks for conflicting legacy Web settings).
 - **Documentation**: [Accounts](./docs/copilot-accounts.md) · [Model compatibility](./docs/model-compatibility-acceptance.md) · [Credits & usage](./docs/copilot-usage.md) · [Auto Review](./docs/auto-review-sampling.md) · [Distribution](./docs/npm-distribution.md) · [Contributing](./CONTRIBUTING.md) · [Agent guide](./AGENTS.md)

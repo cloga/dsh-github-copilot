@@ -1,7 +1,7 @@
 {
   "name": "dsh-github-copilot",
-  "description": "Account-aware GitHub Copilot models for DeepSeek Harness through its published native adapter.",
-  "version": "0.1.0-alpha.3.dsh.0.2.3.alpha.4",
+  "description": "GitHub Copilot for DSH: account-aware Copilot models through the native adapter.",
+  "version": "0.5.0-alpha.1",
   "releaseNotes": "CHANGELOG.md",
   "publishConfig": {
     "access": "public",
@@ -40,11 +40,13 @@
       "default": "./lib/manual-compaction-recovery.js"
     },
     "./deployment-baseline.json": "./deployment-baseline.json",
+    "./locale/en.json": "./locale/en.json",
     "./package.json": "./package.json"
   },
   "files": [
     "cordis.patch.yml",
     "deployment-baseline.json",
+    "locale/en.json",
     "lib/*.js",
     "lib/*.js.map",
     "lib/types/**/*.d.ts",
