@@ -429,7 +429,7 @@ test('older verified versions do not lower a newer dist-tag on reconciliation', 
   assert.equal(api.calls.length, 0)
 })
 
-test('independent Core line publishes original bytes across a known historical global alpha pointer', async () => {
+test('historical cross-host pointers permit read-only reconciliation but never a downgrade write', async () => {
   const qualifiedVersion = '0.1.0-alpha.1.dsh.0.2.1.alpha.5'
   const core = '0.2.1-alpha.5'
   const baseline = {
@@ -456,27 +456,29 @@ test('independent Core line publishes original bytes across a known historical g
       tag = qualifiedVersion
     },
   }
-  assert.equal((await publishNpm(api)).reconciled, false)
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][1], 'artifacts/original.tgz')
-  assert.equal(calls[0][3], 'alpha')
-  tag = '0.4.2-alpha.16'
+  await assert.rejects(publishNpm(api), /Refusing to lower/)
+  assert.equal(calls.length, 0)
+  existing = { name, version: qualifiedVersion, dist: { integrity: sri } }
   assert.equal((await publishNpm(api)).reconciled, true)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 0)
   tag = '0.5.0-alpha.1'
   assert.equal((await publishNpm({
     ...api, allowPublish: false,
     readTaggedVersion: async version => ({ name, version, engines: { dsh: '0.2.3-alpha.4' } }),
   })).reconciled, true)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 0)
+
   existing = null
+  await assert.rejects(publishNpm({
+    ...api, readTaggedVersion: async version => ({ name, version, engines: { dsh: '0.2.3-alpha.4' } }),
+  }), /Refusing to lower/)
   tag = '0.1.0-alpha.2.dsh.0.2.1.alpha.5'
   await assert.rejects(publishNpm({
     ...api, readTaggedVersion: async version => ({ name, version, engines: { dsh: core } }),
   }), /Refusing to lower/)
   await assert.rejects(publishNpm({ ...api, readTaggedVersion: async () => null }), /no verified exact Core/)
   await assert.rejects(publishNpm({ ...api, baseline: undefined }), /requires engines.dsh/)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 0)
 })
 
 test('historical suffixed channel pointers use published Core metadata, not new target numbering', async () => {
@@ -487,7 +489,7 @@ test('historical suffixed channel pointers use published Core metadata, not new 
   baseline.package.version = line.version = targetVersion
   delete line.previousVersion
   const candidate = { ...manifest(), version: targetVersion, engines: { dsh: core } }
-  const historicalVersion = '0.4.2-alpha.19.dsh.0.2.0.rc.2'
+  const historicalVersion = '0.1.0-alpha.2.dsh.0.2.0.rc.2'
   let tag = historicalVersion
   let existing = null
   const calls = []

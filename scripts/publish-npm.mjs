@@ -105,7 +105,6 @@ export async function publishNpm({
     }
     currentLine = { version: current, core: tagged.engines.dsh, status: 'published' }
   }
-  const differentHistoricalCore = !clean && currentLine !== undefined && currentLine.core !== core
   if (current !== undefined) {
     parseVersion(current)
     const currentTag = distributionTag(current)
@@ -118,6 +117,7 @@ export async function publishNpm({
   const report = reconciled => ({ state: 'published', version, tag, integrity: expected, reconciled, ...(hostTag ? { hostTag } : {}) })
   if (existing !== null) {
     verify(existing)
+    const differentHistoricalCore = !clean && currentLine !== undefined && currentLine.core !== core
     check(current !== undefined && (differentHistoricalCore || compareVersions(current, version) >= 0),
       'npm version exists but dist-tag is stranded; maintainer must review before repairing the tag')
     if (hostTag) {
@@ -129,8 +129,7 @@ export async function publishNpm({
     return report(true)
   }
   check(allowPublish, 'Recovered release archive requires read-only npm reconciliation; missing version is not permission to publish')
-  check(current === undefined || compareVersions(current, version) < 0
-    || (differentHistoricalCore && currentLine.status === 'published'),
+  check(current === undefined || compareVersions(current, version) < 0,
     'Refusing to lower or overwrite a newer registry dist-tag')
   const previousHost = hostTag ? tags[hostTag] : undefined
   if (hostTag) {

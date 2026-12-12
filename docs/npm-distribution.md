@@ -170,8 +170,9 @@ tokens in CI. Report GitHub tag/commit/assets/SHA-256 and npm version/SRI and
 both dist-tags separately. One channel succeeding is partial delivery.
 [Read-only reconciliation](./npm-publication-readback.md).
 
-Historical versions can retain a DSH suffix and follow the old readback contract;
-new clean versions do not inherit the historical cross-host reset exception.
+Historical versions can retain a DSH suffix and follow the old readback contract.
+The historical cross-host exception is read-only; every new npm write must
+advance its channel, even when recovering a historical version.
 For publisher-only recovery changes after an
 immutable release, the existing release plan selects the original annotated
 tag's source SHA. The normal workflow recovers its original archive and uses
