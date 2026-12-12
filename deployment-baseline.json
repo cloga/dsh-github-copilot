@@ -4095,6 +4095,7 @@
       "summarizeOversizedManualInput"
     ],
     "./deployment-baseline.json": [],
+    "./locale/en.json": [],
     "./package.json": []
   }
 }

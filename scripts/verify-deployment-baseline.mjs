@@ -104,6 +104,7 @@ const releaseAsset = `dsh-github-copilot-${packageJson.version}.tgz`
 const releaseBaseUrl = `https://github.com/cloga/dsh-github-copilot/releases/download/${releaseTag}`
 const releaseUrl = `${releaseBaseUrl}/${releaseAsset}`
 const releaseChecksumUrl = `${releaseBaseUrl}/SHA256SUMS`
+const displayLocale = 'locale/en.json'
 
 assert(manifest.schemaVersion === 1, 'schemaVersion must be 1')
 assert(manifest.baseline?.kind === 'standalone-dsh-plugin', 'standalone ownership marker is missing')
@@ -112,10 +113,9 @@ assert(manifest.package?.name === packageJson.name, 'package name differs')
 assert(manifest.package?.version === packageJson.version, 'package version differs')
 validatePublicPackage(packageJson)
 if (usesCleanReleaseVersioning(packageJson.version)) {
-  const locale = 'locale/en.json'
-  assert(packageJson.exports?.[`./${locale}`] === `./${locale}` && packageJson.files.includes(locale),
+  assert(packageJson.exports?.[`./${displayLocale}`] === `./${displayLocale}` && packageJson.files.includes(displayLocale),
     'DSH plugin display locale must be exported and packed')
-  assert((await readJson(locale)).meta?.title === PLUGIN_DISPLAY_NAME
+  assert((await readJson(displayLocale)).meta?.title === PLUGIN_DISPLAY_NAME
     && packageJson.description.startsWith(`${PLUGIN_DISPLAY_NAME}:`), 'Plugin display metadata differs')
 }
 assert(manifest.evidence?.kind === 'source-and-synthetic-test-inventory', 'evidence scope must distinguish local inventory from live proof')
@@ -688,6 +688,7 @@ for (const symbol of manifest.requiredExports?.['.'] ?? []) {
   assert(index.includes(symbol), `root export ${symbol} is missing`)
 }
 const expectedExportSubpaths = ['.', './client', './remote', './routed-web', './web-delegate', './manual-compaction-recovery', './deployment-baseline.json', './package.json']
+if (usesCleanReleaseVersioning(packageJson.version)) expectedExportSubpaths.push(`./${displayLocale}`)
 const declaredExportSubpaths = Object.keys(manifest.requiredExports ?? {}).sort()
 const packageExportSubpaths = Object.keys(packageJson.exports ?? {}).sort()
 assert(JSON.stringify(declaredExportSubpaths) === JSON.stringify([...expectedExportSubpaths].sort()), 'required export inventory differs')

@@ -213,6 +213,10 @@ test('current repository metadata and selector mapping use exact Core, not globa
   const baseline = await read('deployment-baseline.json')
   assert.ok(manifest.files.includes('scripts/select-core-release.mjs'))
   assert.ok(manifest.files.includes('scripts/release-policy.mjs'))
+  assert.deepEqual(Object.keys(baseline.requiredExports).sort(), Object.keys(manifest.exports).sort())
+  const displayPath = manifest.exports['./locale/en.json'].slice(2)
+  assert.ok(manifest.files.includes(displayPath))
+  assert.equal((await read(displayPath)).meta.title, 'GitHub Copilot for DSH')
   const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8')
   const readmeZh = await readFile(new URL('../../README.zh.md', import.meta.url), 'utf8')
   assertReleaseMetadata({
