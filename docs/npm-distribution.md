@@ -1,6 +1,7 @@
-# Distribution and installation
+# GitHub Copilot for DSH: distribution and installation
 
-Every new version is distributed through an immutable GitHub Release and public
+The npm package and repository remain `dsh-github-copilot`. Every new version
+is distributed through an immutable GitHub Release and public
 npm, using the **same original verified tarball**. Package bootstrap is complete;
 subsequent publication uses the configured OIDC Trusted Publisher. Earlier
 Release-only policy and one-time bootstrap tooling are historical.
@@ -56,12 +57,12 @@ package, move/reuse tags, repack immutable assets or publish placeholders.
 
 ## Exact-Core release lines
 
-Each exact DSH Core starts its own plugin sequence at
-`0.1.0-alpha.1.dsh.<normalized-Core>`; fixes for that Core increment `alpha.N`.
-Core `0.2.1-alpha.5` therefore starts at
-`0.1.0-alpha.1.dsh.0.2.1.alpha.5`, not a new global plugin minor. This is
-numbering only: implementation, Git history and reviewed compatibility evidence
-continue. No old release/tag is renamed or reused.
+Starting with `0.5.0-alpha.1`, releases use increasing `X.Y.Z` or
+`X.Y.Z-(alpha|beta|rc).N` with no embedded host suffix. The exact host is
+declared by `engines.dsh`, matching Core peers and the deployment baseline.
+Separate hosts can use minor tracks such as `0.5.x` and `0.6.x`; plan their
+version and channel order so the shared dist-tag never moves backward.
+Published historical versions and releases remain unchanged and parseable.
 
 `deployment-baseline.json.releaseLines` is the explicit selection map. It retains
 published anchors Core `0.2.0-rc.2` → plugin `0.4.2-alpha.15` and Core
@@ -71,25 +72,22 @@ Run `node scripts/select-core-release.mjs <exact-Core>` in a current source
 checkout or verified package. This read-only command looks up the mapped exact
 GitHub Release and npm version; it verifies the non-draft release, prerelease
 flag, named tarball/checksum assets and exact npm `engines.dsh` before returning
-an npm spec and Release/archive URLs. A missing pending entry reports pending;
-a Release without observable npm bytes reports incomplete; unknown Core
-versions fail explicitly. Network/auth/invalid metadata errors stop without a
-recommendation. The selector checks metadata and named assets; it does not run
+an npm spec and Release/archive URLs. If a pending candidate is absent from
+either channel, a recorded same-host `previousVersion` is eligible only after
+the same checks; without that anchor the selector reports pending or incomplete.
+Unknown hosts and network/auth/invalid metadata errors fail explicitly.
+The selector checks metadata and named assets; it does not run
 CI, download and hash the assets, compare npm tarball bytes, or verify a loaded
 Desktop. Check those separately. This map is a reviewed snapshot, not an
 automatic updater hook.
 
-Release validation checks the suffix against exact `engines.dsh`, baseline and
-Core peer metadata. It permits a lower numeric plugin version only for a new
-exact-Core line starting at alpha.1 with the previous published anchor retained;
-same-Core downgrades remain forbidden. Historical releases without a suffix stay
-valid historical anchors, not guessed current compatibility.
-
-The shared npm `alpha` pointer is chronological distribution state, **not**
-compatibility-aware selection, and can move to a lower SemVer for an explicitly
-mapped independent Core line. Never install from global `latest`/`alpha` or
-choose the global maximum without checking the exact-Core mapping. No new npm
-channels or old-Core maintenance commitment is introduced.
+The shared npm `alpha`, `beta`, `rc` and stable-only `latest` dist-tags
+select channels, **not** host compatibility. An additional `dsh-<host>` dist-tag
+selects the exact host track, for example `dsh-github-copilot@dsh-0.2.3-alpha.4`.
+Resolve it and check `engines.dsh` before installing; use the exact verified
+version for reproducible installs. For this release, `alpha` and
+`dsh-0.2.3-alpha.4` are expected to point to `0.5.0-alpha.1`; `latest` is not
+written by the prerelease.
 
 Read-only inspection of official alpha.5 CLI `apps/cli/src/plugin.ts`,
 `packages/boot/plugin-manager/src/operations.ts` and native boot compatibility
@@ -99,12 +97,18 @@ specs rely on post-fetch admission. These are not consumption of this
 plugin-owned map. No compatibility-aware
 native updater integration is qualified here. Continue to use separately approved
 exact-version/profile commands and the applicable Desktop CLI/preflight checks;
-the suffix alone does not make an incompatible package safe or migrate a profile.
+the dist-tag alone does not make an incompatible package safe or migrate a profile.
+
+Plugin releases use `GitHub Copilot for DSH v<version> (for DSH <host>)`.
+Desktop installer mirrors are separate `desktop-v<desktopVersion>` releases
+titled `[Desktop Mirror] DSH <desktopVersion>`. The repository documents mirror
+delivery but its automated release workflow publishes only the plugin.
 
 ## Trusted publishing
 
-[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) requires npm
->=11.5.1 and Node >=22.14.0. Publishing uses Node 24 and pinned npm 11.5.1;
+[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/#managing-dist-tags-with-trusted-publishing)
+requires npm 11.21.0 or later on the npm 11 line for OIDC dist-tag management.
+Publishing uses Node 24 and pinned npm 11.21.0;
 development retains the package's pnpm pin.
 
 | Publisher field | Value |
@@ -113,7 +117,7 @@ development retains the package's pnpm pin.
 | Owner / repository | `cloga` / `dsh-github-copilot` |
 | Workflow | `ci.yml` caller, not reusable `release.yml` |
 | Environment | Unset |
-| Allowed action | Direct `npm publish` |
+| Allowed actions | Direct `npm publish` and **Allow npm dist-tag** |
 
 Caller and reusable workflow grant `id-token: write`. No normal release uses
 `NPM_TOKEN` / `NODE_AUTH_TOKEN` or persistent-token fallback. Direct publication
@@ -122,6 +126,11 @@ approved, pending npm maintainer review/2FA, not live; it reserves the version.
 [`npm stage publish`](https://docs.npmjs.com/cli/v11/commands/npm-stage/) requires
 an existing package and cannot bootstrap one. Do not change auth/2FA policy to
 repair publication.
+
+**Before merging the first clean-version release**, a package maintainer must
+confirm `ci.yml` has **Allow npm dist-tag** in npm package settings; this is
+independent of publish access and off by default. Check the registry setting,
+not `npm whoami` or an anonymous `npm dist-tag ls`.
 
 ## Same bytes, recovery and tags
 
@@ -141,38 +150,41 @@ and never repacks/overwrites immutable bytes. Release assets include
 `SHA256SUMS`; npm receives that same archive with lifecycle scripts disabled.
 When the tagged package declares `releaseNotes: "CHANGELOG.md"`, publication
 uses only the exact matching version section from that tracked checkout.
-Reconciliation requires the identical body; older tags without that declaration
-retain their original `Release v<version>.` body. A warning must never be added
-to an old Release in a way that breaks its immutable provenance checks.
+Clean-version releases prepend deterministic package, version, host and exact
+npm install instructions. Reconciliation requires the identical title and body;
+historical tags retain the original rendering.
 
 Only registry E404 establishes absence. Auth, TLS, malformed metadata and network
 failures stop delivery. Existing exact versions require matching SRI and a
 same-channel tag at that version or newer; conflicting bytes fail closed.
 Visibility can lag a successful write. After successful/uncertain publication,
 wait for visibility and reconcile read-only; **never automatically republish**.
-A missing/older tag needs review, not a hidden dist-tag write.
-
-Within one exact-Core line, SemVer ordering prevents downgrades. A new mapped
-Core line may start lower than the historical global pointer; the publisher uses
-the archive's explicit mapping or exact published package engine metadata, never
-the suffix alone, to distinguish that transition. Unknown metadata fails closed.
-Reconciling existing older bytes never changes the pointer. Report GitHub tag/commit/assets/SHA-256 and npm version/SRI
-separately. A stable release may advance `latest` from a prerelease only when
-that pointer names a prerelease of the exact same SemVer core version; other
-cross-channel pointers and newer versions still fail closed. One channel
-succeeding is partial delivery.
+After readback proves the npm version, exact host, SRI and exact new main
+channel pointer, the workflow may add the host tag once and read it back.
+It refuses to overwrite a newer or mismatched host pointer. Existing versions
+and recovered artifacts are read-only: if a host tag is missing after an
+uncertain write, a maintainer must first verify the original npm bytes, main
+pointer and exact host, then repair only that tag before rerunning verification.
+Never republish, move a newer pointer backward, or fall back to persistent
+tokens in CI. Report GitHub tag/commit/assets/SHA-256 and npm version/SRI and
+both dist-tags separately. One channel succeeding is partial delivery.
 [Read-only reconciliation](./npm-publication-readback.md).
 
-An unmapped, already-published alpha pointer may retain historical numeric
-numbering such as `0.4.2-alpha.19.dsh.0.2.0.rc.2`. Its exact registry package
-name/version and `engines.dsh` must verify the complete DSH suffix, without
-requiring old bytes to adopt the new target's `0.1.0` numbering. Missing or
-mismatched metadata still fails closed; new target validation and same-Core
-monotonicity are unchanged. For publisher-only recovery changes after an
+Historical versions can retain a DSH suffix and follow the old readback contract;
+new clean versions do not inherit the historical cross-host reset exception.
+For publisher-only recovery changes after an
 immutable release, the existing release plan selects the original annotated
 tag's source SHA. The normal workflow recovers its original archive and uses
 the separately checked-out current publisher only after byte comparison; it
 never binds the immutable tag to the publisher revision or repacks the release.
+
+Contract references (verified 2026-12-12; recheck when changing the npm CLI
+pin, Trusted Publisher permissions or the DSH pin):
+[SemVer precedence](https://semver.org/#spec-item-11),
+[npm 11.21.0 dist-tag implementation](https://github.com/npm/cli/blob/v11.21.0/lib/commands/dist-tag.js),
+and [DSH `readPluginMeta` at `0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.4/packages/boot/app-boot/src/package-meta.ts).
+DSH reads `meta.title` from the exported `./locale/en.json` without running
+plugin code; no undocumented `displayName` field or package rename is needed.
 
 ## Installation preflight still applies
 

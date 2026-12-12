@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url'
 
 const REPOSITORY = 'cloga/dsh-github-copilot'
 const PACKAGE_NAME = 'dsh-github-copilot'
+export const PLUGIN_DISPLAY_NAME = 'GitHub Copilot for DSH'
+const cleanVersionFloor = '0.5.0-alpha.1'
 const importantPaths = new Set([
   'cordis.patch.yml', 'deployment-baseline.json',
-  'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  'package.json', 'locale/en.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
   'scripts/autonomy-evaluation.mjs', 'scripts/check-search-composition.mjs',
   'scripts/release-policy.mjs', 'scripts/select-core-release.mjs', 'tests/fixtures/autonomy-evaluation.json',
   'tsconfig.json', 'tsconfig.tests.json', 'tsdown.config.ts', 'vitest.config.ts',
@@ -65,6 +67,24 @@ export function isPrereleaseVersion(version) {
   return parseVersion(version).prerelease.length > 0
 }
 
+export function usesCleanReleaseVersioning(version) {
+  const { major, minor, patch } = parseVersion(version)
+  return compareVersions(`${major}.${minor}.${patch}`, '0.5.0') >= 0
+}
+
+export function assertCleanReleaseVersion(version) {
+  const { prerelease, build } = parseVersion(version)
+  if (build.length || (prerelease.length && (prerelease.length !== 2
+    || !['alpha', 'beta', 'rc'].includes(prerelease[0]) || !/^[1-9]\d*$/.test(prerelease[1])))) {
+    throw new Error('Expected clean release SemVer: X.Y.Z or X.Y.Z-(alpha|beta|rc).N with a positive iteration')
+  }
+}
+
+export function dshHostTag(core) {
+  assertCleanReleaseVersion(core)
+  return `dsh-${core}`
+}
+
 export function assertDshVersionIdentity(version, engineVersion, baselineVersion) {
   if (typeof engineVersion !== 'string' || typeof baselineVersion !== 'string') {
     throw new Error('DSH version identity requires engines.dsh and the deployment baseline release')
@@ -74,6 +94,11 @@ export function assertDshVersionIdentity(version, engineVersion, baselineVersion
   }
   const plugin = parseVersion(version)
   const core = parseVersion(engineVersion)
+  if (usesCleanReleaseVersioning(version)) {
+    assertCleanReleaseVersion(version)
+    dshHostTag(engineVersion)
+    return
+  }
   if (plugin.build.length > 0 || core.build.length > 0) {
     throw new Error('DSH version identity must not use build metadata')
   }
@@ -105,13 +130,21 @@ export function assertReleaseLines(baseline) {
     if (cores.has(line.core) || versions.has(line.version)) throw new Error('Duplicate release mapping')
     cores.add(line.core)
     versions.add(line.version)
-    if (parseVersion(line.version).prerelease.includes('dsh')) {
+    if (usesCleanReleaseVersioning(line.version) || parseVersion(line.version).prerelease.includes('dsh')) {
       assertDshVersionIdentity(line.version, line.core, line.core)
     } else if (line.status !== 'published') {
       throw new Error('Only historical published anchors may omit the DSH suffix')
     }
     if (!baseline.supportedBaselines?.dsh?.baselines?.some(entry => entry.release === line.core)) {
       throw new Error(`Release mapping has no exact Core baseline: ${line.core}`)
+    }
+    if (line.previousVersion !== undefined) {
+      if (line.status !== 'pending' || versions.has(line.previousVersion)
+        || compareVersions(line.previousVersion, line.version) >= 0) {
+        throw new Error('Invalid previous version for a pending exact-Core release')
+      }
+      assertDshVersionIdentity(line.previousVersion, line.core, line.core)
+      versions.add(line.previousVersion)
     }
   }
   const current = lines.find(line => line.core === baseline.supportedBaselines?.dsh?.release)
@@ -135,6 +168,15 @@ export function selectCoreRelease(baseline, core) {
 
 export async function verifyCoreReleaseAvailability(baseline, core, { fetchImpl = fetch } = {}) {
   const line = selectCoreRelease(baseline, core)
+  const result = await verifyMappedRelease(line, fetchImpl)
+  if (result.status !== 'published' && line.previousVersion !== undefined) {
+    return verifyMappedRelease({ core, version: line.previousVersion, status: 'published' }, fetchImpl)
+  }
+  return result
+}
+
+async function verifyMappedRelease(line, fetchImpl) {
+  const { core } = line
   const version = line.version
   const releaseResponse = await fetchImpl(
     `https://api.github.com/repos/${REPOSITORY}/releases/tags/v${version}`,
@@ -220,25 +262,25 @@ export function assessChange({ baseManifest, manifest, files, readme, readmeZh, 
   const newCoreLine = typeof manifest.engines?.dsh === 'string'
     && typeof baseManifest.engines?.dsh === 'string'
     && manifest.engines.dsh !== baseManifest.engines.dsh
-  if (newCoreLine) {
-    assertDshVersionIdentity(version, manifest.engines.dsh, baseline?.supportedBaselines?.dsh?.release)
-    const parsed = parseVersion(version)
-    if (parsed.major !== 0n || parsed.minor !== 1n || parsed.patch !== 0n
-      || parsed.prerelease[0] !== 'alpha' || parsed.prerelease[1] !== '1') {
-      throw new Error('A new exact-Core line must start at 0.1.0-alpha.1.dsh.<exact Core>')
+  if (comparison < 0) throw new Error(`Version downgrade is forbidden: ${baseManifest.version} -> ${version}`)
+  if ((important || newCoreLine) && comparison <= 0) {
+    throw new Error(`Important changes require a strictly newer SemVer than ${baseManifest.version}; update package.json, both READMEs, and deployment-baseline.json`)
+  }
+  const bumped = comparison > 0
+  if (bumped) {
+    assertCleanReleaseVersion(version)
+    if (manifest.engines?.dsh !== undefined && compareVersions(version, cleanVersionFloor) < 0) {
+      throw new Error(`New exact-Core releases must be at least ${cleanVersionFloor}`)
     }
+  }
+  if (newCoreLine) {
     const lines = assertReleaseLines(baseline)
     if (!lines.some(line => line.core === baseManifest.engines.dsh
       && line.version === baseManifest.version && line.status === 'published')) {
       throw new Error('New Core line must preserve the previous published exact-Core anchor')
     }
   }
-  if (!newCoreLine && comparison < 0) throw new Error(`Version downgrade is forbidden: ${baseManifest.version} -> ${version}`)
-  if (important && !newCoreLine && comparison <= 0) {
-    throw new Error(`Important changes require a strictly newer SemVer than ${baseManifest.version}; update package.json, both READMEs, and deployment-baseline.json`)
-  }
-  const bumped = newCoreLine || comparison > 0
-  if (bumped || parseVersion(version).prerelease.includes('dsh')) assertReleaseMetadata({
+  if (bumped || manifest.engines?.dsh !== undefined || parseVersion(version).prerelease.includes('dsh')) assertReleaseMetadata({
     version, readme, readmeZh, baseline, dshVersion: manifest.engines?.dsh, peers: manifest.peerDependencies,
   })
   return { important, bumped, version }
@@ -254,6 +296,10 @@ export function assessPlan({ manifest, head, tagInfo = null, files = [], githubR
   if (manifest?.name !== PACKAGE_NAME) throw new Error(`package.json must identify ${PACKAGE_NAME}`)
   const version = manifest.version
   parseVersion(version)
+  if (usesCleanReleaseVersioning(version)) {
+    assertCleanReleaseVersion(version)
+    dshHostTag(manifest.engines?.dsh)
+  }
   assertSha(head, 'HEAD')
   const tag = `v${version}`
   const recovery = githubRef.startsWith('refs/tags/')

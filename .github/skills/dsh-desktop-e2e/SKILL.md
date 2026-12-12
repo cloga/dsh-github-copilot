@@ -75,6 +75,7 @@ work.
    and block publication rather than uploading binaries.
 4. Publish the unmodified official Windows x64 EXE and provenance/checksum
    materials to an independent `desktop-v<version>` GitHub Release:
+   - Title it `[Desktop Mirror] DSH <desktopVersion>`. Do not rename historical mirrors.
    - Never commit the EXE to Git or mix it into plugin Releases.
    - Mark it clearly as an unofficial mirror of the unmodified official binary,
      preserve prerelease status, and never replace repository `Latest`.

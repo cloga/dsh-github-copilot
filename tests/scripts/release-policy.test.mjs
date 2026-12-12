@@ -60,6 +60,7 @@ test('important paths cover runtime, packaged scripts, package metadata and buil
 
 test('SemVer comparison handles prerelease precedence, numeric identifiers and builds', () => {
   for (const [newer, older] of [
+    ['0.5.0-alpha.1', '0.4.1'], ['0.5.0-alpha.1', '0.1.0-alpha.3.dsh.0.2.3.alpha.4'],
     ['0.4.0-alpha.3', '0.4.0-alpha.2'], ['0.4.0-alpha.10', '0.4.0-alpha.9'],
     ['0.4.0-beta.1', '0.4.0-alpha.99'], ['0.4.0-rc.1', '0.4.0-beta.9'],
     ['0.4.0', '0.4.0-rc.99'], ['0.4.1-alpha.1', '0.4.0'],
@@ -72,6 +73,27 @@ test('SemVer comparison handles prerelease precedence, numeric identifiers and b
   assert.deepEqual(parseVersion(version).prerelease, ['alpha', '4'])
   assert.equal(isPrereleaseVersion(version), true)
   assert.equal(isPrereleaseVersion('0.4.0'), false)
+})
+
+test('clean exact-host versions pass without a suffix and preserve a published same-host fallback', async () => {
+  const baseline = lineBaseline()
+  const next = '0.5.0-alpha.1'
+  baseline.package.version = next
+  Object.assign(baseline.releaseLines[2], { version: next, previousVersion: lineVersion })
+  const candidate = { name, version: next, engines: { dsh: coreVersion } }
+  assert.equal(assessChange({
+    baseManifest: { ...candidate, version: lineVersion },
+    manifest: candidate, files: ['package.json'], ...metadata(next), baseline,
+  }).bumped, true)
+  const response = (status, data) => ({ status, ok: status === 200, json: async () => data })
+  const result = await verifyCoreReleaseAvailability(baseline, coreVersion, {
+    fetchImpl: async url => url.endsWith(`v${next}`) ? response(404)
+      : url.endsWith(`v${lineVersion}`) ? response(200, {
+        tag_name: `v${lineVersion}`, draft: false, prerelease: true,
+        assets: [{ name: `${name}-${lineVersion}.tgz` }, { name: 'SHA256SUMS' }],
+      }) : response(200, { name, version: lineVersion, engines: { dsh: coreVersion } }),
+  })
+  assert.equal(result.npmSpec, `${name}@${lineVersion}`)
 })
 
 test('malformed and non-canonical SemVer fails closed while valid prereleases and builds pass', () => {
@@ -130,41 +152,36 @@ test('prerelease DSH suffix exactly matches engines.dsh and the deployment basel
   }), /must include its exact DSH Core version/)
   const baseManifest = { name, version: '0.4.2-alpha.16', engines: { dsh: '0.2.1-alpha.4' } }
   const manifest = { ...baseManifest, version: qualified, engines: { dsh: dshVersion } }
-  assert.deepEqual(assessChange({
+  assert.throws(() => assessChange({
     baseManifest, manifest, files: ['package.json'],
     readme: qualifiedMetadata.readme, readmeZh: qualifiedMetadata.readmeZh,
     baseline: qualifiedMetadata.baseline,
-  }), { important: true, bumped: true, version: qualified })
+  }), /downgrade/)
   assert.equal(compareVersions(qualified, baseManifest.version), -1)
 })
 
-test('exact-Core lines reset numbering only across verified metadata and retain historical anchors', () => {
+test('changing exact Core requires increasing clean versions and retaining historical anchors', () => {
+  const next = '0.5.0-alpha.1'
+  const baseline = lineBaseline()
+  baseline.package.version = next
+  baseline.releaseLines[2].version = next
   const options = {
     baseManifest: { name, version: '0.4.2-alpha.16', engines: { dsh: '0.2.1-alpha.4' } },
-    manifest: { name, version: lineVersion, engines: { dsh: coreVersion } },
-    files: ['package.json'], ...metadata(lineVersion), baseline: lineBaseline(),
+    manifest: { name, version: next, engines: { dsh: coreVersion } },
+    files: ['package.json'], ...metadata(next), baseline,
   }
   assert.equal(assessChange(options).bumped, true)
   assert.throws(() => assessChange({
     ...options, manifest: { ...options.manifest, peerDependencies: { '@deepseek-ai/dsh-agent': '0.2.1-alpha.4' } },
   }), /Core peer/)
   assert.throws(() => assessChange({
-    ...options, baseManifest: { ...options.baseManifest, engines: { dsh: coreVersion } },
+    ...options, manifest: { ...options.manifest, version: lineVersion },
   }), /downgrade/)
   assert.throws(() => assessChange({
-    ...options, manifest: { ...options.manifest, version: lineVersion.replace('alpha.1.', 'alpha.2.') },
-  }), /must start at/)
-  const missingAnchor = lineBaseline()
-  missingAnchor.releaseLines = missingAnchor.releaseLines.filter(row => row.core !== '0.2.1-alpha.4')
+    ...options, manifest: { ...options.manifest, version: `${next}.dsh.0.2.1.alpha.5` },
+  }), /clean release SemVer/)
+  const missingAnchor = { ...baseline, releaseLines: baseline.releaseLines.filter(row => row.core !== '0.2.1-alpha.4') }
   assert.throws(() => assessChange({ ...options, baseline: missingAnchor }), /preserve the previous/)
-  const next = lineVersion.replace('alpha.1.', 'alpha.2.')
-  const nextBaseline = lineBaseline()
-  nextBaseline.package.version = next
-  nextBaseline.releaseLines[2].version = next
-  assert.equal(assessChange({
-    baseManifest: options.manifest, manifest: { ...options.manifest, version: next },
-    files: ['src/index.ts'], ...metadata(next), baseline: nextBaseline,
-  }).bumped, true)
   const build = lineVersion.replace('.dsh.', '+dsh.')
   assert.throws(() => assertDshVersionIdentity(build, coreVersion, coreVersion), /build metadata/)
   assert.throws(() => assertDshVersionIdentity(lineVersion, `^${coreVersion}`, `^${coreVersion}`), /SemVer/)

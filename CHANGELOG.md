@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.5.0-alpha.1 (prepared)
+
+- Use the display name GitHub Copilot for DSH without changing the npm package name or the exact DSH `0.2.3-alpha.4` requirement.
+- Adopt increasing plugin SemVer and add the `dsh-0.2.3-alpha.4` npm tag alongside `alpha`. Keep stable `latest` and existing releases unchanged.
+
 ## 0.1.0-alpha.3.dsh.0.2.3.alpha.4 (prepared)
 
 - Allow the host-reused `@earendil-works/pi-ai` loader (`src/host-pi-ai.ts`) and native catalog qualification (`src/native-copilot-access.ts`) to accept verified host `@earendil-works/pi-ai@1.9.0` alongside `1.8.0` via an explicit bounded allowlist (`HOST_PI_AI_SUPPORTED_VERSIONS = ['1.8.0', '1.9.0']`), restoring compatibility with DSH `0.2.3-alpha.4` nightly Desktop builds (`0.2.3-alpha.4.20261211.22`) that bundle `pi-ai@1.9.0` while preserving exact single-instance manifest parity, captured-version drift revocation, strict `exports` validation, and rejection of unsupported versions (`#555`).

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { assertTaggedRuntimeClosure } from './tagged-runtime-closure.mjs'
 import { validatePublicPackage } from './publish-npm.mjs'
-import { assertDshVersionIdentity, assertReleaseLines } from './release-policy.mjs'
+import { assertDshVersionIdentity, assertReleaseLines, PLUGIN_DISPLAY_NAME, usesCleanReleaseVersioning } from './release-policy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -111,12 +111,22 @@ assert(manifest.baseline?.source === 'https://github.com/cloga/dsh-github-copilo
 assert(manifest.package?.name === packageJson.name, 'package name differs')
 assert(manifest.package?.version === packageJson.version, 'package version differs')
 validatePublicPackage(packageJson)
+if (usesCleanReleaseVersioning(packageJson.version)) {
+  const locale = 'locale/en.json'
+  assert(packageJson.exports?.[`./${locale}`] === `./${locale}` && packageJson.files.includes(locale),
+    'DSH plugin display locale must be exported and packed')
+  assert((await readJson(locale)).meta?.title === PLUGIN_DISPLAY_NAME
+    && packageJson.description.startsWith(`${PLUGIN_DISPLAY_NAME}:`), 'Plugin display metadata differs')
+}
 assert(manifest.evidence?.kind === 'source-and-synthetic-test-inventory', 'evidence scope must distinguish local inventory from live proof')
 assert(manifest.evidence.peerRangeMeaning === 'package-admission-not-runtime-validation', 'peer admission must not claim every Core runtime is validated')
 for (const limit of ['live-discovery', 'live-model-transport', 'all-admitted-core-versions', 'published-release', 'local-upgrade']) {
   assert(manifest.evidence.doesNotProve?.includes(limit), `evidence limit is missing: ${limit}`)
 }
 for (const [path, content] of [['README.md', readme], ['README.zh.md', readmeZh]]) {
+  if (usesCleanReleaseVersioning(packageJson.version)) {
+    assert(content.split(/\r?\n/, 1)[0] === `# ${PLUGIN_DISPLAY_NAME}`, `${path} plugin display title differs`)
+  }
   const urls = content.match(/https:\/\/github\.com\/cloga\/dsh-github-copilot\/releases\/download\/v[^\s/)]+\/[^\s)]+/g) ?? []
   assert(urls.filter(url => url === releaseUrl).length === 2, `${path} must use the current tarball URL for install and verification`)
   assert(urls.filter(url => url === releaseChecksumUrl).length === 1, `${path} checksum URL differs from package version`)
@@ -792,7 +802,7 @@ for (const marker of [
   'scripts/prepare-release-artifact.mjs',
   'scripts/publish-npm.mjs',
   'id-token: write',
-  'npm@11.5.1',
+  'npm@11.21.0',
 ]) {
   assert(releaseWorkflow.includes(marker), `Release workflow is missing ${marker}`)
 }
