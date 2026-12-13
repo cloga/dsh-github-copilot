@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { isAbsolute, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -6,6 +5,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent as CoreAgent } from '@deepseek-ai/dsh-agent'
 import { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
 import { RUN_CODE_NAME, ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
@@ -18,7 +18,6 @@ import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
 import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 
-const require = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
 let activeSessionData: TestMemorySessionData | undefined
 const Session = {
   create: (
@@ -28,7 +27,6 @@ const Session = {
     inherited?: number,
   ) => createTestSession(id, seed as readonly SessionEvent[] | undefined, header as SessionHeader | undefined, inherited, activeSessionData),
 }
-const { SessionProjectionRegistry } = require('@deepseek-ai/dsh-session-projection') as { SessionProjectionRegistry: new(ctx: Context) => { register(definition: unknown): () => void; stateOf(session: CoreAgent['session'], key: string): unknown } }
 const PROVIDER = 'github-copilot-preview'
 // Session validates native absolute paths. This in-memory fixture needs no disk
 // directory, but its metadata must be valid on both Windows and POSIX runners.
@@ -41,12 +39,15 @@ const names = ['read', 'write', 'edit', 'pwsh', 'subagent', 'subagent_fork', 'wo
 
 async function fixture(execution: 'native' | 'ptc' = 'native') {
   const ctx = new Context(); contexts.push(ctx)
-  const systemPrompt = new SystemPrompt(ctx, {})
+  await ctx.plugin(TestMemorySessionData)
+  activeSessionData = ctx.get('sessionData') as TestMemorySessionData
+  await ctx.plugin(SessionProjectionRegistry)
+  const projections = ctx.get('sessionProjections')!
+  await ctx.plugin(SystemPrompt, {})
+  const systemPrompt = ctx.get('systemPrompt')!
   const tools = new ToolRuntime(ctx)
   const defaultExecutor = execution === 'native' ? new NativeToolRegistry() : new PtcToolRegistry(ctx, { name: RUN_CODE_NAME })
   tools.setRoot(defaultExecutor)
-  activeSessionData = new TestMemorySessionData(ctx)
-  const projections = new SessionProjectionRegistry(ctx)
   const presetKey = {}, presetScope = createScope(ctx, presetKey)
   for (const name of names) presetScope.ctx.get('tools')!.register(defineTool({ name, description: name, parameters: {},
     output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'ok' }] }, execute: async () => true }))

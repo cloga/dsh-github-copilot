@@ -10,6 +10,7 @@ import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
@@ -48,6 +49,7 @@ describe('native web ownership', () => {
     const mutate = vi.fn(async () => { throw new Error('unexpected fixture settings mutation') })
     const pluginSettings = { continuationDefaultHistory: [{ enabled: true, changedAt: 1 }] }
     await ctx.plugin(TestMemorySessionData)
+    await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)
@@ -94,6 +96,7 @@ describe('native web ownership', () => {
     const ctx = new Context()
     contexts.push(ctx)
     await ctx.plugin(TestMemorySessionData)
+    await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)

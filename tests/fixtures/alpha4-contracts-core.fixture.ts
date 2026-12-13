@@ -6,10 +6,12 @@ import type { Model, SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { createDeveloperMessage, createUserMessage, ReasoningEffortId, resolveRetryPolicy, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { Context } from '@deepseek-ai/cordis'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { PtcToolRegistry, renderToolsSdk } from '@deepseek-ai/dsh-tool-registry-ptc'
 import { projectToolSchema, RUN_CODE_NAME, ToolRuntime } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import { coreProviderView } from '../../src/pi-provider-bridge.ts'
 import type { SimpleNativeProvider } from '../../src/pi-provider-bridge.ts'
 import { filterCopilotToolRequest } from '../../src/tool-schema-compat.ts'
@@ -80,7 +82,9 @@ describe('fixed DSH public adapter and SDK contracts', () => {
   it('keeps native code-first PTC schema and runtime-specific SDK instructions intact', async () => {
     const ctx = new Context()
     try {
-      new SystemPrompt(ctx, {})
+      await ctx.plugin(TestMemorySessionData)
+      await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(SystemPrompt, {})
       new ToolRuntime(ctx)
       ctx.provide('ptcRuntime', { language: 'typescript', programFormat: 'function-body' } as never)
       const schemas = new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).getAll().map(tool => projectToolSchema(tool, false))
