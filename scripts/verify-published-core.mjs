@@ -45,6 +45,14 @@ export const CANDIDATE_CORE_RELEASES = Object.freeze({
     schemastery: '3.20.0-alpha.3',
     zod: '4.6.6',
   }),
+  '0.3.0-rc.1': Object.freeze({
+    commit: 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87',
+    piAi: '1.9.0',
+    cordis: '4.2.0',
+    loader: '1.2.0',
+    schemastery: '3.20.0',
+    zod: '4.6.6',
+  }),
 })
 const sections = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
 const rootFiles = ['tsconfig.json', 'tsconfig.tests.json', 'tsdown.config.ts', 'vitest.config.ts', 'cordis.patch.yml',

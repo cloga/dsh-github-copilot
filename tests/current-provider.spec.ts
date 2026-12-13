@@ -7,10 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { currentChatRoute } from '../src/current-provider.ts'
 import { GITHUB_COPILOT_PREVIEW_PROVIDER_ID as provider } from '../src/copilot-identity.ts'
 
-import { createTestSession } from './session-fixture.ts'
-
-// Use the unchanged public Session artifact owned by the installed Agent peer.
-const Session = { create: (id: Agent['id']) => createTestSession(id) }
+import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 
 function agentWithHeader(selection: { provider: string; model: string }): Agent {
   return { options: { provider: 'activation-C', model: 'C' },
@@ -86,6 +83,7 @@ describe('initiating Session route selection', () => {
   it.skipIf(typeof AgentRegistry.prototype.withInitiator !== 'function')(
     'uses native selected-model request headers across concurrent initiators despite stale activation options', async () => {
       const root = new Context()
+      await root.plugin(TestMemorySessionData)
       await root.plugin(SessionProjectionRegistry)
       const fiber = await root.plugin(AgentRegistry)
       const agents = root.agents
@@ -94,8 +92,8 @@ describe('initiating Session route selection', () => {
       ctx.get = ((name: string) => name === 'agents' ? agents
         : name === 'agentDefaultModel' ? { currentSelection: defaultRead } : undefined) as typeof ctx.get
       const seed = { provider: 'seed-C', model: 'seed-C' }
-      const a = { options: seed, session: Session.create('selection-A' as Agent['id']) } as unknown as Agent
-      const b = { options: seed, session: Session.create('selection-B' as Agent['id']) } as unknown as Agent
+      const a = { options: seed, session: createTestSession('selection-A' as Agent['id'], undefined, undefined, undefined, root.get('sessionData')) } as unknown as Agent
+      const b = { options: seed, session: createTestSession('selection-B' as Agent['id'], undefined, undefined, undefined, root.get('sessionData')) } as unknown as Agent
       const stateA = { lastUsed: null, pending: { provider: 'github-copilot', model: 'gpt-6.2-sol' } }
       const stateB = { lastUsed: null, pending: { provider: 'anthropic', model: 'claude-sonnet-4' } }
       const modelA = new AgentModel(() => stateA, a.session, seed)

@@ -8,7 +8,7 @@ import { migrationStatus, type MigrationSelection } from '../src/migration-statu
 import { GitHubCopilotAuthorizationController } from '../src/authorization-controller.ts'
 import remote, { GitHubCopilotMigrationStatusSchema, GitHubCopilotAuthorizationViewSchema } from '../src/remote.ts'
 
-import { createTestSession } from './session-fixture.ts'
+import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 
 // Unchanged installed Core artifacts; no private registries or implementation patches.
 const agentRequire = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
@@ -53,7 +53,7 @@ function fixture() {
   services.set('githubCopilotPreview', { ensure: forbidden, discover: forbidden })
   ctx.get = ((key: string) => services.get(key)) as typeof ctx.get
   const add = (id: string, status: 'idle' | 'running' = 'idle', config: MigrationSelection | undefined = native) => {
-    const session = Session.create(id as Agent['id'])
+    const session = createTestSession(id as Agent['id'], undefined, undefined, undefined, services.get('sessionData') as TestMemorySessionData | undefined)
     if (config) session.append('request/header', { header: { config: config as RequestConfig }, reason: 'initial' })
     const row = { id, status, session, get options() { return forbidden() } }
     rows.push(row)
@@ -88,7 +88,10 @@ describe('read-only live migration evidence', () => {
   })
 
   it('uses the real public Session projection registry for pending versus old request headers', () => {
-    const f = fixture(), projections = new SessionProjectionRegistry(f.ctx)
+    const f = fixture()
+    const sessionData = new TestMemorySessionData(f.ctx)
+    f.services.set('sessionData', sessionData)
+    const projections = new SessionProjectionRegistry(f.ctx)
     // Synthetic projection registration over the real Core driver and real Session.
     const dispose = projections.register({ key: 'modelSelection', stateVersion: 2,
       stateSchema: z.object({ pending: z.unknown() }), init: () => ({ pending: managed }),

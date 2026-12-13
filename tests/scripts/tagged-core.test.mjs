@@ -26,6 +26,7 @@ test('admits the exact 0.2.0-rc.2 source pin while retaining prior tagged baseli
     '0.2.2-rc.3': '38a6a5c965aa99ab525161efb7cc5cf1fe62fced',
     '0.2.2-rc.5': '9c2670d3bce5275e0d1610272958121af87787bb',
     '0.2.3-alpha.4': 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8',
+    '0.3.0-rc.1': 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87',
   })
 })
 
@@ -54,7 +55,8 @@ async function fixture(release = '0.1.3-alpha.1') {
   await mkdir(join(root, 'tests'), { recursive: true })
   await mkdir(core)
   await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'dsh-github-copilot', devDependencies: {
-    '@earendil-works/pi-ai': release === '0.2.3-alpha.4' ? '1.8.0'
+    '@earendil-works/pi-ai': release === '0.3.0-rc.1' ? '1.9.0'
+      : release === '0.2.3-alpha.4' ? '1.8.0'
       : ['0.2.2-rc.3', '0.2.2-rc.5'].includes(release) ? '1.3.0'
       : release === '0.2.1-alpha.5' || release === '0.2.1-rc.3' ? '1.1.0' : '0.87.1',
   } }))
@@ -213,9 +215,9 @@ test('maps import-condition mjs vendor exports without aliasing the plugin vendo
   assert.equal(resolver.resolveId('@deepseek-ai/schemastery', join(value.root, 'src/config.ts')), null)
 }))
 
-for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']) {
+for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']) {
   test(`selects the actual adapter, Session and Remote regression suite for ${release}`, async () => {
-    const recent = ['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(release)
+    const recent = ['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release)
     const modern = release.startsWith('0.2.0-') || recent
     const current = release === '0.2.0-rc.2' || recent
     const value = await fixture(release)
@@ -252,7 +254,7 @@ for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc
         await writeFile(join(value.root, 'tests/fixtures/alpha4-contracts-core.fixture.ts'), 'export {}')
         await writeFile(join(value.root, 'tests/fixtures/copilot-usage-selector-core.fixture.ts'), 'export {}')
       }
-      if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(release)) {
+      if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release)) {
         await writeFile(join(value.root, 'tests/native-web-composition.spec.ts'), 'export {}')
         await writeFile(join(value.root, 'tests/dual-model-host.spec.ts'), 'export {}')
         await writeFile(join(value.root, 'tests/loader-composition.spec.ts'), 'export {}')
@@ -260,7 +262,7 @@ for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc
         await writeFile(join(value.root, 'tests/fixtures/subagent-copilot-core.fixture.ts'), 'export {}')
         await writeFile(join(value.root, 'tests/fixtures/native-subagent-copilot-core.fixture.ts'), 'export {}')
         await writeFile(join(value.root, 'tests/fixtures/native-model-sync-core.fixture.ts'), 'export {}')
-        if (['0.2.2-rc.5', '0.2.3-alpha.4'].includes(release)) {
+        if (['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release)) {
           await writeFile(join(value.root, 'tests/native-copilot-search.spec.ts'), 'export {}')
         }
         value.nativeAddon = join(value.base, 'native-addon')
@@ -281,7 +283,7 @@ for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc
       const config = (await import(pathToFileURL(report.configPath).href)).default
       assert.equal(report.commit, TAGGED_CORE_RELEASES[release])
       assert.equal(config.test.env.DSH_PUBLISHED_CORE_RELEASE, release)
-      if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(release)) {
+      if (['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release)) {
         const guard = config.plugins.find(item => item.name === 'tagged-core-public-import-guard')
         const addon = join(value.nativeAddon, 'node_modules/@deepseek-ai/node-addon-system/flock.js')
         assert.equal(guard.resolveId('@deepseek-ai/node-addon-system/flock', join(value.core, 'packages/session/session-persistence-jsonl/src/lease.ts')), addon)
@@ -310,11 +312,11 @@ for (const release of ['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc
         ...current ? ['tests/fixtures/auto-review-copilot-core.fixture.ts'] : [],
         'tests/fixtures/session-context-core.fixture.ts', 'tests/fixtures/remote-core.fixture.ts',
         ...recent ? ['tests/fixtures/alpha4-contracts-core.fixture.ts', 'tests/fixtures/copilot-usage-selector-core.fixture.ts'] : [],
-        ...['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(release) ? ['tests/native-web-composition.spec.ts', 'tests/dual-model-host.spec.ts',
+        ...['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release) ? ['tests/native-web-composition.spec.ts', 'tests/dual-model-host.spec.ts',
           'tests/loader-composition.spec.ts',
           'tests/fixtures/tool-schema-core.fixture.ts', 'tests/fixtures/subagent-copilot-core.fixture.ts',
           'tests/fixtures/native-subagent-copilot-core.fixture.ts', 'tests/fixtures/native-model-sync-core.fixture.ts'] : [],
-        ...['0.2.2-rc.5', '0.2.3-alpha.4'].includes(release) ? ['tests/native-copilot-search.spec.ts'] : []])
+        ...['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(release) ? ['tests/native-copilot-search.spec.ts'] : []])
     } finally { await rm(value.base, { recursive: true, force: true }) }
   })
 }

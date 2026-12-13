@@ -20,7 +20,7 @@ for (const name of ['@deepseek-ai/dsh-authorization', '@deepseek-ai/dsh-llm-pi-a
 if (Object.keys(packageJson.dependencies ?? {}).length > 0 || Object.keys(packageJson.optionalDependencies ?? {}).length > 0) {
   throw new Error('published plugin must declare zero runtime dependencies (reuse host peers or bundle plugin-owned libs)')
 }
-for (const [name, version] of [['@earendil-works/pi-ai', '1.8.0'], ['zod', '4.6.6'], ['undici', '6.28.1']]) {
+for (const [name, version] of [['@earendil-works/pi-ai', '1.9.0'], ['zod', '4.6.6'], ['undici', '6.28.1']]) {
   if (packageJson.devDependencies?.[name] !== version) {
     throw new Error(`package development must retain ${name}@${version}`)
   }
@@ -83,7 +83,7 @@ if (typeof host.apply !== 'function' || !Array.isArray(host.inject)) {
   throw new Error('built Host must export apply and inject')
 }
 if (typeof host.getHostPiAiManifestPath !== 'function' || typeof host.getHostPiAiManifestPath() !== 'string') {
-  throw new Error('built Host must resolve host pi-ai@1.8.0 via @deepseek-ai/dsh-llm-pi-ai')
+  throw new Error('built Host must resolve host pi-ai@1.9.0 via @deepseek-ai/dsh-llm-pi-ai')
 }
 if (typeof host.createCopilotSystemTrustAgent !== 'function') {
   throw new Error('built Host must export createCopilotSystemTrustAgent')

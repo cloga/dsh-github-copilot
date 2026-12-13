@@ -26,6 +26,7 @@ const RC_021_3 = '0.2.1-rc.3'
 const RC_022_3 = '0.2.2-rc.3'
 const RC_022_5 = '0.2.2-rc.5'
 const ALPHA_023_4 = '0.2.3-alpha.4'
+const RC_030_1 = '0.3.0-rc.1'
 const alphaPins = new Map([
   [ALPHA, 'd347e703908d0406b7a7ef80e3a0e594d86b2215'],
   [ALPHA_015, '5dda764ed3aa172535a7967b06ff95d9cbfe536a'],
@@ -42,6 +43,7 @@ const alphaPins = new Map([
   [RC_022_3, '38a6a5c965aa99ab525161efb7cc5cf1fe62fced'],
   [RC_022_5, '9c2670d3bce5275e0d1610272958121af87787bb'],
   [ALPHA_023_4, 'da0d9842537f4ce472691d53ad9467eaa5a0b0a8'],
+  [RC_030_1, 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87'],
 ])
 function packageInfo(name: string): { version: string; path: string } {
   const path = realpathSync(require.resolve(`${name}/package.json`))
@@ -88,7 +90,7 @@ const expectedRelease = process.env.DSH_PUBLISHED_CORE_RELEASE ?? runtimeInfo.ve
 // An explicitly requested alpha or tagged-source run MUST execute the file
 // tests. Wrong installed packages/aliases fail identity checks rather than skip.
 const runAlpha = taggedEvidence || alphaPins.has(expectedRelease) || alphaPins.has(runtimeInfo.version)
-const runLegacyFileProjection = runAlpha && ![RC_020, RC_020_2, ALPHA_021_4, ALPHA_021_5, RC_021_3, RC_022_3, RC_022_5, ALPHA_023_4].includes(expectedRelease)
+const runLegacyFileProjection = runAlpha && ![RC_020, RC_020_2, ALPHA_021_4, ALPHA_021_5, RC_021_3, RC_022_3, RC_022_5, ALPHA_023_4, RC_030_1].includes(expectedRelease)
 const evidenceLabel = taggedEvidence ? 'unchanged tagged-source Core fixture' : 'published unmodified Core fixture'
 const MODEL = 'published-fixture-model'
 const contexts: Context[] = []

@@ -13,8 +13,8 @@ import { AgentRegistry, modelSelectionProjectionDefinition, type Agent } from '@
 import { SessionController } from '@deepseek-ai/dsh-api-session-controller'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
-import SessionStore from '@deepseek-ai/dsh-session-store'
-import { createTestSession } from '../session-fixture.ts'
+import SessionStore, { type Session } from '@deepseek-ai/dsh-session-store'
+import { createTestSession, TestMemorySessionData } from '../session-fixture.ts'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { COPILOT_CONTEXT_EVIDENCE, ContextEvidenceSchema, installContextEvidence } from '../../src/context-evidence.ts'
@@ -38,12 +38,12 @@ const managedPending: MigrationSelection = {
 }
 const defaultC: MigrationSelection = { provider: 'fixture-default', model: 'fixture-C' }
 const contexts: Context[] = []
-const expectedSessionFormatVersion = ['0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '') ? 4 : 3
+const expectedSessionFormatVersion = ['0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '') ? 4 : 3
 
 beforeAll(() => {
   // Fail rather than silently substitute the installed peer or another baseline.
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'])
+  expect(['0.1.5-alpha.1', '0.1.5-alpha.2', '0.1.5-rc.1', '0.1.5-rc.2', '0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'])
     .toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   expect(SESSION_FORMAT_VERSION).toBe(expectedSessionFormatVersion)
 })
@@ -79,10 +79,11 @@ async function fixture({ mountController = true } = {}) {
     contexts: { configureHost: registration, registerHost: registration },
   })
   provideDouble(ctx, 'fileUploads', { registerAgentResolver: registration })
+  const sessionData = new TestMemorySessionData(ctx)
   await ctx.plugin(SessionStore)
   const agents = new AgentRegistry(ctx)
   const created = new Set<string>()
-  if (['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
+  if (['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
     Reflect.apply(ctx.on, ctx, ['agent/created', async (payload: {
       agent: Agent
       source: string
@@ -93,7 +94,7 @@ async function fixture({ mountController = true } = {}) {
     }])
   }
   const projections = new SessionProjectionRegistry(ctx)
-  if (mountController && ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
+  if (mountController && ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
     await projections.register(modelSelectionProjectionDefinition)
   }
   let selectedDefault = defaultC
@@ -134,17 +135,17 @@ async function fixture({ mountController = true } = {}) {
   }) : undefined
   const shells: AgentShell[] = []
   const add = async (id: string, status: Agent['status'] = 'idle', parent?: Agent) => {
-    const empty = createTestSession(SessionId(id))
+    const empty = createTestSession(SessionId(id), undefined, undefined, undefined, sessionData)
     const session = parent === undefined ? empty : createTestSession(empty.id, [], {
       ...empty.header, origin: 'subagent', parentSession: parent.session.id, delegationDepth: 1,
-    })
+    }, undefined, sessionData)
     const shell: AgentShell = { id: session.id, session, status, ctx }
     Object.defineProperty(shell, 'options', { get: forbidden })
     // No fake loop: the real registry accepts an already-created Agent. Only its
     // public id/session/status/ctx leaves are used by registration and these reads.
     const agent = shell as Agent
     await agents.register(agent)
-    if (['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
+    if (['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')) {
       expect(created.has(agent.id)).toBe(true)
     }
     shells.push(shell)
@@ -191,7 +192,7 @@ describe('tagged Core public Session context (actual controller projection)', ()
     ).route).toEqual({ provider: managedPending.provider, model: managedPending.model })
     expect(f.projections.stateOf(agent.session, 'modelSelection')).toEqual(nativeSelection)
     agent.session.append('model/selection', { provider: otherB.provider, model: otherB.model })
-    expect(f.projections.stateOf(agent.session, COPILOT_CONTEXT_EVIDENCE)?.route)
+    expect(ContextEvidenceSchema.parse(f.projections.stateOf(agent.session, COPILOT_CONTEXT_EVIDENCE)).route)
       .toEqual({ provider: otherB.provider, model: otherB.model })
     await fiber.dispose()
     expect(f.projections.snapshot(agent.session).values).not.toHaveProperty(COPILOT_CONTEXT_EVIDENCE)
@@ -315,7 +316,7 @@ describe('tagged Core public Session context (actual controller projection)', ()
     expect(header?.adapterDefaults).toEqual({ reasoningEffort: true })
     expect(Object.isFrozen(header)).toBe(true)
     expect(Object.isFrozen(header?.config)).toBe(true)
-    const lastUsed = ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')
+    const lastUsed = ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(process.env.DSH_PUBLISHED_CORE_RELEASE ?? '')
       ? { provider: nativeA.provider, model: nativeA.model } : nativeA
     expect(f.projections.stateOf(a.session, 'modelSelection')).toEqual({ lastUsed, pending: null })
     expect(f.observe().sessions).toEqual([

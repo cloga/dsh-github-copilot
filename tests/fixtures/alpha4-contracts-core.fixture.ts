@@ -6,10 +6,12 @@ import type { Model, SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { createDeveloperMessage, createUserMessage, ReasoningEffortId, resolveRetryPolicy, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { Context } from '@deepseek-ai/cordis'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { PtcToolRegistry, renderToolsSdk } from '@deepseek-ai/dsh-tool-registry-ptc'
 import { projectToolSchema, RUN_CODE_NAME, ToolRuntime } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import { coreProviderView } from '../../src/pi-provider-bridge.ts'
 import type { SimpleNativeProvider } from '../../src/pi-provider-bridge.ts'
 import { filterCopilotToolRequest } from '../../src/tool-schema-compat.ts'
@@ -26,7 +28,7 @@ const model: Model<'openai-responses'> = {
 
 beforeAll(() => {
   expect(['published-artifact-runtime', 'tagged-source-runtime']).toContain(process.env.DSH_CORE_EVIDENCE)
-  expect(['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const release = process.env.DSH_PUBLISHED_CORE_RELEASE
   for (const name of ['@deepseek-ai/dsh-llm', '@deepseek-ai/dsh-llm-pi-ai']) {
     const path = findPackageJSON(name, import.meta.url)
@@ -80,7 +82,9 @@ describe('fixed DSH public adapter and SDK contracts', () => {
   it('keeps native code-first PTC schema and runtime-specific SDK instructions intact', async () => {
     const ctx = new Context()
     try {
-      new SystemPrompt(ctx, {})
+      await ctx.plugin(TestMemorySessionData)
+      await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(SystemPrompt, {})
       new ToolRuntime(ctx)
       ctx.provide('ptcRuntime', { language: 'typescript', programFormat: 'function-body' } as never)
       const schemas = new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).getAll().map(tool => projectToolSchema(tool, false))

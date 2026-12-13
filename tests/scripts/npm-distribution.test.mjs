@@ -483,11 +483,14 @@ test('historical cross-host pointers permit read-only reconciliation but never a
 
 test('historical suffixed channel pointers use published Core metadata, not new target numbering', async () => {
   const baseline = JSON.parse(await readFile(new URL('../../deployment-baseline.json', import.meta.url), 'utf8'))
-  const core = baseline.supportedBaselines.dsh.release
+  const core = '0.2.3-alpha.4'
   const line = baseline.releaseLines.find(entry => entry.core === core)
-  const targetVersion = line.previousVersion
+  const targetVersion = '0.1.0-alpha.3.dsh.0.2.3.alpha.4'
+  baseline.supportedBaselines.dsh.release = core
   baseline.package.version = line.version = targetVersion
+  line.status = 'pending'
   delete line.previousVersion
+  baseline.releaseLines = baseline.releaseLines.filter(entry => entry.core === core || entry.status === 'published')
   const candidate = { ...manifest(), version: targetVersion, engines: { dsh: core } }
   const historicalVersion = '0.1.0-alpha.2.dsh.0.2.0.rc.2'
   let tag = historicalVersion

@@ -41,9 +41,9 @@ async function independentCatalogFixture() {
   await writeFile(catalogPath, `export function getBuiltinModels() {
     return ${JSON.stringify([{ ...model, api: 'openai-completions' }])}
   }`)
-  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.2.3-alpha.4',
+  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.1',
     manifestPath: join(directory, 'adapter', 'package.json') }
-  const nativePi = { name: '@earendil-works/pi-ai', version: '1.8.0', manifestPath: nativeManifest,
+  const nativePi = { name: '@earendil-works/pi-ai', version: '1.9.0', manifestPath: nativeManifest,
     manifest: { exports: { './providers/*': { import: './dist/providers/*.js' } } } }
   const fiber: { uid: number | null; runtime: { callback: typeof NativeAdapter.apply } } = {
     uid: 1, runtime: { callback: NativeAdapter.apply },
@@ -262,7 +262,7 @@ describe('native Copilot protocol qualification', () => {
     expect(await captureNativeCopilot(fixture.ctx, () => {}, fixture.nativeManifest)).toBeUndefined()
   })
 
-  it('qualifies host pi-ai@1.9.0 alongside 1.8.0 and revokes on mid-flight pi-ai version drift', async () => {
+  it('qualifies host pi-ai@1.9.0 and revokes on mid-flight pi-ai version drift', async () => {
     const fixture = await independentCatalogFixture()
     fixture.nativePi.version = '1.9.0'
     const reasons: string[] = []
@@ -276,13 +276,13 @@ describe('native Copilot protocol qualification', () => {
   it('rejects unknown pi-ai versions and unresolvable public catalog exports', async () => {
     const fixture = await independentCatalogFixture()
     const reasons: string[] = []
-    for (const unsupported of ['1.2.0', '1.10.0']) {
+    for (const unsupported of ['1.2.0', '1.8.0', '1.10.0']) {
       fixture.nativePi.version = unsupported
       reasons.length = 0
       expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()
       expect(reasons).toContain('COPILOT_NATIVE_PI_UNPROVEN')
     }
-    fixture.nativePi.version = '1.8.0'
+    fixture.nativePi.version = '1.9.0'
     fixture.nativePi.manifest.exports['./providers/*'].import = '../../outside/*.js'
     reasons.length = 0
     expect(await captureNativeCopilot(fixture.ctx, code => reasons.push(code), fixture.nativeManifest)).toBeUndefined()

@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: deepseek-ai/deepseek-harness
-          ref: da0d9842537f4ce472691d53ad9467eaa5a0b0a8
+          ref: bb6cdc38265d7e445b9ae6e18ff025cc918a9b87
           path: dsh-upstream
           persist-credentials: false
       - uses: pnpm/action-setup@v6
@@ -130,7 +130,7 @@ jobs:
       - name: Verify current unchanged tagged runtime before packing
         shell: bash
         run: |
-          node scripts/verify-tagged-core.mjs prepare --root . --core dsh-upstream --target "$RUNNER_TEMP/copilot-tagged-release" --release 0.2.3-alpha.4 --native-addon "$RUNNER_TEMP/copilot-native-addon"
+          node scripts/verify-tagged-core.mjs prepare --root . --core dsh-upstream --target "$RUNNER_TEMP/copilot-tagged-release" --release 0.3.0-rc.1 --native-addon "$RUNNER_TEMP/copilot-native-addon"
           node node_modules/vitest/vitest.mjs run --config "$RUNNER_TEMP/copilot-tagged-release/vitest.config.mts"
       - name: Verify plugin package
         run: pnpm verify

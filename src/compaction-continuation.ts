@@ -9,7 +9,6 @@ import type { CompactionContinuationStatus, CompactionContinuationLifecycle } fr
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionMap { githubCopilotCompactionLifecycle: CompactionContinuationLifecycle }
-  interface SessionProjectionStateMap { githubCopilotCompactionLifecycle: CompactionContinuationLifecycle }
 }
 type Definition = Omit<ProjectionDefinition<typeof COMPACTION_CONTINUATION, CompactionContinuationLifecycle>, 'stateSchema' | 'wire'> & {
   stateSchema: typeof CompactionContinuationLifecycleSchema

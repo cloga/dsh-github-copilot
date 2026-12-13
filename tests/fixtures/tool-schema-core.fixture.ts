@@ -46,7 +46,7 @@ function response(tool: boolean) {
 
 it('preserves frozen native requests and conditional tool execution while adapting managed wire schemas', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const ctx = new Context()
   contexts.push(ctx)
   const wire: Array<{ tools?: Array<{ name: string; parameters: { properties?: Record<string, unknown> } }> }> = []
@@ -83,14 +83,14 @@ it('preserves frozen native requests and conditional tool execution while adapti
       yield { type: 'finish', reason: { kind: 'stop' } }
     }
   })
-  await ctx.plugin(SessionStore)
   await ctx.plugin(TestMemorySessionData)
+  await ctx.plugin(SessionStore)
   await ctx.plugin(Projections)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(Tools, {})
   await ctx.plugin(NativeToolExecutor)
   await ctx.plugin(Agents)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   ctx.provide('tokenMeter', { estimateMessage: () => 1, measure: () => ({ totalTokens: 1 }) })
   const execute = vi.fn(async () => 'ok')
   const parameters = {

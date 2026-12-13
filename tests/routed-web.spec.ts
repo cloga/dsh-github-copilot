@@ -3,6 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { TestMemorySessionData } from './session-fixture.ts'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
@@ -41,6 +42,9 @@ function owner(provider: string, id: string): Agent {
 
 async function harness(fallback: 'none' | 'deepseek' = 'none', selectedProvider?: string, captured = false) {
   const ctx = new Context()
+  const sessionData = ctx.plugin(TestMemorySessionData)
+  cleanup.push(sessionData.dispose)
+  await sessionData
   const projections = ctx.plugin(SessionProjectionRegistry)
   cleanup.push(projections.dispose)
   await projections
