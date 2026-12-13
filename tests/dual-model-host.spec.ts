@@ -39,10 +39,8 @@ const names = ['read', 'write', 'edit', 'pwsh', 'subagent', 'subagent_fork', 'wo
 
 async function fixture(execution: 'native' | 'ptc' = 'native') {
   const ctx = new Context(); contexts.push(ctx)
-  await ctx.plugin(TestMemorySessionData)
-  activeSessionData = ctx.get('sessionData') as TestMemorySessionData
-  await ctx.plugin(SessionProjectionRegistry)
-  const projections = ctx.get('sessionProjections')!
+  activeSessionData = new TestMemorySessionData(ctx)
+  const projections = new SessionProjectionRegistry(ctx)
   await ctx.plugin(SystemPrompt, {})
   const systemPrompt = ctx.get('systemPrompt')!
   const tools = new ToolRuntime(ctx)

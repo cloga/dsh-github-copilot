@@ -6,7 +6,7 @@ import {
   SessionId,
   SessionLogOffset,
 } from '@deepseek-ai/dsh-session'
-import type { SessionEvent, SessionHeader, SessionHeaderMeta, SessionSeedEventState } from '@deepseek-ai/dsh-session'
+import type { EpochHeader, RequestContext, SessionEvent, SessionHeader, SessionHeaderMeta, SessionSeedEventState } from '@deepseek-ai/dsh-session'
 import {
   appendInheritedSeedMarker,
   ArraySessionData,
@@ -20,7 +20,7 @@ import type {
   SessionDataWriteOptions,
   SessionStoredStateRows,
 } from '@deepseek-ai/dsh-session-data'
-import { Session } from '@deepseek-ai/dsh-session-store'
+import { canonicalHeader, Session } from '@deepseek-ai/dsh-session-store'
 
 let standaloneSessionData: TestMemorySessionData | undefined
 
@@ -68,6 +68,20 @@ export function enterTestSession(ctx: Context, id?: SessionId, meta?: SessionHea
 
 /** Minimal non-durable SessionDataService for test fixtures that mount SessionProjectionRegistry / AgentLoop. */
 export class TestMemorySessionData extends SessionDataService {
+  constructor(ctx: Context) {
+    super(ctx)
+    void this.register<'requestHeader', EpochHeader | null>({
+      key: 'requestHeader',
+      init: () => null,
+      apply: (state, event) => event.type === 'request/header' ? canonicalHeader(event.data.header) : state,
+    })
+    void this.register<'requestContext', RequestContext | null>({
+      key: 'requestContext',
+      init: () => null,
+      apply: (state, event) => event.type === 'request/context' ? { ...event.data } : state,
+    })
+  }
+
   protected override createData(header: SessionHeader, options: SessionDataCreateOptions): Promise<SessionData> {
     return Promise.resolve().then(() => {
       const log = checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot')
