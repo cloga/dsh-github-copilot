@@ -1,7 +1,7 @@
 # GitHub Copilot for DSH
 
 [![CI](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml)
-[插件发布 v0.6.0-alpha.1](https://github.com/cloga/dsh-github-copilot/releases/tag/v0.6.0-alpha.1)
+[插件发布 v0.6.0-alpha.2](https://github.com/cloga/dsh-github-copilot/releases/tag/v0.6.0-alpha.2)
 [![License](https://img.shields.io/github/license/cloga/dsh-github-copilot)](./LICENSE)
 
 [English](./README.md) | **简体中文**
@@ -21,20 +21,20 @@
 ## 快速开始
 
 请使用精确宿主选择器返回的安装包，以及同一 Release 的 `SHA256SUMS`。
-若新版尚在发布、选择器返回上一版，请使用上一版。以下命令仅适用于选择器返回 `0.6.0-alpha.1` 的情况。
+若新版尚在发布、选择器返回上一版，请使用上一版。以下命令仅适用于选择器返回 `0.6.0-alpha.2` 的情况。
 
 1. 核对版本映射（`node scripts/select-core-release.mjs 0.3.0-rc.1`）并下载校验适配 DSH `0.3.0-rc.1` 的自包含发布包（零外部运行时 `dependencies`：通过 `@deepseek-ai/dsh-llm-pi-ai` 复用宿主 `@earendil-works/pi-ai@1.9.0`，并将 `zod`/`undici` 打包进插件并附 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)）：
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/dsh-github-copilot-0.6.0-alpha.1.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/dsh-github-copilot-0.6.0-alpha.2.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. 安装到目标 profile（Desktop 原生包管理器及内置 CLI 与独立 profile 维护不同，见 [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) 与 [独立 profile 维护](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)）：
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/dsh-github-copilot-0.6.0-alpha.1.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/dsh-github-copilot-0.6.0-alpha.2.tgz
 ```
 
 3. 打开**设置 → 模型**，配置原生 **GitHub Copilot** 并登录，点击 **Manage → Model preferences → Sync models** 同步模型，即可在对话和原生子代理中直接使用。

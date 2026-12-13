@@ -5,7 +5,13 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
-## 0.6.0-alpha.1 (prepared)
+## 0.6.0-alpha.2 (prepared)
+
+- Version-alignment follow-through for official DSH `0.3.0-rc.1` (`#559`) so the
+  protected `main`-push release workflow creates and publishes a clean `v0.6.0-alpha.2`
+  annotated tag without reusing the manually pushed `v0.6.0-alpha.1` tag.
+
+## 0.6.0-alpha.1 (unreleased; superseded by 0.6.0-alpha.2)
 
 - Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.3.0-rc.1` (`dsh-v0.3.0-rc.1`, commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`), `@deepseek-ai/cordis@4.2.0`, `@deepseek-ai/cordis-plugin-loader@1.2.0`, `@deepseek-ai/schemastery@3.20.0`, and host-reused `@earendil-works/pi-ai@1.9.0` (#559).
 - Add `0.3.0-rc.1` to Auto Review identity verification (`src/auto-review-sampling.ts`), remove retired `SessionProjectionStateMap` augmentations, and align test/fixture harnesses with `0.3.0-rc.1`'s `SessionData`-backed `SessionProjectionRegistry` and declarative-`agents`-free `AgentLoop` config while preserving `0.2.3-alpha.4` → `0.5.0-alpha.1` in `releaseLines` (#559).

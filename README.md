@@ -1,7 +1,7 @@
 # GitHub Copilot for DSH
 
 [![CI](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/cloga/dsh-github-copilot/actions/workflows/ci.yml)
-[Plugin release v0.6.0-alpha.1](https://github.com/cloga/dsh-github-copilot/releases/tag/v0.6.0-alpha.1)
+[Plugin release v0.6.0-alpha.2](https://github.com/cloga/dsh-github-copilot/releases/tag/v0.6.0-alpha.2)
 [![License](https://img.shields.io/github/license/cloga/dsh-github-copilot)](./LICENSE)
 
 **English** | [简体中文](./README.zh.md)
@@ -22,20 +22,20 @@ It attaches directly to DSH's native `github-copilot` provider via published pub
 
 Use the exact-host selector's returned archive and the `SHA256SUMS` from that
 same release. If it selects the previous version while publication is pending,
-use that release instead. The commands below apply when it selects `0.6.0-alpha.1`.
+use that release instead. The commands below apply when it selects `0.6.0-alpha.2`.
 
 1. Check release mapping (`node scripts/select-core-release.mjs 0.3.0-rc.1`) and download the verified self-contained archive for DSH `0.3.0-rc.1` (zero external runtime `dependencies`; reuses host `@earendil-works/pi-ai@1.9.0` via `@deepseek-ai/dsh-llm-pi-ai` and bundles `zod`/`undici` with notices in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)):
 
 ```sh
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/dsh-github-copilot-0.6.0-alpha.1.tgz
-curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/SHA256SUMS
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/dsh-github-copilot-0.6.0-alpha.2.tgz
+curl -fLO https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/SHA256SUMS
 sha256sum --check SHA256SUMS
 ```
 
 2. Install into your target profile (Desktop's native package manager and bundled CLI differ from standalone profiles; see [Desktop CLI](./docs/npm-distribution.md#desktop-bundled-cli-on-official-rc2) and [standalone maintenance](./docs/npm-distribution.md#controlled-offline-cli-maintenance-for-standalone-profiles)):
 
 ```sh
-dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.1/dsh-github-copilot-0.6.0-alpha.1.tgz
+dsh plugin --profile web add https://github.com/cloga/dsh-github-copilot/releases/download/v0.6.0-alpha.2/dsh-github-copilot-0.6.0-alpha.2.tgz
 ```
 
 3. Open **Settings → Models**, configure native **GitHub Copilot**, sign in, run **Manage → Model preferences → Sync models**, and select any synced Copilot model in Chat or native subagents.
