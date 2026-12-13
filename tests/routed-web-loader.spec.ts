@@ -9,6 +9,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
+import { TestMemorySessionData } from './session-fixture.ts'
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 const bundlePath = fileURLToPath(new URL('../cordis.patch.yml', import.meta.url))
@@ -59,6 +60,7 @@ describe('native web bundle with the public Loader', () => {
     const bundle = loadOverlayPatches('test', bundlePath)
     const patches = [...bundle, { id: 'github-copilot', disabled: true }]
     const ctx = await boot('copilot-route-test', config, patches, (root: Context) => {
+      root.plugin(TestMemorySessionData)
       root.plugin({
         name: 'synthetic-initiators',
         apply(c) {

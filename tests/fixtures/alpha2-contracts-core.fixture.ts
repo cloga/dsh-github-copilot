@@ -13,12 +13,13 @@ import { dualModelProjection, DUAL_MODEL_PROJECTION } from '../../src/dual-model
 import CopilotRoutedWeb from '../../src/routed-web.ts'
 import * as WebDelegate from '../../src/web-delegate.ts'
 import remote from '../../src/remote.ts'
+import { TestMemorySessionData } from '../session-fixture.ts'
 import { fixtureFetchHandler } from './gateway-peer.ts'
 
 
 beforeAll(() => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 const header = { id: SessionId('native-child'), version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false,
   parentSession: SessionId('native-parent'), origin: 'subagent' }
@@ -28,17 +29,22 @@ describe('exact official role and search contracts', () => {
   it('accepts the real official v3 descriptor and refolds an obsolete cached role projection', async () => {
     const ctx = new Context()
     try {
+      const sessionData = new TestMemorySessionData(ctx)
       const projections = new SessionProjectionRegistry(ctx)
-      projections.register(dualModelProjection)
+      await projections.register(dualModelProjection)
       expect(SUBAGENT_DESCRIPTOR_VERSION).toBe(3)
       const base = snapshotSubagentDescriptor({ mode: 'continuable', provider: 'spawn', label: 'execute' })
       const descriptor = { ...base, agentProvider: 'github-copilot-preview', agentModel: 'new-account-model', persona: 'executor', toolFilter: { allow: ['read'] } }
       const events = [event(descriptor)]
       expect(foldSubagentDescriptor(events)).toMatchObject({ version: 3, agentModel: 'new-account-model' })
       const old = { [DUAL_MODEL_PROJECTION]: { ver: 1, seq: SessionSeq(0), val: { ...dualModelProjection.init(header), child: null } } }
-      expect(projections.restoreFloor(old)).toBe(0)
-      const restored = projections.restore(old, events, SessionLogOffset(0), header, SessionLogOffset(0))
-      expect(restored.checkpoint[DUAL_MODEL_PROJECTION]).toMatchObject({ ver: 2, val: { invalid: false, child: { version: 3, agentModel: 'new-account-model' } } })
+      const restored = sessionData.replayDecodedLog(
+        { header, events, inheritedEventCount: SessionLogOffset(0), eventState: 'snapshot' },
+        { checkpoint: old },
+      )
+      const states = restored.getStates()
+      expect(states.meta[DUAL_MODEL_PROJECTION]).toMatchObject({ stateVersion: 2 })
+      expect(states.states[DUAL_MODEL_PROJECTION]).toMatchObject({ invalid: false, child: { version: 3, agentModel: 'new-account-model' } })
       expect(descriptor).toHaveProperty('label', 'execute') // Projection never rewrites durable input.
     } finally { await ctx.fiber.dispose() }
   })

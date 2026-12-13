@@ -56,7 +56,7 @@ function response(model: string) {
 
 it('routes native Copilot children across a confirmed account switch', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const directory = await mkdtemp(join(tmpdir(), 'copilot-subagent-fixture-'))
   const ctx = new Context()
   const release = Promise.withResolvers<void>()
@@ -176,7 +176,7 @@ it('routes native Copilot children across a confirmed account switch', async () 
         yield { type: 'finish', reason: { kind: 'stop' } }
       }
     })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(JsonlSessionPersistence, { root: join(directory, 'sessions'), compression: 'none' })
     await ctx.plugin(SubagentRuntime)
     await ctx.plugin(Spawn, { providerName: 'spawn' })

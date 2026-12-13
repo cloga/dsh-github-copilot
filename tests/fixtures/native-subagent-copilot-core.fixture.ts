@@ -40,7 +40,7 @@ function response(model: string) {
 
 it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently dispatches native Copilot subagents with the plugin %s', async state => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const model = githubCopilotProvider().getModels().find(entry => entry.api === 'openai-responses'
     && entry.reasoning && getSupportedThinkingLevels(entry).includes('low')
     && getSupportedThinkingLevels(entry).includes('high'))
@@ -123,7 +123,7 @@ it.each(['absent', 'enabled', 'disposed'] as const)('selects and concurrently di
         yield { type: 'finish', reason: { kind: 'stop' } }
       }
     })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(JsonlSessionPersistence, { root: join(directory, 'sessions'), compression: 'none' })
     await ctx.plugin(SubagentRuntime)
     await ctx.plugin(Spawn, { providerName: 'spawn' })

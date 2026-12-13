@@ -24,7 +24,7 @@ import {
 const contexts: Context[] = []
 beforeAll(() => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 afterEach(async () => {
   await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
@@ -77,14 +77,14 @@ describe('turn-scoped model exclusions on native Core', () => {
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(previewPlugin, { registerLegacyProvider: true, accountModelSettings: () => settings })
     await ctx.get('githubCopilotPreview')!.refresh()
-    await ctx.plugin(SessionStore)
     await ctx.plugin(TestMemorySessionData)
+    await ctx.plugin(SessionStore)
     await ctx.plugin(Projections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(Tools, {})
     await ctx.plugin(NativeToolExecutor)
     await ctx.plugin(Agents)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     ctx.provide('tokenMeter', { estimateMessage: () => 1, measure: () => ({ totalTokens: 1 }) })
     const execute = vi.fn(async () => {
       settings.excludedModelIds = [MODEL]

@@ -201,11 +201,10 @@ assert.ok(adapterManifest, '@deepseek-ai/dsh-llm-pi-ai peer must resolve')
 const expectedHostPi = findPackageJSON('@earendil-works/pi-ai', pathToFileURL(await realpath(adapterManifest)).href)
 assert.ok(expectedHostPi, 'host pi-ai must resolve from @deepseek-ai/dsh-llm-pi-ai')
 assert.equal(await realpath(hostPiPath), await realpath(expectedHostPi),
-  'plugin must reuse the exact allowlisted host pi-ai (1.8.0 or 1.9.0) instance owned by @deepseek-ai/dsh-llm-pi-ai')
+  'plugin must reuse the exact host pi-ai@1.9.0 instance owned by @deepseek-ai/dsh-llm-pi-ai')
 const hostPiManifest = JSON.parse(await readFile(hostPiPath, 'utf8'))
 assert.equal(hostPiManifest.name, '@earendil-works/pi-ai')
-assert.ok(['1.8.0', '1.9.0'].includes(hostPiManifest.version),
-  'host pi-ai version must be allowlisted (1.8.0 or 1.9.0): ' + hostPiManifest.version)
+assert.equal(hostPiManifest.version, '1.9.0')
 
 for (const name of ['@earendil-works/pi-ai', 'zod', 'undici']) {
   assert.throws(() => findPackageJSON(name, pathToFileURL(pkgPath).href),
@@ -309,8 +308,8 @@ console.log('EXPECTED_HOST_PI_AI_FAILURE:' + ${JSON.stringify(expectedCode)})
 }
 
 export function assertSmokeCoreRelease(coreRelease) {
-  if (coreRelease !== '0.2.3-alpha.4') {
-    throw new Error(`Install smoke is pinned to DSH 0.2.3-alpha.4; got ${JSON.stringify(coreRelease)}`)
+  if (coreRelease !== '0.3.0-rc.1') {
+    throw new Error(`Install smoke is pinned to DSH 0.3.0-rc.1; got ${JSON.stringify(coreRelease)}`)
   }
 }
 
@@ -319,7 +318,7 @@ async function expectHostPiAiFailure({ directory, name, dependencies, sourceDire
   await mkdir(fakePeerDir, { recursive: true })
   await writeFile(join(fakePeerDir, 'package.json'), JSON.stringify({
     name: '@deepseek-ai/dsh-llm-pi-ai',
-    version: '0.2.3-alpha.4',
+    version: '0.3.0-rc.1',
     type: 'module',
     exports: { '.': './index.js', './package.json': './package.json' },
   }), { flag: 'wx' })
@@ -391,7 +390,7 @@ export async function verifyInstalledPlugin({ archive, hostModules }) {
     const negative = []
     for (const [suffix, piVersion, expectedCode] of [
       ['missing-host-pi-ai', undefined, 'COPILOT_HOST_PI_AI_UNAVAILABLE'],
-      ['older-host-pi-ai', '1.7.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
+      ['older-host-pi-ai', '1.8.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
       ['newer-host-pi-ai', '1.10.0', 'COPILOT_HOST_PI_AI_VERSION_MISMATCH'],
     ]) {
       const directory = join(scratch, `host-peer-${suffix}`)

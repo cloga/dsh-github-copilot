@@ -24,7 +24,7 @@ import ManualRecovery from '../../src/manual-compaction-recovery.ts'
 const provider = 'github-copilot-preview'
 beforeAll(() => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 
 test.each([
@@ -36,14 +36,14 @@ test.each([
   vi.stubGlobal('fetch', forbiddenFetch)
   try {
     await root.plugin(Llm)
-    await root.plugin(SessionStore)
     await root.plugin(TestMemorySessionData)
+    await root.plugin(SessionStore)
     await root.plugin(Projections)
     await root.plugin(SystemPrompt, {})
     await root.plugin(Tools, {})
     await root.plugin(NativeToolExecutor)
     await root.plugin(Agents)
-    await root.plugin(AgentLoop, { agents: [] })
+    await root.plugin(AgentLoop, {})
     await root.plugin(TokenMeter)
     await root.plugin(Loader)
     root.loader.builtins.group = Group

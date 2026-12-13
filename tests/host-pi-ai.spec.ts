@@ -33,7 +33,7 @@ async function createMockPeerLayout(options: {
   const peerDir = join(root, 'node_modules', '@deepseek-ai', 'dsh-llm-pi-ai')
   const peerManifest = join(peerDir, 'package.json')
   await mkdir(peerDir, { recursive: true })
-  await writeFile(peerManifest, JSON.stringify({ name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.2.3-alpha.4' }))
+  await writeFile(peerManifest, JSON.stringify({ name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.1' }))
 
   const piDir = join(root, 'node_modules', '@earendil-works', 'pi-ai')
   const piManifest = join(piDir, 'package.json')
@@ -95,7 +95,7 @@ describe('host pi-ai loader', () => {
     expect(typeof loaded.estimate.estimateMessageTokens).toBe('function')
   })
 
-  it('loads all five required subpaths from validated peer-owned pi-ai@1.8.0 and pi-ai@1.9.0 layouts', async () => {
+  it('loads all five required subpaths from validated peer-owned pi-ai@1.9.0 layout', async () => {
     for (const version of HOST_PI_AI_SUPPORTED_VERSIONS) {
       expect(isSupportedHostPiAiVersion(version)).toBe(true)
       const fixture = await createMockPeerLayout({ piVersion: version })
@@ -122,12 +122,12 @@ describe('host pi-ai loader', () => {
     expect(resolved.manifest.version).toBe(HOST_PI_AI_VERSION)
   })
 
-  it('rejects missing pi-ai, mismatched package names, and unsupported versions outside 1.8.0/1.9.0', async () => {
+  it('rejects missing pi-ai, mismatched package names, and unsupported versions outside 1.9.0', async () => {
     const missing = await createMockPeerLayout({ omitPi: true })
     expect(() => resolveHostPiAiManifest(pathToFileURL(missing.peerManifest).href))
       .toThrow('COPILOT_HOST_PI_AI_UNAVAILABLE')
 
-    for (const unsupported of ['1.7.0', '1.10.0', '2.0.0']) {
+    for (const unsupported of ['1.7.0', '1.8.0', '1.10.0', '2.0.0']) {
       expect(isSupportedHostPiAiVersion(unsupported)).toBe(false)
       const wrongVersion = await createMockPeerLayout({ piVersion: unsupported })
       expect(() => resolveHostPiAiManifest(pathToFileURL(wrongVersion.peerManifest).href))

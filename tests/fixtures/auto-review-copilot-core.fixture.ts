@@ -22,7 +22,7 @@ import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permissio
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
-import { enterTestSession } from '../session-fixture.ts'
+import { enterTestSession, TestMemorySessionData } from '../session-fixture.ts'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Settings from '@deepseek-ai/dsh-settings'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -78,7 +78,7 @@ class ReviewerFixtureLoader extends Loader {
 
 beforeAll(() => {
   expect(['tagged-source-runtime', 'published-artifact-runtime']).toContain(process.env.DSH_CORE_EVIDENCE)
-  expect(['0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.0-rc.2', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
 })
 afterEach(async () => {
   await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
@@ -284,6 +284,7 @@ async function run(outcome: Outcome, automatic = false, thinking?: boolean, scop
   const preview = await ctx.plugin(previewPlugin, { registerLegacyProvider: true,
     chatRequestSettings: () => ({ responsesOmitTemperature: !automatic }) })
   await ctx.get('githubCopilotPreview')!.refresh()
+  await ctx.plugin(TestMemorySessionData)
   await ctx.plugin(SessionStore)
   await ctx.plugin(Projections)
   await ctx.plugin(SystemPrompt, {})

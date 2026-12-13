@@ -14,7 +14,7 @@ import { parseCredentialKey } from '@deepseek-ai/dsh-credentials'
 import LlmRuntime, { BlockAssembler, createUserMessage, LlmError, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { createTestSession } from './session-fixture.ts'
+import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 import type { GenerateOptions, Message, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as CorePiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -515,10 +515,11 @@ describe('account-local managed runtimes', () => {
     type ImageRef = Parameters<LlmRuntime['imageRequestTarget']>[2]
     const image: ImageRef = { attachmentId: 'synthetic-image' as ImageRef['attachmentId'],
       mediaType: 'image/png', bytes: 2_000_000, width: 4096, height: 4096 }
+    await harness.ctx.plugin(TestMemorySessionData)
     await harness.ctx.plugin(SessionProjectionRegistry)
     await harness.ctx.plugin(AgentRegistry)
-    const a = { session: createTestSession('canonical' as Agent['id']) } as unknown as Agent
-    const b = { session: createTestSession(second as Agent['id']) } as unknown as Agent
+    const a = { session: createTestSession('canonical' as Agent['id'], undefined, undefined, undefined, harness.ctx.get('sessionData')) } as unknown as Agent
+    const b = { session: createTestSession(second as Agent['id'], undefined, undefined, undefined, harness.ctx.get('sessionData')) } as unknown as Agent
     const project = (agent: Agent, model: string) => harness.ctx.agents.withInitiator(agent,
       () => harness.ctx.llm.imageRequestTarget(PREVIEW, model, image))
     expect(() => project(a, 'account-a-model')).toThrow('COPILOT_IMAGE_TARGET_METADATA_UNAVAILABLE')
@@ -2804,7 +2805,7 @@ describe('plugin-owned account Copilot route', () => {
       content: [{ type: 'image', attachment }], source: { kind: 'user' },
     })
     const first = await call(harness.ctx, { messages: [original] })
-    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4'].includes(coreRelease)) {
+    if (!['0.1.6-alpha.1', '0.1.6-alpha.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.3', '0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1'].includes(coreRelease)) {
       expect(first.assembler.finish).toEqual({ kind: 'stop' })
       return
     }

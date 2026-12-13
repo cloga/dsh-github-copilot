@@ -9,8 +9,8 @@ import type * as PiAiHeaders from '@earendil-works/pi-ai/api/github-copilot-head
 import type * as PiAiEstimate from '@earendil-works/pi-ai/utils/estimate'
 
 export const HOST_PI_AI_PACKAGE = '@earendil-works/pi-ai'
-export const HOST_PI_AI_VERSION = '1.8.0'
-export const HOST_PI_AI_SUPPORTED_VERSIONS = Object.freeze(['1.8.0', '1.9.0'] as const)
+export const HOST_PI_AI_VERSION = '1.9.0'
+export const HOST_PI_AI_SUPPORTED_VERSIONS = Object.freeze(['1.9.0'] as const)
 export const HOST_PI_AI_PEER = '@deepseek-ai/dsh-llm-pi-ai'
 
 export type HostPiAiSupportedVersion = typeof HOST_PI_AI_SUPPORTED_VERSIONS[number]
@@ -194,8 +194,8 @@ function resolvePeerManifestUrl(): string {
 }
 
 /**
- * Resolve and validate the host `@earendil-works/pi-ai` (`1.8.0` or `1.9.0`)
- * manifest owned by the `@deepseek-ai/dsh-llm-pi-ai` peer.
+ * Resolve and validate the host `@earendil-works/pi-ai@1.9.0` manifest owned by
+ * the `@deepseek-ai/dsh-llm-pi-ai` peer.
  */
 export function resolveHostPiAiManifest(peerManifestUrl?: string): HostPiAiManifest {
   const adapterManifestUrl = peerManifestUrl ?? resolvePeerManifestUrl()

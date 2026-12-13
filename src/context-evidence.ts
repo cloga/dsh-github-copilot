@@ -41,7 +41,6 @@ type ContextEvidenceDefinition = Omit<ProjectionDefinition<typeof COPILOT_CONTEX
 }
 declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionMap { githubCopilotContextEvidence: ContextEvidence }
-  interface SessionProjectionStateMap { githubCopilotContextEvidence: ContextEvidence }
 }
 const usageSchema = z.object({
   inputTokens: count, outputTokens: count, cacheReadTokens: count.optional(),

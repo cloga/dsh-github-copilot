@@ -16,16 +16,17 @@ import type { DualModelConfig } from '../src/dual-model-types.ts'
 
 import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import { createTestSession } from './session-fixture.ts'
+import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 
 const require = createRequire(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-agent'))
+let activeSessionData: TestMemorySessionData | undefined
 const Session = {
   create: (
     id: CoreAgent['id'],
     seed?: readonly unknown[],
     header?: unknown,
     inherited?: number,
-  ) => createTestSession(id, seed as readonly SessionEvent[] | undefined, header as SessionHeader | undefined, inherited),
+  ) => createTestSession(id, seed as readonly SessionEvent[] | undefined, header as SessionHeader | undefined, inherited, activeSessionData),
 }
 const { SessionProjectionRegistry } = require('@deepseek-ai/dsh-session-projection') as { SessionProjectionRegistry: new(ctx: Context) => { register(definition: unknown): () => void; stateOf(session: CoreAgent['session'], key: string): unknown } }
 const PROVIDER = 'github-copilot-preview'
@@ -34,7 +35,7 @@ const PROVIDER = 'github-copilot-preview'
 const FIXTURE_CWD = resolve(tmpdir(), 'dsh-github-copilot-dual-model-fixture')
 function operationId(label: string): string { return `00000000-0000-4000-8000-${createHash('sha256').update(label).digest('hex').slice(0, 12)}` }
 const contexts: Context[] = []
-afterEach(async () => { for (const ctx of contexts.splice(0)) await ctx.fiber.dispose(); vi.restoreAllMocks() })
+afterEach(async () => { activeSessionData = undefined; for (const ctx of contexts.splice(0)) await ctx.fiber.dispose(); vi.restoreAllMocks() })
 type FakeAgent = Pick<CoreAgent, 'id' | 'ctx' | 'session'> & { cancel: ReturnType<typeof vi.fn>; whenIdle(): Promise<void> }
 const names = ['read', 'write', 'edit', 'pwsh', 'subagent', 'subagent_fork', 'workflow', 'ralph', 'cordis_define', 'ask_user_question', 'todo_write', 'send_message', 'list_agents', 'interrupt_agent']
 
@@ -44,6 +45,7 @@ async function fixture(execution: 'native' | 'ptc' = 'native') {
   const tools = new ToolRuntime(ctx)
   const defaultExecutor = execution === 'native' ? new NativeToolRegistry() : new PtcToolRegistry(ctx, { name: RUN_CODE_NAME })
   tools.setRoot(defaultExecutor)
+  activeSessionData = new TestMemorySessionData(ctx)
   const projections = new SessionProjectionRegistry(ctx)
   const presetKey = {}, presetScope = createScope(ctx, presetKey)
   for (const name of names) presetScope.ctx.get('tools')!.register(defineTool({ name, description: name, parameters: {},

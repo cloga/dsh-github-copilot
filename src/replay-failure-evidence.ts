@@ -5,7 +5,6 @@ import type { ReplayFailureEvidence } from './replay-recovery-types.ts'
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionMap { githubCopilotReplayFailure: ReplayFailureEvidence }
-  interface SessionProjectionStateMap { githubCopilotReplayFailure: ReplayFailureEvidence }
 }
 type Definition = Omit<ProjectionDefinition<typeof REPLAY_FAILURE_PROJECTION, ReplayFailureEvidence>, 'stateSchema' | 'wire'> & {
   stateSchema: typeof ReplayFailureEvidenceSchema

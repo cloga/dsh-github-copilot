@@ -133,7 +133,7 @@ Historical and retired compatibility notes (retired model roles `#158`, legacy V
 
 ### Confirmed product scope (#455, #456)
 
-Current source target: official DSH `0.2.3-alpha.4`. The exact source commit and
+Current source target: official DSH `0.3.0-rc.1`. The exact source commit and
 dependency versions are recorded in `deployment-baseline.json` and `package.json`.
 
 The native enhancement request (#460/#461) adds only reviewer-scoped Responses
@@ -184,7 +184,7 @@ from live supplier acceptance.
 The user-confirmed direction on 2026-11-14 supersedes conflicting legacy feature
 requirements below: this plugin is a lightweight GitHub Copilot model integration
 for DSH Desktop, not a second agent product. The qualification target is the exact
-official DSH `0.2.3-alpha.4` source and published package graph. Each new revision
+official DSH `0.3.0-rc.1` source and published package graph. Each new revision
 requires its own CI and release evidence; a previous release does not qualify it.
 
 DSH owns application login, AgentLoop, model selection, Auto, parent-model
@@ -351,7 +351,7 @@ Login environments (#424) use only pinned native pi-ai OAuth for GitHub.com and
 validated single-label `tenant.ghe.com` Enterprise Cloud hosts. Preserve host
 binding through identity, duplicate checks, reauthorization and native refresh/
 discovery/request auth. Plugin identity rejects redirects; native OAuth redirect
-control is unavailable in pi-ai 1.8.0 and must not be claimed or emulated with a
+control is unavailable in pi-ai 1.9.0 and must not be claimed or emulated with a
 global Fetch patch/second flow. GHES and Enterprise quota remain unsupported.
 See `src/copilot-login-environment.ts` and `docs/copilot-accounts.md`.
 
@@ -503,7 +503,8 @@ The retained upstream baselines and current qualification target are:
 - Official tag `dsh-v0.2.1-rc.3`, commit `1f81c047fc48fa190a683e469daa699857e9afe8`; historical prerelease with a public `WebRuntime` Volatile-provider contract change.
 - Official tag `dsh-v0.2.2-rc.3`, commit `38a6a5c965aa99ab525161efb7cc5cf1fe62fced`; historical source and published-package qualification target.
 - Official tag `dsh-v0.2.2-rc.5`, commit `9c2670d3bce5275e0d1610272958121af87787bb`; historical source and published-package qualification target.
-- Official tag `dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`; current source and published-package qualification target.
+- Official tag `dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`; historical source and published-package qualification target.
+- Official tag `dsh-v0.3.0-rc.1`, commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`; current source and published-package qualification target.
 
 Release admission, development dependencies and CI target the exact current
 Core in `package.json`; prior pins are historical. The exact pi-ai,
@@ -555,7 +556,7 @@ For historical alpha.25, source markers, local rc.1-backed focused tests and fif
 - Package version, deployment-baseline version, README URLs, and the annotated `v<version>` tag must agree.
 - New versions use standard SemVer prerelease identifiers (`alpha`, `beta`, `rc`); do not add owner/user names to new version strings.
 - From `0.5.0-alpha.1`, use increasing `X.Y.Z` or `X.Y.Z-(alpha|beta|rc).N` without a DSH suffix. Keep exact `engines.dsh`, peers, baseline and `releaseLines` aligned. Preserve historical versions/tags and verify the host-specific npm `dsh-<host>` tag alongside the main channel; only stable versions use `latest`. Select by the explicit Core mapping using `scripts/select-core-release.mjs`, not the global maximum or shared channels. Do not promise native updater integration or old-Core maintenance.
-- **Reuse-first, bundle-fallback packaging (#553)**: Published `package.json` declares zero runtime `dependencies`/`optionalDependencies`. Reuse DSH/Cordis/Schemastery via exact `peerDependencies`, `react` via `dsh.client.external`, and host `@earendil-works/pi-ai@1.8.0` via `@deepseek-ai/dsh-llm-pi-ai` (`src/host-pi-ai.ts`, enforcing version, safe package-internal `exports`, and single-instance manifest parity). Bundle non-shared plugin runtime libs (`zod`, `undici`) into `lib/` via `tsdown` with `THIRD_PARTY_NOTICES.md` attribution, keeping exact pins in `devDependencies`. Enforced by `verify-package`, `verify-tarball`, `verify-desktop-package-graph`, and offline `verify-install-smoke`.
+- **Reuse-first, bundle-fallback packaging (#553)**: Published `package.json` declares zero runtime `dependencies`/`optionalDependencies`. Reuse DSH/Cordis/Schemastery via exact `peerDependencies`, `react` via `dsh.client.external`, and host `@earendil-works/pi-ai@1.9.0` via `@deepseek-ai/dsh-llm-pi-ai` (`src/host-pi-ai.ts`, enforcing version, safe package-internal `exports`, and single-instance manifest parity). Bundle non-shared plugin runtime libs (`zod`, `undici`) into `lib/` via `tsdown` with `THIRD_PARTY_NOTICES.md` attribution, keeping exact pins in `devDependencies`. Enforced by `verify-package`, `verify-tarball`, `verify-desktop-package-graph`, and offline `verify-install-smoke`.
 - The Release workflow must run the complete gate, pack the versioned tarball, publish `SHA256SUMS`, and create the Release only after every preceding step succeeds.
 - Release tags must never move or be reused. Repository tag rules and immutable-release settings enforce this for new releases.
 

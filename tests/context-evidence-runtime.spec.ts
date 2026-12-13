@@ -7,12 +7,13 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it } from 'vitest'
 import { COPILOT_CONTEXT_EVIDENCE, ContextEvidenceSchema, installContextEvidence } from '../src/context-evidence.ts'
-import { enterTestSession } from './session-fixture.ts'
+import { enterTestSession, TestMemorySessionData } from './session-fixture.ts'
 
 describe('public native context integration', () => {
   it('cold-folds real public checkpoint and same-step ordinary settlement without inferring occupancy', async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(TestMemorySessionData)
       await ctx.plugin(SessionStore)
       await ctx.plugin(SessionProjectionRegistry)
       const session = enterTestSession(ctx)
@@ -45,6 +46,7 @@ describe('public native context integration', () => {
   it('registers a strict independent wire projection, cold-folds request routing and disposes reversibly', async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(TestMemorySessionData)
       await ctx.plugin(SessionStore)
       await ctx.plugin(SessionProjectionRegistry)
       const session = enterTestSession(ctx)
@@ -61,7 +63,7 @@ describe('public native context integration', () => {
       })
       expect(ContextEvidenceSchema.parse(ctx.sessionProjections.stateOf(session, COPILOT_CONTEXT_EVIDENCE)).route)
         .toEqual({ provider: 'other', model: 'other' })
-      expect(ctx.sessionProjections.checkpoint(session)[COPILOT_CONTEXT_EVIDENCE]?.ver).toBe(3)
+      expect(session.readonlyView().getStates().meta[COPILOT_CONTEXT_EVIDENCE]?.stateVersion).toBe(3)
       await fiber.dispose()
       expect(ctx.sessionProjections.snapshot(session).values).not.toHaveProperty(COPILOT_CONTEXT_EVIDENCE)
     } finally { await ctx.fiber.dispose() }

@@ -10,7 +10,7 @@ import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { createScope, scopeTarget } from '@deepseek-ai/dsh-scope'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { createTestSession } from './session-fixture.ts'
+import { createTestSession, TestMemorySessionData } from './session-fixture.ts'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native'
 import { applyWebSearchTool } from '@deepseek-ai/dsh-tool-web'
@@ -47,6 +47,7 @@ describe('native web ownership', () => {
     contexts.push(ctx)
     const mutate = vi.fn(async () => { throw new Error('unexpected fixture settings mutation') })
     const pluginSettings = { continuationDefaultHistory: [{ enabled: true, changedAt: 1 }] }
+    await ctx.plugin(TestMemorySessionData)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)
@@ -92,6 +93,7 @@ describe('native web ownership', () => {
   it('keeps native web tool execution for a Copilot Agent before and after plugin disposal', async () => {
     const ctx = new Context()
     contexts.push(ctx)
+    await ctx.plugin(TestMemorySessionData)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin({ apply(owner) {
       new AgentRegistry(owner)
@@ -123,7 +125,7 @@ describe('native web ownership', () => {
     await ctx.plugin({ inject: ['web'], apply(owner) {
       owner.web.registerSearchProvider({ id: 'native', available: () => true, ready, search })
     } })
-    const session = createTestSession(SessionId('copilot-agent'))
+    const session = createTestSession(SessionId('copilot-agent'), undefined, undefined, undefined, ctx.get('sessionData'))
     session.append('request/header', { header: {
       config: { provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: 'account-model' },
     }, reason: 'initial' })
@@ -164,7 +166,7 @@ describe('native web ownership', () => {
       modelSelection: { provider: GITHUB_COPILOT_PREVIEW_PROVIDER_ID, model: '' },
     }, next])).rejects.toThrow('COPILOT_PRE_STEP_MODEL_SELECTION_INVALID')
     expect(next).toHaveBeenCalledTimes(2)
-    const nativeSession = createTestSession(SessionId('native-copilot-agent'))
+    const nativeSession = createTestSession(SessionId('native-copilot-agent'), undefined, undefined, undefined, ctx.get('sessionData'))
     nativeSession.append('request/header', { header: {
       config: { provider: GITHUB_COPILOT_PROVIDER_ID, model: 'native-model' },
     }, reason: 'initial' })

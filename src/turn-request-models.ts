@@ -15,9 +15,6 @@ export const TurnRequestModelsStateSchema = z.object({
   turns: z.array(row).max(128),
 }).strict()
 type State = z.infer<typeof TurnRequestModelsStateSchema>
-declare module '@deepseek-ai/dsh-session-projection/types' {
-  interface SessionProjectionStateMap { githubCopilotTurnRequestModels: State }
-}
 type Definition = Omit<ProjectionDefinition<typeof TURN_REQUEST_MODELS, State>, 'stateSchema'> & {
   stateSchema: typeof TurnRequestModelsStateSchema
 }
