@@ -124,9 +124,9 @@ test('pins rc.3 source and framework artifacts without widening other compatibil
 }))
 
 test('requires the current candidate pi-ai and framework versions without substituting them', async () => withSource(async ({ root, target, manifest }) => {
-  const release = '0.3.0-rc.1'
+  const release = '0.3.0-rc.2'
   assert.deepEqual(CANDIDATE_CORE_RELEASES[release], {
-    commit: 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87', piAi: '1.9.0',
+    commit: '3c8592f5417a5cb74e52832ac656260f3a3b58ee', piAi: '1.9.0',
     cordis: '4.2.0', loader: '1.2.0', schemastery: '3.20.0', zod: '4.6.6',
   })
   await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact dev pi-ai 1\.9\.0/)

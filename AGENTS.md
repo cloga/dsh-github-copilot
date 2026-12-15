@@ -133,7 +133,7 @@ Historical and retired compatibility notes (retired model roles `#158`, legacy V
 
 ### Confirmed product scope (#455, #456)
 
-Current source target: official DSH `0.3.0-rc.1`. The exact source commit and
+Current source target: official DSH `0.3.0-rc.2`. The exact source commit and
 dependency versions are recorded in `deployment-baseline.json` and `package.json`.
 
 The native enhancement request (#460/#461) adds only reviewer-scoped Responses
@@ -184,7 +184,7 @@ from live supplier acceptance.
 The user-confirmed direction on 2026-11-14 supersedes conflicting legacy feature
 requirements below: this plugin is a lightweight GitHub Copilot model integration
 for DSH Desktop, not a second agent product. The qualification target is the exact
-official DSH `0.3.0-rc.1` source and published package graph. Each new revision
+official DSH `0.3.0-rc.2` source and published package graph. Each new revision
 requires its own CI and release evidence; a previous release does not qualify it.
 
 DSH owns application login, AgentLoop, model selection, Auto, parent-model
@@ -504,7 +504,8 @@ The retained upstream baselines and current qualification target are:
 - Official tag `dsh-v0.2.2-rc.3`, commit `38a6a5c965aa99ab525161efb7cc5cf1fe62fced`; historical source and published-package qualification target.
 - Official tag `dsh-v0.2.2-rc.5`, commit `9c2670d3bce5275e0d1610272958121af87787bb`; historical source and published-package qualification target.
 - Official tag `dsh-v0.2.3-alpha.4`, commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`; historical source and published-package qualification target.
-- Official tag `dsh-v0.3.0-rc.1`, commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`; current source and published-package qualification target.
+- Official tag `dsh-v0.3.0-rc.1`, commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`; historical source and published-package qualification target.
+- Official tag `dsh-v0.3.0-rc.2`, commit `3c8592f5417a5cb74e52832ac656260f3a3b58ee`; current source and published-package qualification target.
 
 Release admission, development dependencies and CI target the exact current
 Core in `package.json`; prior pins are historical. The exact pi-ai,

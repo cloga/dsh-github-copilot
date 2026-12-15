@@ -8,8 +8,8 @@ catalog, selection strategy, or agent runtime. Follow the
 
 ## Exact target and evidence
 
-Current source target: official DSH `0.3.0-rc.1` at
-`bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`, with exact dependency versions
+Current source target: official DSH `0.3.0-rc.2` at
+`3c8592f5417a5cb74e52832ac656260f3a3b58ee`, with exact dependency versions
 in `package.json`.
 
 Plugin `0.1.0-alpha.14.dsh.0.2.2.rc.3` at
@@ -26,21 +26,22 @@ fixtures. Do not patch Core or dependencies. The fixtures use synthetic
 credentials and local synthetic HTTP only; they prove no live account,
 endpoint, supplier behavior, publication, installation, or Desktop activation.
 
-### Official-first `0.3.0-rc.1` review
+### Official-first `0.3.0-rc.2` review
 
-The [official Windows stable mirror](https://github.com/cloga/dsh-github-copilot/releases/tag/desktop-v0.3.0-rc.1)
-contains the unchanged, hash- and signature-verified installer (`0.3.0-rc.1`).
-Its `dsh/desktop-runtime.json` descriptor is 5,083,105 bytes (SHA-256
-`22115c5264d6370c7c9737eca1fda30ff7ec3b54fd502cfebead8ea04d958ab0`)
-and lists 390 shared packages. Its peer ownership is checked against the
-plugin manifest; this does not establish effective profile resolution, a loaded
-plugin, or a live request.
+The [official Windows stable mirror](https://github.com/cloga/dsh-github-copilot/releases/tag/desktop-v0.3.0-rc.2)
+contains the unchanged, hash- and signature-verified installer (`0.3.0-rc.2`).
+Its `dsh/desktop-runtime.json` descriptor is 5,084,700 bytes (SHA-256
+`9910b4fdf158e784943d9f175b4bb4cfee362a29c3beea664c02c2fd9bba8f39`)
+and lists 389 shared packages (after upstream promoted Computer Use from the
+separate `@deepseek-ai/dsh-cua-bundle` into built-in plugins). Its peer
+ownership is checked against the plugin manifest; this does not establish
+effective profile resolution, a loaded plugin, or a live request.
 
 | Area | Evidence and decision |
 |---|---|
-| `AgentLoop` & `SessionProjectionRegistry` / `SessionData` | **Migrated:** `0.3.0-rc.1` removes declarative `AgentLoop` `agents` config (`agents: z.never()`), moves `SessionProjectionRegistry` cell/checkpoint storage into `SessionDataService` (`static inject = ['sessionData']`, `getStates()`, `restoreFromCheckpoint()`), and removes `SessionProjectionStateMap`. Plugin declarations and fixtures migrate to these public seams without modifying Core. |
-| Native adapter, pi-ai `1.9.0` & image policy | **Partial:** [0.3.0-rc.1 `llm-pi-ai`](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/llm/llm-pi-ai/src/config.ts) pairs with `@earendil-works/pi-ai@1.9.0`, `@deepseek-ai/cordis@4.2.0`, `@deepseek-ai/cordis-plugin-loader@1.2.0`, and `@deepseek-ai/schemastery@3.20.0`. [Auto review](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/experimental/auto-review/src/index.ts) still sends `temperature: 0` with `purpose: 'auto-review'`. Retain exact `0.3.0-rc.1` package/callback and account proof. |
-| Web search | **Partial:** [0.3.0-rc.1 Web](https://github.com/deepseek-ai/deepseek-harness/blob/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/packages/web/web/src/index.ts) keeps route-based DeepSeek search preference when no backend is configured; the plugin backend remains available only when explicitly selected. |
+| `AgentLoop` & `SessionProjectionRegistry` / `SessionData` | **Migrated:** `0.3.0-rc.2` retains the `0.3.0` `SessionDataService`-backed `SessionProjectionRegistry` (`static inject = ['sessionData']`, `getStates()`, `restoreFromCheckpoint()`) without `SessionProjectionStateMap`, and relaxes legacy `AgentLoop` `agents` config validation (`agents?: unknown`, deprecated and ignored at startup). Plugin declarations and fixtures stay on the modern public seams (`{}`) without modifying Core. |
+| Native adapter, pi-ai `1.9.0` & image policy | **Partial:** [0.3.0-rc.2 `llm-pi-ai`](https://github.com/deepseek-ai/deepseek-harness/blob/3c8592f5417a5cb74e52832ac656260f3a3b58ee/packages/llm/llm-pi-ai/src/config.ts) pairs with `@earendil-works/pi-ai@1.9.0`, `@deepseek-ai/cordis@4.2.0`, `@deepseek-ai/cordis-plugin-loader@1.2.0`, and `@deepseek-ai/schemastery@3.20.0`. [Auto review](https://github.com/deepseek-ai/deepseek-harness/blob/3c8592f5417a5cb74e52832ac656260f3a3b58ee/packages/experimental/auto-review/src/index.ts) still sends `temperature: 0` with `purpose: 'auto-review'`. Retain exact `0.3.0-rc.2` package/callback and account proof. |
+| Web search | **Partial:** [0.3.0-rc.2 Web](https://github.com/deepseek-ai/deepseek-harness/blob/3c8592f5417a5cb74e52832ac656260f3a3b58ee/packages/web/web/src/index.ts) keeps route-based DeepSeek search preference when no backend is configured; the plugin backend remains available only when explicitly selected. |
 
 Retire reviewer sampling or optional hosted search only after an official
 equivalent and its configuration, account isolation and migration are verified.
@@ -63,7 +64,7 @@ Neither metadata nor this source comparison proves live supplier support.
    efforts and native default semantics. Cover each protocol accepted by the
    account metadata and pinned adapter; unsupported controls fail explicitly.
    When a native `github-copilot` profile uses a route-wide `api` (required by
-   DSH `0.3.0-rc.1` whenever enabled IDs are absent from `@earendil-works/pi-ai`
+   DSH `0.3.0-rc.2` whenever enabled IDs are absent from `@earendil-works/pi-ai`
    static catalog) and enabled models span multiple Copilot protocols (such as
    `gemini-4-neon` on `openai-completions` alongside `openai-responses` models),
    `installNativeCopilotProtocolDispatch` dispatches only the mismatched-protocol

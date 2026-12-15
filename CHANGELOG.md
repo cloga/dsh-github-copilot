@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.7.0-alpha.1 (prepared)
+
+- Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.3.0-rc.2` (`dsh-v0.3.0-rc.2`, commit `3c8592f5417a5cb74e52832ac656260f3a3b58ee`), preserving `@deepseek-ai/cordis@4.2.0`, `@deepseek-ai/cordis-plugin-loader@1.2.0`, `@deepseek-ai/schemastery@3.20.0`, and host-reused `@earendil-works/pi-ai@1.9.0` with zero runtime `dependencies` (#562).
+- Add `0.3.0-rc.2` to compatibility and Auto Review identity verification (`src/compatibility.ts`, `src/auto-review-sampling.ts`), record `desktop-0.3.0-rc.2-signed-installer` (389 shared packages), and preserve `0.3.0-rc.1` → `0.6.0-alpha.2` as a published anchor in `deployment-baseline.json.releaseLines` (#562).
+
 ## 0.6.0-alpha.2 (prepared)
 
 - Version-alignment follow-through for official DSH `0.3.0-rc.1` (`#559`) so the
