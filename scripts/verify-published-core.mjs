@@ -58,6 +58,10 @@ export const CANDIDATE_CORE_RELEASES = Object.freeze({
     piAi: '1.9.0',
     cordis: '4.2.0',
     loader: '1.2.0',
+    cordisPluginPeers: Object.freeze({
+      '@deepseek-ai/cordis-plugin-group': '1.2.0',
+      '@deepseek-ai/cordis-plugin-include': '1.2.0',
+    }),
     schemastery: '3.20.0',
     zod: '4.6.6',
   }),
@@ -124,6 +128,7 @@ function fixtureManifest(original, release, piAi, candidate) {
   }
   manifest.devDependencies = {
     ...manifest.devDependencies,
+    ...CANDIDATE_CORE_RELEASES[release]?.cordisPluginPeers,
     '@deepseek-ai/cordis-plugin-loader': '1.0.5',
     '@deepseek-ai/dsh-experimental-auto-review': release,
     '@deepseek-ai/dsh-permission-presets': release,
@@ -236,6 +241,17 @@ export async function inspectPublishedCoreFixture({ root, release, candidate = f
   const target = CANDIDATE_CORE_RELEASES[release]
   if (cordis.version !== target.cordis || loader.version !== target.loader || schemastery.version !== target.schemastery) {
     throw new Error('fixture framework artifact version differs')
+  }
+  if (target.cordisPluginPeers !== undefined) {
+    const appBoot = packages.find(entry => entry.name === '@deepseek-ai/dsh-app-boot')
+    if (appBoot === undefined) throw new Error('fixture requires the public app boot package to verify framework peers')
+    for (const [name, version] of Object.entries(target.cordisPluginPeers)) {
+      const peer = await publicPackage(fixture, anchor, name)
+      const resolved = await publicPackage(fixture, appBoot.entry, name)
+      if (peer.version !== version || !samePath(peer.entry, resolved.entry)) {
+        throw new Error(`fixture framework peer differs: ${name}`)
+      }
+    }
   }
   const adapterCordis = await publicPackage(fixture, adapter.entry, '@deepseek-ai/cordis')
   const llmCordis = await publicPackage(fixture, llm.entry, '@deepseek-ai/cordis')
