@@ -85,7 +85,7 @@ select channels, **not** host compatibility. An additional `dsh-<host>` dist-tag
 selects the exact host track, for example `dsh-github-copilot@dsh-0.3.0-rc.2`.
 Resolve it and check `engines.dsh` before installing; use the exact verified
 version for reproducible installs. For this release, `alpha` and
-`dsh-0.3.0-rc.2` are expected to point to `0.7.0-alpha.1`; `latest` is not
+`dsh-0.3.0-rc.2` are expected to point to `0.7.0-alpha.2`; `latest` is not
 written by the prerelease.
 
 Read-only inspection of official alpha.5 CLI `apps/cli/src/plugin.ts`,

@@ -163,6 +163,89 @@ describe('Copilot tool-schema compatibility', () => {
     expect(input.toolHistory?.updates[0]?.additions[1]?.parameters).toHaveProperty('properties.objective')
   })
 
+  it('removes uniqueItems only from schema nodes, including nested and reusable schemas', () => {
+    const text = Object.freeze({ type: 'string', minLength: 1, maxLength: 20, pattern: '^[a-z]+$' })
+    const check = Object.freeze({ type: 'array', uniqueItems: true, minItems: 1, maxItems: 5, items: text })
+    const supported = { type: 'integer', minimum: 1, maximum: 10 }
+    const required = ['passedChecks', 'uniqueItems']
+    const parameters = Object.freeze({
+      type: 'object',
+      uniqueItems: false,
+      description: 'Report the checks that passed',
+      properties: {
+        passedChecks: check,
+        nested: { type: 'array', items: { anyOf: [{ oneOf: [{ allOf: [check] }, true] }] } },
+        uniqueItems: supported,
+      },
+      $defs: { check },
+      definitions: { check },
+      additionalProperties: false,
+      required,
+    })
+    const tool = { name: 'submit_pr_ready', description: 'Report status', parameters }
+    const input = { provider: 'github-copilot-preview', model: 'fixture', messages: [], tools: [tool] }
+    const result = filterCopilotToolRequest(input)
+    const cleanedCheck = { type: 'array', minItems: 1, maxItems: 5, items: text }
+    const cleaned = result.tools?.[0]?.parameters
+    expect(cleaned).toEqual({
+      type: 'object',
+      description: parameters.description,
+      properties: {
+        passedChecks: cleanedCheck,
+        nested: { type: 'array', items: { anyOf: [{ oneOf: [{ allOf: [cleanedCheck] }, true] }] } },
+        uniqueItems: supported,
+      },
+      $defs: { check: cleanedCheck },
+      definitions: { check: cleanedCheck },
+      additionalProperties: false,
+      required,
+    })
+    expect(Object.getOwnPropertyDescriptor(cleaned?.properties ?? {}, 'uniqueItems')?.value).toBe(supported)
+    expect(cleaned?.required).toBe(required)
+    expect(parameters.uniqueItems).toBe(false)
+    expect(check.uniqueItems).toBe(true)
+    for (const provider of ['deepseek', 'github-copilot']) {
+      const other = { ...input, provider }
+      expect(filterCopilotToolRequest(other)).toBe(other)
+    }
+  })
+
+  it('sanitizes historical declarations and additions while retaining unaffected references', () => {
+    const literal = { uniqueItems: true }
+    const plainTools = [{
+      name: 'plain',
+      description: 'Already compatible',
+      parameters: { type: 'object', properties: { uniqueItems: { enum: [literal] } }, default: literal },
+    }]
+    const additions = [{
+      name: 'checks',
+      description: 'Contains a tuple schema',
+      parameters: { type: 'object', properties: { checks: { items: [{ type: 'array', uniqueItems: true }] } } },
+    }]
+    const kept = { messageId: MessageId('fixture-kept'), additions: plainTools }
+    const update = { messageId: MessageId('fixture-update'), additions }
+    const input: GenerateOptions = {
+      provider: 'github-copilot-preview',
+      model: 'fixture',
+      messages: [],
+      tools: plainTools,
+      toolHistory: { tools: additions, updates: [kept, update] },
+    }
+    const expected = { type: 'object', properties: { checks: { items: [{ type: 'array' }] } } }
+    const result = filterCopilotToolRequest(input)
+    expect(result.toolHistory?.tools[0]?.parameters).toEqual(expected)
+    expect(result.toolHistory?.updates[1]?.additions[0]?.parameters).toEqual(expected)
+    expect(result.toolHistory?.updates[1]?.messageId).toBe(update.messageId)
+    expect(result.toolHistory?.updates[0]).toBe(kept)
+    expect(result.tools).toBe(plainTools)
+    expect(additions[0]?.parameters.properties.checks.items[0]?.uniqueItems).toBe(true)
+
+    const unaffected = { ...input, toolHistory: { tools: plainTools, updates: [kept] } }
+    expect(filterCopilotToolRequest(unaffected)).toBe(unaffected)
+    const historyOnly = { ...input, toolHistory: { tools: additions, updates: [kept] } }
+    expect(filterCopilotToolRequest(historyOnly).toolHistory?.updates).toBe(historyOnly.toolHistory.updates)
+  })
+
   it('leaves other routes and managed requests without affected tools unchanged', () => {
     const tools = assembly('deepseek').tools
     const other: GenerateOptions = { provider: 'deepseek', model: 'fixture', messages: [], tools }
