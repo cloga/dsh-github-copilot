@@ -26,6 +26,11 @@ fixtures. Do not patch Core or dependencies. The fixtures use synthetic
 credentials and local synthetic HTTP only; they prove no live account,
 endpoint, supplier behavior, publication, installation, or Desktop activation.
 
+The managed `github-copilot-preview` route removes the Responses-incompatible
+`uniqueItems` keyword only from outgoing JSON Schema nodes in current and
+historical tool declarations. Property names and literal values are preserved.
+The original declarations, tool execution, and other routes remain unchanged.
+
 ### Official-first `0.3.0-rc.2` review
 
 The [official Windows stable mirror](https://github.com/cloga/dsh-github-copilot/releases/tag/desktop-v0.3.0-rc.2)

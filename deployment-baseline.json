@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.7.0-alpha.1"
+    "version": "0.7.0-alpha.2"
   },
   "releaseLines": [
     {
@@ -53,8 +53,9 @@
     },
     {
       "core": "0.3.0-rc.2",
-      "version": "0.7.0-alpha.1",
-      "status": "pending"
+      "version": "0.7.0-alpha.2",
+      "status": "pending",
+      "previousVersion": "0.7.0-alpha.1"
     }
   ],
   "evidence": {
@@ -3475,6 +3476,10 @@
         {
           "file": "tests/tool-schema-compat.spec.ts",
           "name": "removes escalation properties and required entries only for Copilot"
+        },
+        {
+          "file": "tests/tool-schema-compat.spec.ts",
+          "name": "removes uniqueItems only from schema nodes, including nested and reusable schemas"
         },
         {
           "file": "tests/tool-schema-compat.spec.ts",
