@@ -125,12 +125,17 @@ test('pins rc.3 source and framework artifacts without widening other compatibil
 
 test('requires the current candidate pi-ai and framework versions without substituting them', async () => withSource(async ({ root, target, manifest }) => {
   const release = '0.3.0-rc.2'
+  const peers = {
+    '@deepseek-ai/cordis-plugin-group': '1.2.0',
+    '@deepseek-ai/cordis-plugin-include': '1.2.0',
+  }
   assert.deepEqual(CANDIDATE_CORE_RELEASES[release], {
     commit: '3c8592f5417a5cb74e52832ac656260f3a3b58ee', piAi: '1.9.0',
-    cordis: '4.2.0', loader: '1.2.0', schemastery: '3.20.0', zod: '4.6.6',
+    cordis: '4.2.0', loader: '1.2.0', cordisPluginPeers: peers, schemastery: '3.20.0', zod: '4.6.6',
   })
   await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact dev pi-ai 1\.9\.0/)
   manifest.devDependencies['@earendil-works/pi-ai'] = '1.9.0'
+  manifest.devDependencies['@deepseek-ai/dsh-app-boot'] = release
   await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
   const report = await preparePublishedCoreFixture({ root, target, release, candidate: true })
   const output = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'))
@@ -139,9 +144,16 @@ test('requires the current candidate pi-ai and framework versions without substi
   assert.equal(output.devDependencies['@earendil-works/pi-ai'], '1.9.0')
   assert.equal(output.devDependencies.zod, '4.6.6')
   assert.equal(output.devDependencies['@deepseek-ai/cordis-plugin-loader'], '1.2.0')
+  assert.equal(output.overrides, undefined)
+  for (const [name, version] of Object.entries(peers)) {
+    assert.equal(output.devDependencies[name], version)
+    await mockPackage(target, name, version)
+  }
   await installedFixture(target, release)
   const inspected = await inspectPublishedCoreFixture({ root: target, release, candidate: true })
   assert.equal(inspected.classIdentity, true)
+  await mockPackage(target, '@deepseek-ai/cordis-plugin-include', '1.2.1')
+  await assert.rejects(inspectPublishedCoreFixture({ root: target, release, candidate: true }), /framework peer differs.*cordis-plugin-include/)
 }))
 
 test('candidate mode refuses floating or unreviewed releases before target creation', async () => withSource(async ({ root, target, base }) => {

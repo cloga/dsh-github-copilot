@@ -65,6 +65,14 @@ it does not establish live DSH configuration, loaded plugin state, account or
 supplier behavior, business/field acceptance, or completion of a broader
 engineering roadmap.
 
+For DSH `0.3.0-rc.2`, the isolated published-artifact fixture provides the
+same Cordis `include` and `group` `1.2.0` peers as the repository lockfile
+and checks that public app boot resolves those exact entries (#566).
+[pnpm resolves peers from the parent graph](https://pnpm.io/how-peers-are-resolved);
+the [published app-boot manifest](https://registry.npmjs.org/@deepseek-ai%2fdsh-app-boot/0.3.0-rc.2)
+declares both as peers. Recheck these pins when the exact Core target changes.
+Keep strict peer validation, without transitive overrides or runtime changes.
+
 The full dependency install, build, type, unit/integration and package gates
 remain the existing GitHub CI workflow. On a local checkout, run only the
 guarded dependency-free script tests; do not repeatedly attempt local dependency
