@@ -100,7 +100,9 @@ if (['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3'].in
 if (['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3'].includes(baseline.release)) {
   await assertMarkers('packages/core/tool-registry-native/src/index.ts', [
     'export { NativeToolRegistry }',
-    'ctx.tools.setRoot(new NativeToolRegistry())',
+    ...(baseline.release === '0.3.0-rc.3'
+      ? ['const root = new NativeToolRegistry()', 'ctx.tools.setRoot(root)', 'allow?: string[] | undefined']
+      : ['ctx.tools.setRoot(new NativeToolRegistry())']),
   ])
   await assertMarkers('packages/core/tool-registry-ptc/src/index.ts', [
     'export class PtcToolRegistry',
