@@ -65,11 +65,11 @@ it does not establish live DSH configuration, loaded plugin state, account or
 supplier behavior, business/field acceptance, or completion of a broader
 engineering roadmap.
 
-For DSH `0.3.0-rc.2`, the isolated published-artifact fixture provides the
-same Cordis `include` and `group` `1.2.0` peers as the repository lockfile
+For DSH `0.3.0-rc.3`, the isolated published-artifact fixture provides the
+same Cordis `include` and `group` `1.2.1` peers as the repository lockfile
 and checks that public app boot resolves those exact entries (#566).
 [pnpm resolves peers from the parent graph](https://pnpm.io/how-peers-are-resolved);
-the [published app-boot manifest](https://registry.npmjs.org/@deepseek-ai%2fdsh-app-boot/0.3.0-rc.2)
+the [published app-boot manifest](https://registry.npmjs.org/@deepseek-ai%2fdsh-app-boot/0.3.0-rc.3)
 declares both as peers. Recheck these pins when the exact Core target changes.
 Keep strict peer validation, without transitive overrides or runtime changes.
 

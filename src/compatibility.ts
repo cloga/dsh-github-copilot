@@ -8,10 +8,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 
 export const DSH_COMPATIBILITY = {
-  release: '0.3.0-rc.2',
-  developmentRelease: '0.3.0-rc.2',
-  peerRange: '0.3.0-rc.2',
-  supportedReleases: ['0.3.0-rc.2'],
+  release: '0.3.0-rc.3',
+  developmentRelease: '0.3.0-rc.3',
+  peerRange: '0.3.0-rc.3',
+  supportedReleases: ['0.3.0-rc.3'],
   requiredApis: [
     'agentDefaultModel.currentSelection',
     'authorization.describe',
