@@ -8,7 +8,7 @@
   },
   "package": {
     "name": "dsh-github-copilot",
-    "version": "0.7.0-alpha.2"
+    "version": "0.8.0-alpha.1"
   },
   "releaseLines": [
     {
@@ -54,8 +54,12 @@
     {
       "core": "0.3.0-rc.2",
       "version": "0.7.0-alpha.2",
-      "status": "pending",
-      "previousVersion": "0.7.0-alpha.1"
+      "status": "published"
+    },
+    {
+      "core": "0.3.0-rc.3",
+      "version": "0.8.0-alpha.1",
+      "status": "pending"
     }
   ],
   "evidence": {
@@ -76,14 +80,14 @@
     ],
     "node": ">=22.19.0",
     "dsh": {
-      "release": "0.3.0-rc.2",
-      "tag": "dsh-v0.3.0-rc.2",
-      "commit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-      "developmentRelease": "0.3.0-rc.2",
+      "release": "0.3.0-rc.3",
+      "tag": "dsh-v0.3.0-rc.3",
+      "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+      "developmentRelease": "0.3.0-rc.3",
       "admittedReleases": [
-        "0.3.0-rc.2"
+        "0.3.0-rc.3"
       ],
-      "peerRange": "0.3.0-rc.2",
+      "peerRange": "0.3.0-rc.3",
       "baselines": [
         {
           "release": "0.1.1-rc.2",
@@ -804,6 +808,64 @@
             "tests/dual-model-host.spec.ts",
             "tests/fixtures/native-model-sync-core.fixture.ts"
           ]
+        },
+        {
+          "release": "0.3.0-rc.3",
+          "tag": "dsh-v0.3.0-rc.3",
+          "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+          "source": "https://github.com/deepseek-ai/deepseek-harness",
+          "desktopRelease": "official-windows-stable-mirror-hash-signature-verified",
+          "desktopPackageSet": "signed-installer-runtime-descriptor-audited-not-effective-profile",
+          "webRuntimeConfig": "volatile-provider-getters-required-config",
+          "webSearchSelection": "native-route-preference-with-explicit-copilot-selection",
+          "reviewerIdentity": "exact-package-version-and-published-callback-identity",
+          "modelsUi": "provider-card",
+          "providerHeaders": "fetch-validated-discovery",
+          "strictModeCompat": "route-switch",
+          "fileContentHelper": "contentHasFile",
+          "agentCreation": "awaited-serial-agent-created",
+          "sessionHistory": "request-header-and-projections-no-new-sync-history",
+          "sessionFormatVersion": 4,
+          "strictRemoteCodecs": "create-factories-with-legacy-schema-bridge",
+          "roleChildDescriptorVersion": 3,
+          "roleChildCacheVersion": 2,
+          "roleChildHistory": "unknown-legacy-history-fail-closed",
+          "runtimeDependencies": "public-resolution-and-unload",
+          "clientSessionContext": "multiple-session-owner-isolation",
+          "evidenceScope": "unchanged-tagged-source-target",
+          "standaloneNpmArtifacts": "not-tested",
+          "managedProviderValidation": "not-verified",
+          "runtimeTests": [
+            "tests/preview-route.spec.ts",
+            "tests/published-core.spec.ts",
+            "tests/single-route.spec.ts",
+            "tests/search-routing.spec.ts",
+            "tests/routed-web.spec.ts",
+            "tests/tool-schema-compat.spec.ts",
+            "tests/fixtures/alpha2-contracts-core.fixture.ts",
+            "tests/fixtures/compaction-pressure-core.fixture.ts",
+            "tests/remote-codec.spec.ts",
+            "tests/dual-model-projection.spec.ts",
+            "tests/fixtures/scoped-compaction-core.fixture.ts",
+            "tests/fixtures/model-exclusions-core.fixture.ts",
+            "tests/fixtures/turn-usage-core.fixture.ts",
+            "tests/fixtures/copilot-accounts-persistence-core.fixture.ts",
+            "tests/fixtures/copilot-accounts-host-core.fixture.ts",
+            "tests/fixtures/copilot-accounts-gateway-core.fixture.ts",
+            "tests/fixtures/copilot-accounts-request-core.fixture.ts",
+            "tests/copilot-stream-liveness.spec.ts",
+            "tests/copilot-stream-adapter.spec.ts",
+            "tests/fixtures/auto-review-copilot-core.fixture.ts",
+            "tests/fixtures/session-context-core.fixture.ts",
+            "tests/fixtures/remote-core.fixture.ts",
+            "tests/fixtures/alpha4-contracts-core.fixture.ts",
+            "tests/fixtures/copilot-usage-selector-core.fixture.ts",
+            "tests/loader-composition.spec.ts",
+            "tests/native-web-composition.spec.ts",
+            "tests/native-copilot-search.spec.ts",
+            "tests/dual-model-host.spec.ts",
+            "tests/fixtures/native-model-sync-core.fixture.ts"
+          ]
         }
       ],
       "packages": [
@@ -846,8 +908,8 @@
       "undici": "6.28.1"
     },
     "sharedPeerDependencies": {
-      "@deepseek-ai/dsh-authorization": "0.3.0-rc.2",
-      "@deepseek-ai/schemastery": "3.20.0"
+      "@deepseek-ai/dsh-authorization": "0.3.0-rc.3",
+      "@deepseek-ai/schemastery": "3.20.1"
     },
     "clientExternals": {
       "react": {
@@ -897,6 +959,12 @@
       {
         "id": "desktop-0.3.0-rc.2-signed-installer",
         "sourceSha256": "9910b4fdf158e784943d9f175b4bb4cfee362a29c3beea664c02c2fd9bba8f39",
+        "packageCount": 389,
+        "scope": "signed-installer-advertised-peer-ownership-only-not-loaded-plugin"
+      },
+      {
+        "id": "desktop-0.3.0-rc.3-signed-installer",
+        "sourceSha256": "bc8068c708d8a2e9e11aff2aae6bf27675b99da03791a34225c0a0bcca971996",
         "packageCount": 389,
         "scope": "signed-installer-advertised-peer-ownership-only-not-loaded-plugin"
       }
@@ -1534,7 +1602,7 @@
         },
         {
           "file": "tests/fixtures/desktop-shared-package-contracts.json",
-          "marker": "desktop-0.3.0-rc.2-signed-installer"
+          "marker": "desktop-0.3.0-rc.3-signed-installer"
         },
         {
           "file": "tsdown.config.ts",
@@ -3840,7 +3908,7 @@
       "sourceMarkers": [
         {
           "file": "src/compatibility.ts",
-          "marker": "peerRange: '0.3.0-rc.2'"
+          "marker": "peerRange: '0.3.0-rc.3'"
         }
       ],
       "tests": [

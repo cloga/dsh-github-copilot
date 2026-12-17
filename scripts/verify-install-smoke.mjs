@@ -308,8 +308,8 @@ console.log('EXPECTED_HOST_PI_AI_FAILURE:' + ${JSON.stringify(expectedCode)})
 }
 
 export function assertSmokeCoreRelease(coreRelease) {
-  if (coreRelease !== '0.3.0-rc.2') {
-    throw new Error(`Install smoke is pinned to DSH 0.3.0-rc.2; got ${JSON.stringify(coreRelease)}`)
+  if (coreRelease !== '0.3.0-rc.3') {
+    throw new Error(`Install smoke is pinned to DSH 0.3.0-rc.3; got ${JSON.stringify(coreRelease)}`)
   }
 }
 
@@ -318,7 +318,7 @@ async function expectHostPiAiFailure({ directory, name, dependencies, sourceDire
   await mkdir(fakePeerDir, { recursive: true })
   await writeFile(join(fakePeerDir, 'package.json'), JSON.stringify({
     name: '@deepseek-ai/dsh-llm-pi-ai',
-    version: '0.3.0-rc.2',
+    version: '0.3.0-rc.3',
     type: 'module',
     exports: { '.': './index.js', './package.json': './package.json' },
   }), { flag: 'wx' })

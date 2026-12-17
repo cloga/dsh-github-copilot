@@ -27,6 +27,7 @@ const supported = new Set([
   'da0d9842537f4ce472691d53ad9467eaa5a0b0a8',
   'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87',
   '3c8592f5417a5cb74e52832ac656260f3a3b58ee',
+  '181d6850adc0aee018af2e4d66def7f42f23e3be',
 ])
 const gitOptions = { cwd: core, encoding: 'utf8', timeout: 15000 }
 const commit = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], gitOptions).trim()

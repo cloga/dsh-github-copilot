@@ -41,7 +41,7 @@ async function independentCatalogFixture() {
   await writeFile(catalogPath, `export function getBuiltinModels() {
     return ${JSON.stringify([{ ...model, api: 'openai-completions' }])}
   }`)
-  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.2',
+  const adapter = { name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.3',
     manifestPath: join(directory, 'adapter', 'package.json') }
   const nativePi = { name: '@earendil-works/pi-ai', version: '1.9.0', manifestPath: nativeManifest,
     manifest: { exports: { './providers/*': { import: './dist/providers/*.js' } } } }
