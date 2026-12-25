@@ -124,13 +124,13 @@ test('pins rc.3 source and framework artifacts without widening other compatibil
 }))
 
 test('requires the current candidate pi-ai and framework versions without substituting them', async () => withSource(async ({ root, target, manifest }) => {
-  const release = '0.3.0-rc.3'
+  const release = '0.3.0-rc.5'
   const peers = {
     '@deepseek-ai/cordis-plugin-group': '1.2.1',
     '@deepseek-ai/cordis-plugin-include': '1.2.1',
   }
   assert.deepEqual(CANDIDATE_CORE_RELEASES[release], {
-    commit: '181d6850adc0aee018af2e4d66def7f42f23e3be', piAi: '1.9.0',
+    commit: '42235f1263a2e7bd2e07617d27f498dcbb77a261', piAi: '1.9.0',
     cordis: '4.2.1', loader: '1.2.1', cordisPluginPeers: peers, schemastery: '3.20.1', zod: '4.6.6',
   })
   await assert.rejects(preparePublishedCoreFixture({ root, target, release, candidate: true }), /exact dev pi-ai 1\.9\.0/)

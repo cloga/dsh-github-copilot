@@ -5,6 +5,11 @@ release tags do not update this file after publication. Check the exact
 [GitHub Release](https://github.com/cloga/dsh-github-copilot/releases) and npm
 version separately rather than treating an old `prepared` label as current status.
 
+## 0.9.0-alpha.1 (prepared)
+
+- Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.3.0-rc.5` (`dsh-v0.3.0-rc.5`, commit `42235f1263a2e7bd2e07617d27f498dcbb77a261`), retaining `@deepseek-ai/cordis@4.2.1`, `@deepseek-ai/cordis-plugin-loader@1.2.1`, `@deepseek-ai/cordis-plugin-group@1.2.1`, `@deepseek-ai/cordis-plugin-include@1.2.1`, `@deepseek-ai/schemastery@3.20.1`, and host-reused `@earendil-works/pi-ai@1.9.0` with zero runtime `dependencies` (#571).
+- Add `0.3.0-rc.5` to compatibility and Auto Review identity verification (`src/compatibility.ts`, `src/auto-review-sampling.ts`), record `desktop-0.3.0-rc.5-signed-installer` (389 shared packages), and preserve `0.3.0-rc.3` → `0.8.0-alpha.1` as a published anchor in `deployment-baseline.json.releaseLines` (#571).
+
 ## 0.8.0-alpha.1 (prepared)
 
 - Adapt `dsh-github-copilot` strictly plugin-only to official DSH `0.3.0-rc.3` (`dsh-v0.3.0-rc.3`, commit `181d6850adc0aee018af2e4d66def7f42f23e3be`), `@deepseek-ai/cordis@4.2.1`, `@deepseek-ai/cordis-plugin-loader@1.2.1`, `@deepseek-ai/cordis-plugin-group@1.2.1`, `@deepseek-ai/cordis-plugin-include@1.2.1`, `@deepseek-ai/schemastery@3.20.1`, and host-reused `@earendil-works/pi-ai@1.9.0` with zero runtime `dependencies` (#569).

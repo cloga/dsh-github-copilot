@@ -82,10 +82,10 @@ automatic updater hook.
 
 The shared npm `alpha`, `beta`, `rc` and stable-only `latest` dist-tags
 select channels, **not** host compatibility. An additional `dsh-<host>` dist-tag
-selects the exact host track, for example `dsh-github-copilot@dsh-0.3.0-rc.3`.
+selects the exact host track, for example `dsh-github-copilot@dsh-0.3.0-rc.5`.
 Resolve it and check `engines.dsh` before installing; use the exact verified
 version for reproducible installs. For this release, `alpha` and
-`dsh-0.3.0-rc.3` are expected to point to `0.8.0-alpha.1`; `latest` is not
+`dsh-0.3.0-rc.5` are expected to point to `0.9.0-alpha.1`; `latest` is not
 written by the prerelease.
 
 Read-only inspection of official alpha.5 CLI `apps/cli/src/plugin.ts`,
@@ -178,11 +178,11 @@ tag's source SHA. The normal workflow recovers its original archive and uses
 the separately checked-out current publisher only after byte comparison; it
 never binds the immutable tag to the publisher revision or repacks the release.
 
-Contract references (verified 2026-12-17; recheck when changing the npm CLI
+Contract references (verified 2026-12-25; recheck when changing the npm CLI
 pin, Trusted Publisher permissions or the DSH pin):
 [SemVer precedence](https://semver.org/#spec-item-11),
 [npm 11.21.0 dist-tag implementation](https://github.com/npm/cli/blob/v11.21.0/lib/commands/dist-tag.js),
-and [DSH `readPluginMeta` at `0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/boot/app-boot/src/package-meta.ts).
+and [DSH `readPluginMeta` at `0.3.0-rc.5`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/boot/app-boot/src/package-meta.ts).
 DSH reads `meta.title` from the exported `./locale/en.json` without running
 plugin code; no undocumented `displayName` field or package rename is needed.
 

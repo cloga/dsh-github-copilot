@@ -33,7 +33,7 @@ async function createMockPeerLayout(options: {
   const peerDir = join(root, 'node_modules', '@deepseek-ai', 'dsh-llm-pi-ai')
   const peerManifest = join(peerDir, 'package.json')
   await mkdir(peerDir, { recursive: true })
-  await writeFile(peerManifest, JSON.stringify({ name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.3' }))
+  await writeFile(peerManifest, JSON.stringify({ name: '@deepseek-ai/dsh-llm-pi-ai', version: '0.3.0-rc.5' }))
 
   const piDir = join(root, 'node_modules', '@earendil-works', 'pi-ai')
   const piManifest = join(piDir, 'package.json')
