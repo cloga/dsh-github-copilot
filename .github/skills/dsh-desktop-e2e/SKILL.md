@@ -139,11 +139,24 @@ Start Stage 3 only after Stage 2 dual-channel publication is verified and
      bundled set with no stale profile-local shadowing).
 4. **Idle-checked restart and runtime load check**:
    - Re-verify the active-turn idle check (`openTurn` in `~/.dsh/sessions`)
-     before closing a running Desktop instance, then safely close and restart
-     (or start) Desktop.
-   - Rediscover the app and main window via `computer-use` (never reuse stale
-     window handles; follow safe welcome-skip and rediscovery rules in
-     `docs/agent-acceptance.md`).
+     before closing a running Desktop instance, then safely close Desktop by
+     explicit PID.
+   - Start Desktop **outside the agent / `computer-use` MCP process tree** so
+     session teardown or idle shutdown never terminates the running Desktop
+     process:
+     - Do **not** launch Desktop with `computer-use` `startApp` (processes
+       spawned under the MCP server or agent job object can be killed when the
+       scheduled/interactive session closes).
+     - On Windows, after confirming Desktop is not already running, prefer
+       triggering an existing OS-managed launcher task (for example, an
+       installed DSH AutoStart scheduled task via `Start-ScheduledTask`) or,
+       when no task exists, launching the verified EXE detached through the OS
+       shell (`explorer.exe "<verified-desktop-exe>"`) so its parent process is
+       independent of the agent/MCP tree. Never create duplicate Desktop
+       processes or use shell window-focus hacks.
+   - Rediscover the already-running app and main window via `computer-use`
+     (`listWindows` / `getApp`; never reuse stale window handles; follow safe
+     welcome-skip and rediscovery rules in `docs/agent-acceptance.md`).
    - Confirm the runtime-loaded plugin version matches the target version with
      no startup errors, then continue directly into Stage 4 rather than stopping
      after disk installation or restart alone.

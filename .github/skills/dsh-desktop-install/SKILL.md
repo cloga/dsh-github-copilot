@@ -115,12 +115,21 @@ Skip this step if the locally installed Desktop version already equals
    event without a matching `turn/end`).
    - If an active turn is running, wait for it to finish (or ask the user once
      before interrupting) — **never** silently terminate an active turn.
-2. **Safe close, restart, and runtime load check**: Once all sessions are idle
-   (or explicit interruption consent is granted), safely close Desktop by
-   explicit PID if it was running during plugin installation, then launch
-   Desktop via `computer-use` (`startApp` with the discovered target; never
-   shell window-manager workarounds).
-3. Rediscover the main window (`listWindows` / `getApp`) and inspect UI state:
+2. **Safe close, detached restart, and runtime load check**: Once all sessions
+   are idle (or explicit interruption consent is granted), safely close Desktop
+   by explicit PID if it was running during plugin installation, confirm no
+   Desktop process remains running, and launch Desktop **outside the agent /
+   `computer-use` MCP process tree**:
+   - Do **not** launch Desktop via `computer-use` `startApp`, because a Desktop
+     process spawned under the agent or MCP server tree can be terminated when
+     the session exits or idles out.
+   - On Windows, prefer triggering an existing OS-managed launcher task (for
+     example, an installed DSH AutoStart scheduled task via
+     `Start-ScheduledTask`) or, if none is configured, starting the verified
+     Desktop EXE detached via `explorer.exe "<verified-desktop-exe>"`. Never
+     spawn duplicate instances or use shell window-focus workarounds.
+3. Rediscover the already-running main window via `computer-use` (`listWindows`
+   / `getApp`) and inspect UI state:
    - Plugins view shows `dsh-github-copilot` enabled and running at exact
      version `<pluginVersion>` with zero startup or peer-conflict errors.
    - Models provider card loads GitHub Copilot status and discovered models
