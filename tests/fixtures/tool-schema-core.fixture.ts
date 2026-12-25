@@ -46,7 +46,7 @@ function response(tool: boolean) {
 
 it('preserves frozen native requests and conditional tool execution while adapting managed wire schemas', async () => {
   expect(process.env.DSH_CORE_EVIDENCE).toBe('tagged-source-runtime')
-  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
+  expect(['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.5']).toContain(process.env.DSH_PUBLISHED_CORE_RELEASE)
   const ctx = new Context()
   contexts.push(ctx)
   const wire: Array<{ tools?: Array<{ name: string; parameters: { properties?: Record<string, unknown> } }> }> = []

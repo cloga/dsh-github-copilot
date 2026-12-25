@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: deepseek-ai/deepseek-harness
-          ref: 181d6850adc0aee018af2e4d66def7f42f23e3be
+          ref: 42235f1263a2e7bd2e07617d27f498dcbb77a261
           path: dsh-upstream
           persist-credentials: false
       - uses: pnpm/action-setup@v6

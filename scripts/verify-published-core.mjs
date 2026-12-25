@@ -77,6 +77,18 @@ export const CANDIDATE_CORE_RELEASES = Object.freeze({
     schemastery: '3.20.1',
     zod: '4.6.6',
   }),
+  '0.3.0-rc.5': Object.freeze({
+    commit: '42235f1263a2e7bd2e07617d27f498dcbb77a261',
+    piAi: '1.9.0',
+    cordis: '4.2.1',
+    loader: '1.2.1',
+    cordisPluginPeers: Object.freeze({
+      '@deepseek-ai/cordis-plugin-group': '1.2.1',
+      '@deepseek-ai/cordis-plugin-include': '1.2.1',
+    }),
+    schemastery: '3.20.1',
+    zod: '4.6.6',
+  }),
 })
 const sections = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
 const rootFiles = ['tsconfig.json', 'tsconfig.tests.json', 'tsdown.config.ts', 'vitest.config.ts', 'cordis.patch.yml',
