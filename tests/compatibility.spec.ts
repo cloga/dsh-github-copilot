@@ -48,7 +48,7 @@ describe('assertDshCompatibility', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     const current = baseline.supportedBaselines.dsh
     expect(current.admittedReleases).toEqual(DSH_COMPATIBILITY.supportedReleases)
-    expect(current.baselines).toHaveLength(20)
+    expect(current.baselines).toHaveLength(21)
     expect(current).toMatchObject({ release: '0.3.0-rc.5', tag: 'dsh-v0.3.0-rc.5', commit: '42235f1263a2e7bd2e07617d27f498dcbb77a261' })
     expect(current.baselines.at(-1)).toMatchObject({
       release: current.release, tag: current.tag, commit: current.commit,
